@@ -6,6 +6,10 @@ Every dependency supports Windows, Android and iOS and is compatible with GPL-3.
 |---|---|---|
 | Flutter 3.50.4 | BSD-3-Clause | The framework. Pinned in `.github/workflows/ci.yml` and `scripts/cloud-setup.sh` |
 | `material_ui` | BSD-3-Clause | Text field, text selection and app shell. By the Flutter team; replaces the deprecated `package:flutter/material.dart`. Its own look is switched off in `lib/design/theme.dart` |
+| `sqlite3` 3.9 | MIT; SQLite itself is public domain | The database. Brings its own SQLite with FTS5, so search behaves the same everywhere. The build downloads it from the package's GitHub releases |
+| `file_picker` 13.6 | MIT | Choosing files and folders. The Flutter team's `file_selector` 1.1 was the first choice, but on Android it reads every chosen file into memory, which 200 books would exhaust |
+| `path_provider`, `path`, `crypto` | BSD-3-Clause | Where the app may keep files, joining paths, and SHA-256. By the Flutter and Dart teams |
+| `xml` | MIT | Reading EPUB and XMP metadata |
 | `flutter_lints` (development only) | BSD-3-Clause | Analyzer rules |
 
 ## Bundled fonts

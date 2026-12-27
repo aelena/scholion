@@ -1,0 +1,215 @@
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import '../../data/book.dart';
+import '../../data/book_files.dart';
+import '../../data/book_repository.dart';
+import '../../data/formats/book_inspection.dart';
+import '../../data/library_database.dart';
+import 'sort_key.dart';
+
+/// A file that could not be added, and why.
+typedef ImportFailure = ({String name, BookProblem problem});
+
+/// How an import is going, or how it went.
+class ImportReport {
+  const ImportReport({
+    required this.total,
+    this.added = 0,
+    this.alreadyHere = 0,
+    this.failures = const [],
+    this.isRunning = true,
+  });
+
+  final int total;
+  final int added;
+  final int alreadyHere;
+  final List<ImportFailure> failures;
+  final bool isRunning;
+
+  int get done => added + alreadyHere + failures.length;
+
+  ImportReport _with({
+    int added = 0,
+    int alreadyHere = 0,
+    ImportFailure? failure,
+    bool? isRunning,
+  }) => ImportReport(
+    total: total,
+    added: this.added + added,
+    alreadyHere: this.alreadyHere + alreadyHere,
+    failures: [...failures, ?failure],
+    isRunning: isRunning ?? this.isRunning,
+  );
+}
+
+/// The user's books, and everything the library screen can do with them.
+class LibraryController extends ChangeNotifier {
+  LibraryController(this._database, this._files)
+    : _repository = BookRepository(_database) {
+    final books = [
+      for (final book in _repository.all()) (sortKey(book.title), book),
+    ]..sort((a, b) => _compare(a, b));
+    _sorted = books;
+    _publish();
+  }
+
+  final LibraryDatabase _database;
+  final BookRepository _repository;
+  final BookFiles _files;
+
+  late final List<(String, Book)> _sorted;
+  late List<Book> _books;
+  ImportReport? _import;
+  bool _isStopping = false;
+  bool _isDisposed = false;
+
+  /// By title. A new list whenever anything in it changed.
+  List<Book> get books => _books;
+
+  /// The running import, or the last one until it is dismissed.
+  ImportReport? get import => _import;
+
+  /// The books that match [query], or null when it asks for nothing.
+  Set<String>? search(String query) => _repository.search(query);
+
+  void save(Book book) {
+    _repository.saveDetails(book);
+    _put(book);
+    notifyListeners();
+  }
+
+  Future<void> importFolder(String path) async =>
+      importFiles(await BookFiles.findIn(path));
+
+  /// Adds the books at [paths] one after another. One that fails is reported
+  /// and does not stop the rest.
+  Future<void> importFiles(List<String> paths) async {
+    if (_import?.isRunning ?? false) return;
+    _isStopping = false;
+    var report = ImportReport(total: paths.length);
+    _import = report;
+    notifyListeners();
+    for (final path in paths) {
+      if (_isStopping || _isDisposed) break;
+      BookProblem? problem;
+      try {
+        final staged = await _files.stage(path);
+        if (_isDisposed) {
+          _files.discard(staged);
+          return;
+        }
+        report = _keep(staged, path)
+            ? report._with(added: 1)
+            : report._with(alreadyHere: 1);
+      } on BookException catch (error) {
+        problem = error.problem;
+      } on Exception {
+        // The database or the disk refused. Nothing was half-saved.
+        problem = BookProblem.notSaved;
+      }
+      if (problem != null) {
+        report = report._with(
+          failure: (name: p.basename(path), problem: problem),
+        );
+      }
+      if (_isDisposed) return;
+      _import = report;
+      notifyListeners();
+      // Every other file would fail in the same way.
+      if (problem == BookProblem.notSaved) break;
+    }
+    if (_isDisposed) return;
+    _import = report._with(isRunning: false);
+    notifyListeners();
+  }
+
+  /// Tells the user that the system could not hand over the chosen files.
+  void reportFailedChoice() {
+    _import = const ImportReport(
+      total: 1,
+      failures: [(name: 'What you chose', problem: BookProblem.unreadable)],
+      isRunning: false,
+    );
+    notifyListeners();
+  }
+
+  /// Ends the import after the file it is working on.
+  void stopImport() => _isStopping = true;
+
+  void dismissImport() {
+    if (_import?.isRunning ?? true) return;
+    _import = null;
+    notifyListeners();
+  }
+
+  /// Returns whether the library gained something.
+  bool _keep(StagedBook staged, String source) {
+    final known = _repository.byId(staged.id);
+    if (known != null && known.isOnDevice && _files.holds(staged)) {
+      _files.discard(staged);
+      return false;
+    }
+    final localPath = _files.keep(staged);
+    if (known != null) {
+      // Known from sync, or its file went missing.
+      _repository.setLocalFile(
+        staged.id,
+        localPath: localPath,
+        pageCount: staged.metadata.pageCount,
+      );
+      _put(_repository.byId(staged.id)!);
+      return true;
+    }
+    final metadata = staged.metadata;
+    final book = Book(
+      id: staged.id,
+      title: metadata.title ?? titleFromFileName(source),
+      authors: metadata.authors,
+      year: metadata.year,
+      series: metadata.series,
+      format: staged.format,
+      pageCount: metadata.pageCount,
+    );
+    _repository.add(book, sha256: staged.sha256, localPath: localPath);
+    _put(book);
+    return true;
+  }
+
+  void _put(Book book) {
+    _sorted.removeWhere((entry) => entry.$2.id == book.id);
+    final entry = (sortKey(book.title), book);
+    var (low, high) = (0, _sorted.length);
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      if (_compare(_sorted[middle], entry) < 0) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    _sorted.insert(low, entry);
+    _publish();
+  }
+
+  void _publish() =>
+      _books = List.unmodifiable([for (final (_, book) in _sorted) book]);
+
+  static int _compare((String, Book) a, (String, Book) b) {
+    final byTitle = a.$1.compareTo(b.$1);
+    return byTitle != 0 ? byTitle : a.$2.id.compareTo(b.$2.id);
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _database.close();
+    super.dispose();
+  }
+}
+
+/// `The_Essays.pdf` becomes `The Essays`.
+String titleFromFileName(String path) {
+  final name = p.basenameWithoutExtension(path).replaceAll('_', ' ').trim();
+  return name.isEmpty ? p.basename(path) : name;
+}

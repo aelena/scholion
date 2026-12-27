@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scholion/design/theme.dart';
-import 'package:scholion/features/library/book.dart';
-import 'package:scholion/features/library/sample_library.dart';
+import 'package:scholion/data/book.dart';
+import 'package:scholion/data/formats/book_inspection.dart';
+import 'package:scholion/features/library/library_controller.dart';
+import 'package:scholion/ui/library/import_notice.dart';
 import 'package:scholion/ui/library/library_screen.dart';
+
+import 'sample_library.dart';
 
 const desktop = Size(1360, 900);
 const tablet = Size(820, 1180);
@@ -11,6 +15,19 @@ const phone = Size(390, 844);
 
 const onWindows = TargetPlatformVariant({TargetPlatform.windows});
 const onAndroid = TargetPlatformVariant({TargetPlatform.android});
+
+/// The line after an import in which one file failed.
+final sampleNotice = ImportNotice(
+  report: const ImportReport(
+    total: 14,
+    added: 12,
+    alreadyHere: 1,
+    failures: [(name: 'broken.pdf', problem: BookProblem.damaged)],
+    isRunning: false,
+  ),
+  onStop: () {},
+  onDismiss: () {},
+);
 
 /// Shows the library in a window of [size] logical pixels.
 Future<void> showLibrary(
@@ -20,6 +37,8 @@ Future<void> showLibrary(
   double textScale = 1,
   double pixelRatio = 1,
   List<Book> books = sampleLibrary,
+  Widget? notice,
+  ValueChanged<Book>? onSave,
 }) async {
   tester.view
     ..devicePixelRatio = pixelRatio
@@ -31,7 +50,22 @@ Future<void> showLibrary(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: appTheme(brightness),
-      home: LibraryScreen(books: books, syncStatus: sampleSyncStatus),
+      home: LibraryScreen(
+        books: books,
+        search: (query) => query.isEmpty
+            ? null
+            : {
+                for (final book in books)
+                  if ('${book.title} ${book.authorLine}'.toLowerCase().contains(
+                    query,
+                  ))
+                    book.id,
+              },
+        onImport: () {},
+        onSave: onSave ?? (_) {},
+        notice: notice,
+        syncStatus: sampleSyncStatus,
+      ),
     ),
   );
   await tester.pumpAndSettle();

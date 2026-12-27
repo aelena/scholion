@@ -219,7 +219,7 @@ Tombstones hold `{ id, kind, book_id, deleted_hlc }` and are kept for 180 days. 
 - Book files upload only on Wi-Fi by default on tablets and phones.
 
 ## 7. Schema
-`docs/schema/001_init.sql` is the source of truth.
+The numbered files in `docs/schema/` are the source of truth. The app runs them as its migrations.
 
 ## 8. Quality targets
 

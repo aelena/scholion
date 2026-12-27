@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens.dart';
-import '../../features/library/book.dart';
+import '../../data/book.dart';
 import '../../features/library/library_words.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
@@ -37,7 +37,7 @@ class BookList extends StatelessWidget {
         return _BookRow(
           book: book,
           isPhone: isPhone,
-          isSelected: book == selected,
+          isSelected: book.id == selected?.id,
           onPressed: onSelected == null ? null : () => onSelected(book),
         );
       },
