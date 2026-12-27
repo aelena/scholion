@@ -22,8 +22,8 @@ import 'filter_words.dart';
 ///   behind a word;
 /// - phone: the list alone, with a row of words at the bottom.
 ///
-/// `more` waits for Milestone 2, `notes` for Milestone 4 and books other than
-/// PDFs for Milestone 5. Until then those words are drawn but announced as unavailable.
+/// `notes` waits for Milestone 4 and books other than PDFs for Milestone 5.
+/// Until then those words are drawn but announced as unavailable.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
