@@ -6,18 +6,19 @@
 
 **Tried, 2026-12-27.** A test page that draws with the pen, scrolls with a finger and records exactly what Flutter delivers: device kind, pressure, samples per second and the gap between samples. Its arithmetic is tested.
 
-**Owner's Windows PC, 2026-12-27.** Windows 10 Home build 26300, release build, 12 strokes:
+**Owner's Windows PC, 2026-12-27.** Windows 10 Home build 26300, release build, two runs of 12 and 11 strokes:
 
 | What | Result |
 |---|---|
-| Recognised as | Pen, all 12 strokes |
-| Samples per second, median / best | 249 / 266 |
-| Gap between samples, median / 99th percentile | 3.2 / 32.6 px |
-| Different pressures | 546, from 0.000 to 0.813 |
+| Recognised as | Pen, all strokes |
+| Samples per second, median / best | 249 / 266 and 263 / 266 |
+| Gap between samples, median / 99th percentile | 3.2 / 32.6 px and 4.1 / 17.5 px |
+| Different pressures | 546, from 0.000 to 0.813, and 347, from 0.075 to 0.783 |
+| Side button | Delivered |
 | Tilt | Not delivered |
 | How it felt | "It felt well" |
 
-Not mentioned by the owner: whether a resting palm draws. A first run showed no strokes although ink had appeared. The log was emptied by **Clear** or by leaving the page, most likely. It now survives leaving the page.
+Not mentioned by the owner: whether a resting palm draws. No finger or palm touch was recorded in either run. A first run showed no strokes although ink had appeared. The log was emptied by **Clear** or by leaving the page, most likely. It now survives leaving the page.
 
 **Read in the source of Flutter 3.50.4, not measured**
 

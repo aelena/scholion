@@ -53,11 +53,14 @@ class PdfCheckPageState extends State<PdfCheckPage> {
   final _opening = Stopwatch();
   int _memoryBefore = 0;
   int _openMs = 0;
+  final _written = <String, File>{};
   Completer<void> _ready = Completer();
 
   Future<void> open(String name, Future<File> Function(Directory) make) async {
     setState(() => _status = 'Writing $name...');
-    final file = await make(await getTemporaryDirectory());
+    // Written once: a fresh 250 MB file keeps the disk and virus scanner busy,
+    // which would disturb whatever is measured next.
+    final file = _written[name] ??= await make(await getTemporaryDirectory());
     if (!mounted) return;
     setState(() {
       _file = null;
@@ -98,7 +101,7 @@ class PdfCheckPageState extends State<PdfCheckPage> {
         ),
       ],
     );
-    if (picked != null) await open('own PDF', (_) async => File(picked.path));
+    if (picked != null) await open(picked.name, (_) async => File(picked.path));
   }
 
   /// Scrolls, zooms and jumps on its own while recording frames and memory.
@@ -156,6 +159,11 @@ class PdfCheckPageState extends State<PdfCheckPage> {
       )
       ..add('open to sharp first page', '$_openMs ms')
       ..add('scroll', _frames(scroll))
+      ..add(
+        'scroll, late frames',
+        '${_late(scroll.take(scroll.length ~/ 2))} in the first half, '
+            '${_late(scroll.skip(scroll.length ~/ 2))} in the second',
+      )
       ..add('zoom', _frames(zoom))
       ..add('jump to sharp page', 'median ${percentile(jumps, 50).round()} ms, worst ${jumps.reduce(max).round()} ms')
       ..add('memory', '${(_memoryBefore / 1e6).round()} MB before opening, ${(peak / 1e6).round()} MB at peak');
@@ -185,12 +193,14 @@ class PdfCheckPageState extends State<PdfCheckPage> {
     if (mounted) showReport(context, result);
   }
 
+  static int _late(Iterable<FrameTiming> frames) =>
+      frames.where((f) => max(f.buildDuration.inMicroseconds, f.rasterDuration.inMicroseconds) > 16700).length;
+
   static String _frames(List<FrameTiming> frames) {
     double ms(Duration d) => d.inMicroseconds / 1000;
     final build = [for (final f in frames) ms(f.buildDuration)];
     final raster = [for (final f in frames) ms(f.rasterDuration)];
-    final late60 = frames.where((f) => max(ms(f.buildDuration), ms(f.rasterDuration)) > 16.7).length;
-    return '${frames.length} frames, $late60 over 16.7 ms, '
+    return '${frames.length} frames, ${_late(frames)} over 16.7 ms, '
         'build p50/p99 ${percentile(build, 50).toStringAsFixed(1)}/${percentile(build, 99).toStringAsFixed(1)} ms, '
         'raster p50/p99 ${percentile(raster, 50).toStringAsFixed(1)}/${percentile(raster, 99).toStringAsFixed(1)} ms';
   }
