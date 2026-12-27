@@ -8,6 +8,7 @@ import 'hlc.dart';
 const _migrations = [
   'docs/schema/001_init.sql',
   'docs/schema/002_local_state.sql',
+  'docs/schema/003_ink.sql',
   'docs/schema/004_graph.sql',
 ];
 

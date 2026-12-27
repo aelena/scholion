@@ -28,6 +28,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.foundCurrent,
     required this.marks,
     required this.markWashes,
+    required this.penInk,
   });
 
   final Color paper;
@@ -70,6 +71,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// on scanned pages, which stay light: see docs/decisions/m2-annotations.md.
   final MarkColors markWashes;
 
+  /// What the pen writes with.
+  final Color penInk;
+
   static const light = AppColors(
     paper: Color(0xFFF7F6F3),
     ink: Color(0xFF1C1B19),
@@ -97,6 +101,7 @@ class AppColors extends ThemeExtension<AppColors> {
       slate: Color(0xFFC7D1DB),
       rose: Color(0xFFE7CAC4),
     ),
+    penInk: Color(0xFF2F4560),
   );
 
   static const dark = AppColors(
@@ -126,6 +131,7 @@ class AppColors extends ThemeExtension<AppColors> {
       slate: Color(0x566D94BF),
       rose: Color(0x56D07869),
     ),
+    penInk: Color(0xFFA9BDD6),
   );
 
   static AppColors of(BuildContext context) =>
@@ -155,6 +161,7 @@ class AppColors extends ThemeExtension<AppColors> {
       foundCurrent: mix(foundCurrent, other.foundCurrent),
       marks: marks._mix(other.marks, t),
       markWashes: markWashes._mix(other.markWashes, t),
+      penInk: mix(penInk, other.penInk),
     );
   }
 }
@@ -412,6 +419,9 @@ abstract final class ReaderMetrics {
 
   /// Lines of a quoted passage in the list of notes.
   static const int quoteLines = 3;
+
+  /// The tallest that ink is shown in the list.
+  static const double inkHeight = 64;
 
   /// The row of words beside a selection.
   static const double menuPaddingWide = 20;

@@ -34,6 +34,7 @@ flutter:
     # The app runs these files as its database migrations.
     - docs/schema/001_init.sql
     - docs/schema/002_local_state.sql
+    - docs/schema/003_ink.sql
     - docs/schema/004_graph.sql
     - assets/fonts/cormorant_garamond/OFL.txt
     - assets/fonts/eb_garamond/OFL.txt

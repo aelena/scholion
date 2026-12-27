@@ -82,6 +82,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _isAwake = true;
   bool _hasContents = false;
   bool _hasNotes = false;
+  bool _isPenOut = false;
 
   /// The annotation whose note is being written.
   String? _editing;
@@ -175,7 +176,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       start: start,
       askPassword: _askPassword,
       onOpenLink: _openAddress,
-    );
+      onStroke: (page, stroke, start, end) =>
+          _marks.addStroke(page, stroke, start: start, end: end),
+      onErase: _marks.keepStrokes,
+    )..isPenOut = _isPenOut;
     _engine.place.addListener(_onMoved);
     _engine.target.addListener(_onTarget);
     _engine.showMarks(_marks.all);
@@ -279,6 +283,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     SelectedWords(:final passages) => passages,
     _ => const [],
   };
+
+  void _togglePen() {
+    setState(() => _isPenOut = !_isPenOut);
+    _engine
+      ..isPenOut = _isPenOut
+      ..focus();
+  }
 
   void _color(HighlightColor color) {
     if (_pressed case final mark?) {
@@ -510,6 +521,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onDelete: _delete,
           citing: _citing,
           onOpenNote: _openNote,
+          inkPageAt: _engine.inkPageAt,
         ),
       ),
     );
@@ -580,6 +592,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       command(LogicalKeyboardKey.digit0): _engine.showFullWidth,
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
           _engine.goBack,
+      command(LogicalKeyboardKey.keyP): _togglePen,
       command(LogicalKeyboardKey.keyM): () => _toggleNotes(isPhone: isPhone),
       if (_isFinding)
         const SingleActivator(LogicalKeyboardKey.escape): _stopFinding
@@ -594,6 +607,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
           shift: true,
         ): () =>
             _show(_marks.redo()),
+        if (_engine.target.value == null && _isPenOut)
+          const SingleActivator(LogicalKeyboardKey.escape): _togglePen,
         if (_engine.target.value != null) ...{
           const SingleActivator(LogicalKeyboardKey.escape): _engine.clearTarget,
           const SingleActivator(LogicalKeyboardKey.keyH): () =>
@@ -780,6 +795,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onDelete: _delete,
                       citing: _citing,
                       onOpenNote: _openNote,
+                      inkPageAt: _engine.inkPageAt,
                     ),
                   ),
                 ),
@@ -895,9 +911,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ? 'This book cannot be opened on this device yet.'
                   : deleted == null
                   ? 'Linked to “${linked!.name}”.'
-                  : deleted.kind == AnnotationKind.highlight
-                  ? 'Highlight deleted.'
-                  : 'Note deleted.',
+                  : switch (deleted.kind) {
+                      AnnotationKind.highlight => 'Highlight deleted.',
+                      AnnotationKind.note => 'Note deleted.',
+                      AnnotationKind.ink => 'Ink deleted.',
+                    },
               style: AppType.hint.copyWith(color: colors.inkSoft),
             ),
           ),
@@ -989,10 +1007,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'notes',
               onPressed: () => _toggleNotes(isPhone: isPhone),
               minHeight: Targets.action,
-              alignment: Alignment.centerRight,
+              alignment: Alignment.center,
               color: hasNotes ? colors.ink : colors.inkSoft,
               isUnderlined: hasNotes,
               isSelected: isPhone ? null : hasNotes,
+            ),
+            WordButton(
+              'pen',
+              onPressed: _togglePen,
+              minHeight: Targets.action,
+              alignment: Alignment.centerRight,
+              color: _isPenOut ? colors.ink : colors.inkSoft,
+              isUnderlined: _isPenOut,
+              isSelected: _isPenOut,
             ),
           ],
         ),

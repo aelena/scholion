@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scholion/data/idea_graph.dart';
 import 'package:scholion/data/library_database.dart';
@@ -126,6 +128,20 @@ void main() {
     );
     // It stays on this device.
     expect(waiting(), 0);
+  });
+
+  test('a library that has pen ink already gets the new table', () async {
+    final folder = Directory.systemTemp.createTempSync('scholion');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final path = '${folder.path}/library.db';
+    final old = await LibraryDatabase.open(path);
+    old.db
+      ..execute('DROP TABLE dismissed_suggestions')
+      ..userVersion = 3;
+    old.close();
+    final now = await LibraryDatabase.open(path);
+    expect(now.db.select('SELECT * FROM dismissed_suggestions'), isEmpty);
+    now.close();
   });
 
   test('a new theme from a quote stays when the quote goes', () {
