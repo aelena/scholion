@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/annotation.dart';
 import '../../data/idea_graph.dart';
+import '../../data/library_database.dart' show searchTerms;
+import '../../data/note_shelves.dart';
 import '../../data/note_text.dart';
 import '../../data/zettel.dart';
 import '../../data/zettel_repository.dart';
@@ -17,6 +19,7 @@ class NotesController extends ChangeNotifier {
   final ZettelRepository _repository;
   List<ZettelEntry>? _all;
   Map<String, ZettelEntry>? _byId;
+  NoteShelves? _shelves;
   Zettel? _deleted;
   Removal? _removed;
   bool _hasFailed = false;
@@ -44,6 +47,9 @@ class NotesController extends ChangeNotifier {
   List<ZettelEntry> search(String query) =>
       _isClosed ? const [] : _repository.search(query) ?? all;
 
+  /// Whether [query] asks for anything.
+  static bool isAsking(String query) => searchTerms(query) != null;
+
   /// How many notes match [query]. Zero when it asks for nothing.
   int countOf(String query) =>
       _isClosed ? 0 : _repository.search(query)?.length ?? 0;
@@ -61,6 +67,13 @@ class NotesController extends ChangeNotifier {
   IdeaGraph ideas() => _isClosed
       ? IdeaGraph(notes: const [], passages: const {}, links: const [])
       : _repository.ideas();
+
+  /// The notes by theme, by book and in sequence.
+  NoteShelves get shelves => _shelves ??= NoteShelves(ideas(), all);
+
+  /// Reads everything again when it is next asked for, such as after a book
+  /// got another title.
+  void forgetRead() => _all = _byId = _shelves = null;
 
   /// Highlights that may belong to a theme, the best first.
   List<Suggestion> suggestFor(String themeId) =>
@@ -197,6 +210,14 @@ class NotesController extends ChangeNotifier {
   void link(String id, String to, LinkRelation relation) =>
       _write(() => _repository.link(id, to, relation));
 
+  /// Puts a note behind [id], which it continues: the note [next], or a new one
+  /// called [title]. Returns its id.
+  String? continueWith(String id, {String? next, String title = ''}) => _write(
+    () => next == null
+        ? _repository.add(title: title, continues: id).id
+        : _repository.link(next, id, LinkRelation.extending)?.id,
+  );
+
   void unlink(String id, String to) =>
       _remove(id, 'Link removed.', () => _repository.unlink(id, to));
 
@@ -271,7 +292,7 @@ class NotesController extends ChangeNotifier {
 
   /// Something else, such as deleting a highlight, changed notes.
   void refresh() {
-    _all = _byId = null;
+    forgetRead();
     notifyListeners();
   }
 

@@ -50,6 +50,19 @@ void main() {
       await matches('note_markdown_$theme');
     }, variant: onWindows);
 
+    testWidgets('by theme, by book and in sequence, $theme', (tester) async {
+      final it = NotesRobot(tester);
+      await it.fill();
+      it.shelve();
+      await it.show(brightness: brightness, pixelRatio: 2);
+      await it.press('by theme');
+      await matches('notes_by_theme_$theme');
+      await it.press('by book');
+      await matches('notes_by_book_$theme');
+      await it.press('in sequence');
+      await matches('notes_in_sequence_$theme');
+    }, variant: onWindows);
+
     testWidgets('phone, $theme', (tester) async {
       final it = NotesRobot(tester);
       await it.fill();

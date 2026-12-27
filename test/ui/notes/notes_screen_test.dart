@@ -53,6 +53,66 @@ void main() {
     expect(it.notes.byId(it.critic)!.title, 'Taste');
   }, variant: onWindows);
 
+  testWidgets('notes are found by theme, book and sequence', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    it.shelve();
+    await it.show();
+    await it.press('by theme');
+    // An index gives two places to start, and the rest when asked.
+    expect(find.text('Judgment'), findsOneWidget);
+    expect(find.textContaining('A critic must'), findsOneWidget);
+    expect(find.text('all three notes'), findsNothing);
+    await it.press('by book');
+    expect(find.text('The Essays'), findsOneWidget);
+    expect(find.text('p. 204'), findsOneWidget);
+    // The name of a book finds its notes, whatever they say.
+    await tester.enterText(find.byType(TextField), 'essays');
+    await tester.pumpAndSettle();
+    expect(find.text('The Essays'), findsOneWidget);
+    expect(find.text('no book'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+    await it.press('in sequence');
+    expect(find.text('1b1'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'silence');
+    await tester.pumpAndSettle();
+    expect(find.text('1b1'), findsOneWidget);
+    expect(find.text('1b'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'nowhere');
+    await tester.pumpAndSettle();
+    expect(find.text('No note matches.'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('a note is continued, and read in order', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show(openId: it.critic);
+    await it.press('continue');
+    await tester.enterText(find.byType(TextField).last, 'Taste');
+    await tester.pumpAndSettle();
+    await it.press('new note “Taste”');
+    // The new note is open and waits for words.
+    final next = it.notes.shelves.around(it.critic).next!;
+    expect(next.title, 'Taste');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText('It can be learnt.');
+    await it.press('A critic must take sides');
+    expect(it.notes.byId(next.id)!.body, 'It can be learnt.');
+    expect(it.notes.shelves.around(next.id).previous!.id, it.critic);
+
+    // A note that is there already can come next too.
+    await it.press('continue');
+    await tester.enterText(find.byType(TextField).last, 'attention');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(it.notes.shelves.sequences.map((row) => row.number), [
+      '1',
+      '1a',
+      '1a1',
+      '1b',
+    ]);
+  }, variant: onWindows);
+
   testWidgets('a note is linked without knowing [[', (tester) async {
     final it = NotesRobot(tester);
     await it.fill();

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scholion/data/annotation.dart';
@@ -104,6 +106,23 @@ class NotesRobot {
       [verdict, attention, marginalia],
     );
     notes = NotesController(repository);
+  }
+
+  /// Adds a theme and a line of thought to the notes of [fill].
+  void shelve() {
+    final theme = notes.addTheme('Judgment')!.id;
+    for (final id in [verdict, critic, attention]) {
+      notes.link(id, theme, LinkRelation.supports);
+    }
+    String continued(String id, String title) {
+      // Ids tell which is older only when some time lies between them.
+      sleep(const Duration(milliseconds: 2));
+      return notes.continueWith(id, title: title)!;
+    }
+
+    final second = continued(attention, 'What I let pass');
+    continued(attention, 'Choosing takes practice');
+    continued(second, 'Silence is also an answer');
   }
 
   Future<void> show({

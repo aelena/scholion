@@ -11,6 +11,7 @@ import '../widgets/line_field.dart';
 import '../widgets/pressable.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
+import 'note_chooser.dart';
 import 'note_markdown.dart';
 import 'note_writer.dart';
 
@@ -58,11 +59,10 @@ class _NotePageState extends State<NotePage> {
   final _titleFocus = FocusNode();
   final _textFocus = FocusNode();
 
-  /// A note that was just made, by itself or from a highlight, waits for words.
+  /// A note without words waits for them. A theme needs none.
   late bool _isWriting = switch (_note) {
     null => true,
-    final note =>
-      widget.startsWriting || note.isAutoCreated && note.body.isEmpty,
+    final note => widget.startsWriting || note.body.isEmpty && !note.isTheme,
   };
   LinkNames? _names;
   int? _caret;
@@ -148,6 +148,23 @@ class _NotePageState extends State<NotePage> {
     widget.onOpenNote(id);
   }
 
+  /// Asks for the note that comes after this one, and opens it.
+  Future<void> _continue() async {
+    _titleKeeper.now();
+    final id = _id;
+    if (id == null) return;
+    final chosen = await chooseNote(
+      context,
+      _notes,
+      label: 'Continue with a note',
+      except: {id, ..._notes.shelves.before(id)},
+      offersThemes: false,
+    );
+    if (chosen == null || !mounted) return;
+    final next = _notes.continueWith(id, next: chosen.id, title: chosen.title);
+    if (next != null) widget.onOpenNote(next);
+  }
+
   void _delete() {
     _titleKeeper.now();
     final id = _id;
@@ -173,6 +190,9 @@ class _NotePageState extends State<NotePage> {
     final cited = id == null ? const <CitedPassage>[] : _notes.cited(id);
     final links = id == null ? const <LinkedNote>[] : _notes.linkedFrom(id);
     final backlinks = id == null ? const <LinkedNote>[] : _notes.linkingTo(id);
+    final (:previous, :next) = id == null
+        ? (previous: null, next: null)
+        : _notes.shelves.around(id);
     return PopScope(
       // Before another screen asks what is new.
       onPopInvokedWithResult: (_, _) => _titleKeeper.now(),
@@ -212,6 +232,11 @@ class _NotePageState extends State<NotePage> {
             _section(context, 'from the margin', [
               for (final passage in cited) _passage(context, passage),
             ]),
+          if (previous != null || next != null)
+            _section(context, 'in sequence', [
+              if (previous != null) _step(context, previous, 'previous'),
+              if (next != null) _step(context, next, 'next'),
+            ]),
           if (links.isNotEmpty)
             _section(context, 'linked notes', [
               for (final link in links)
@@ -233,6 +258,7 @@ class _NotePageState extends State<NotePage> {
                   ),
                 if (!_isWriting) _word(context, 'link a note', _linkNote),
                 if (_isWriting) _word(context, 'done', _endWriting),
+                if (!note.isTheme) _word(context, 'continue', _continue),
                 _word(context, 'tags', _editTags),
                 _word(context, 'delete note', _delete),
               ],
@@ -385,6 +411,26 @@ class _NotePageState extends State<NotePage> {
       ],
     );
   }
+
+  Widget _step(BuildContext context, ZettelEntry note, String word) => Row(
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    spacing: Space.l,
+    children: [
+      Expanded(
+        child: WordButton(
+          note.name,
+          onPressed: () => widget.onOpenNote(note.id),
+          minHeight: Targets.listWord,
+          style: AppType.body,
+        ),
+      ),
+      Text(
+        word,
+        style: AppType.hint.copyWith(color: AppColors.of(context).inkFaint),
+      ),
+    ],
+  );
 
   Widget _link(
     BuildContext context,

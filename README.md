@@ -20,6 +20,7 @@ What works today on the `main` branch:
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **Browsing like a box of cards.** Go through your notes by theme, by book or in sequence, and continue a line of thought from note to note.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
 - **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
@@ -59,12 +60,13 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
-- **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
+- **Planned:** sync through OneDrive, then AI help
 
 ### 27 December 2026
 
 **Added**
 
+- Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
 - Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
