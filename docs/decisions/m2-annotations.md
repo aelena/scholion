@@ -1,4 +1,4 @@
-# Milestone 2: highlights and notes
+# Milestone 2: highlights, notes and pen ink
 
 Points the spec and the design leave open. Each is easy to reverse. The synced file format is unchanged.
 
@@ -32,5 +32,18 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 - On the page a highlight is a little fainter than the table in DESIGN.md, because the approved screens show it so. The circles have the colours of the table.
 - Light pages use `BlendMode.modulate`, as measured in [m0-pdf.md](m0-pdf.md).
 - The dark theme uses a translucent colour instead of `screen`. It gives the same colour on dark paper and is cheaper to draw. `screen` would also be invisible on scanned pages, which stay light in the dark theme. Checked by eye on both.
+
+**Pen ink**
+
+- **Every stroke is kept when the pen is lifted**, in one transaction, so a crash of the app loses at most the stroke being drawn. A power cut can lose the last few, as decided in [m1-library.md](m1-library.md): waiting for the disk after each stroke could make the pen stutter. A stroke is also one step of undo.
+- **Strokes on one page with pauses under 2 seconds are one annotation**, up to 4000 points. A word or a sketch is then one entry in the list, and one small file to sync.
+- **The strokes lie in their own table** (`docs/schema/003_ink.sql`), as the compressed file that sync uploads. Lists of annotations stay small.
+- **The anchor of ink has `rects` with one box around it**, and no `char_start`, `text` or `quote`. The spec does not say what it holds.
+- **`width` is 0.003 of the page width**, and pressure makes a line from about a third of that to two and a half times as wide. This follows the pen trial.
+- **The word `pen`** in the header, or `Ctrl+P`, takes the pen out. `Esc` puts it away. There is one pen and one colour, which is lighter in the dark theme.
+- **While the pen is out**, the pen and the left mouse button draw and a finger scrolls. A touch while the pen writes, or within half a second after it was seen, counts as the palm and does nothing.
+- **The other end of the pen erases** whole strokes.
+- Ink of a newer version, or damaged ink, is kept and not drawn.
+- On scanned pages, which stay light in the dark theme, the lighter ink is pale.
 
 **Date.** 2026-12-27

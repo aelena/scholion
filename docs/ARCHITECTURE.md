@@ -35,7 +35,8 @@ flowchart LR
 | Read PDFs, resume where you left off | Built | Milestone 1 |
 | Highlights and notes in a PDF, undo | In review | [#10](https://github.com/aelena/scholion/pull/10), Milestone 2 |
 | Linked notes, backlinks, Markdown export, `scholion://` links | In review | [#12](https://github.com/aelena/scholion/pull/12), Milestone 4 |
-| Pen ink, PDF copy with annotations, deleting books | Planned | Milestone 2 |
+| Pen ink on PDFs | Built | Milestone 2 |
+| PDF copy with annotations, deleting books | Planned | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
 | Graph of ideas | Planned | Design in review: [#11](https://github.com/aelena/scholion/pull/11) |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
@@ -267,7 +268,7 @@ flowchart LR
   end
 
   book -.->|is marked with| mark
-  book -.->|is drawn on with| ink
+  book -->|is drawn on with| ink
   note -.->|cites| mark
   note -.->|supports, contradicts, extends,<br/>example of, related| note
   theme -.->|gathers| mark
@@ -281,9 +282,9 @@ flowchart LR
   classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class book built
+  class book,ink built
   class mark,note,edges,md review
-  class ink,theme,graphview,pdfcopy planned
+  class theme,graphview,pdfcopy planned
   style lib fill:none,stroke:#8a867e
   style read fill:none,stroke:#8a867e
   style zk fill:none,stroke:#8a867e
