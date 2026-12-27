@@ -12,6 +12,7 @@
   --ink-soft: #5c5a55;
   --ink-faint: #6f6c66;
   --line: #dddcd8;
+  --line-strong: #8a867e;
   --accent: #8a4b2f;
   --wash: #ecd9a3;
   --selection: #ead2c5;
@@ -25,6 +26,7 @@
     --ink-soft: #aaa69d;
     --ink-faint: #8f8b82;
     --line: #3a3835;
+    --line-strong: #7e7d7b;
     --accent: #d09a78;
     --wash: #5e4c20;
     --selection: #5a3a2b;
@@ -55,6 +57,18 @@ img { display: block; width: 100%; height: auto; border: 1px solid var(--line); 
 .words a { padding: 10px 0; font-size: 17px; font-weight: 500; letter-spacing: 0.06em; text-decoration: none; }
 .words a.main { text-decoration: underline; text-underline-offset: 6px; }
 .quiet { color: var(--ink-soft); font-style: italic; font-size: 17px; }
+
+[hidden] { display: none !important; }
+.signup { max-width: 640px; margin-top: 40px; }
+.signup .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 28px; }
+.signup input[type=email] { flex: 1 1 260px; min-width: 0; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: none; color: inherit; font: 400 21px/1.5 var(--text); }
+.signup input::placeholder { color: var(--ink-faint); font-style: italic; opacity: 1; }
+.signup input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+.signup button { padding: 8px 14px; border: 0; border-radius: 0; background: var(--wash); color: var(--ink); font: 500 19px/1.5 var(--text); letter-spacing: 0.04em; cursor: pointer; }
+.signup button:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.signup button:focus-visible { outline: 1px solid var(--accent); outline-offset: 4px; }
+.signup .quiet { margin-top: 12px; }
+.trap { position: absolute; left: -9999px; }
 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 40px; }
 .name { font: 400 32px/1.1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; }
