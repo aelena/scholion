@@ -2,6 +2,6 @@
 <!-- The EPUB page is served by the app itself, from this device only. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
-        <domain>127.0.0.1</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
     </domain-config>
 </network-security-config>

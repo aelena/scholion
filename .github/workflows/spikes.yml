@@ -9,10 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: spikes-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   FLUTTER_VERSION: 3.50.4
 
