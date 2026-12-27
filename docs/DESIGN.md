@@ -10,6 +10,7 @@ The owner approved these on 2026-12-27. Match them; where they differ from the t
 - `design/reader-annotating.png`
 - `design/reader-undisturbed-dark.png`
 - `design/notes-and-phone.png`
+- `design/graph-all-themes.png`, `design/graph-one-theme.png`, `design/graph-phone.png`
 
 `design/source/` holds their HTML for exact sizes and spacing. It is a reference to read, not code to ship, and its book data is sample data. The grey surround and file names in the images are not part of the design.
 

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone, graph of ideas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono&display=swap">
+<style>
+body{margin:0}
+button,input{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:inherit}
+button{cursor:pointer}
+button:hover{color:var(--accent)}
+:focus-visible{outline:1px solid var(--accent);outline-offset:4px}
+@keyframes fadeA{from{opacity:0}to{opacity:1}}
+@keyframes fadeB{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none!important}}
+</style>
+</helmet>
+<div style="--paper:{{c.paper}};--ink:{{c.ink}};--soft:{{c.soft}};--faint:{{c.faint}};--line:{{c.line}};--strong:{{c.strong}};--accent:{{c.accent}};--ochre:{{c.ochre}};--sage:{{c.sage}};--slate:{{c.slate}};--rose:{{c.rose}}; width: 390px; height: 844px; overflow: hidden; box-sizing: border-box; background: var(--paper); color: var(--ink); font-family: 'EB Garamond', Garamond, serif; font-size: 17px; line-height: 1.5; padding: 40px 24px 20px; display: flex; flex-direction: column">
+  <div style="position: relative; height: 400px; flex: none">
+    <svg aria-hidden="true" viewBox="0 0 342 400" style="position: absolute; inset: 0; width: 100%; height: 100%">
+      <path d="{{ solid }}" fill="none" style="stroke: var(--strong); opacity: 0.55" stroke-width="1"></path>
+      <path d="{{ noteLines }}" fill="none" style="stroke: var(--strong)" stroke-width="1" stroke-dasharray="1 5"></path>
+      <path d="{{ ties }}" fill="none" style="stroke: var(--soft)" stroke-width="1"></path>
+      <path d="{{ hot }}" fill="none" style="stroke: var(--accent)" stroke-width="1"></path>
+    </svg>
+    <sc-for list="{{ names }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.open }}" style="position: absolute; left: {{ t.x }}; top: {{ t.y }}; transform: translate(-50%, -50%); background: var(--paper); padding: 0 6px; min-height: 32px; white-space: nowrap; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 23px; line-height: 1.1; color: {{ t.color }}">{{ t.name }}</button></sc-for>
+    <sc-for list="{{ dots }}" as="d" hint-placeholder-count="12"><button onClick="{{ d.open }}" aria-label="{{ d.label }}" style="position: absolute; left: {{ d.x }}; top: {{ d.y }}; width: 32px; height: 32px; margin: -16px 0 0 -16px; display: flex; align-items: center; justify-content: center"><span style="width: {{ d.size }}; height: {{ d.size }}; box-sizing: border-box; border-radius: 50%; background: {{ d.fill }}; border: 1px solid {{ d.edge }}"></span></button></sc-for>
+    <sc-for list="{{ words }}" as="w" hint-placeholder-count="0"><button onClick="{{ w.open }}" style="position: absolute; left: {{ w.x }}; top: {{ w.y }}; transform: translate(-50%, -50%); background: var(--paper); padding: 0 4px; white-space: nowrap; font-style: italic; font-size: 15px; line-height: 20px; color: var(--accent)">{{ w.text }}</button></sc-for>
+  </div>
+  <section aria-label="Selected" style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; border-top: 1px solid var(--strong); padding: 24px 0 8px; display: flex; flex-direction: column; gap: 16px">
+      <sc-if value="{{ p.isQuote }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <div style="font-size: 18px; line-height: 1.6"><span style="background: {{ p.wash }}; padding: 1px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{ p.text }}</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-style: italic; color: var(--soft)">{{ p.book }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--faint)">{{ p.page }} · {{ p.colour }}</span></div>
+        </div>
+        <div style="display: flex; gap: 28px"><button style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">open in book</button><button style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em">new note</button></div>
+        <div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">{{ p.themesLabel }}</span>
+          <sc-for list="{{ p.themes }}" as="t" hint-placeholder-count="2">
+            <div style="display: flex; justify-content: space-between; gap: 16px"><button onClick="{{ t.open }}" style="min-height: 44px">{{ t.name }}</button><button onClick="{{ t.remove }}" style="min-height: 44px; font-style: italic; font-size: 15px; color: var(--faint)">remove</button></div>
+          </sc-for>
+          <sc-if value="{{ p.canAdd }}" hint-placeholder-val="{{ true }}"><button onClick="{{ toggleAdd }}" aria-expanded="{{ adding }}" style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; color: var(--soft)">add a theme</button></sc-if>
+          <sc-if value="{{ adding }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; padding-left: 24px">
+              <sc-for list="{{ p.rest }}" as="t" hint-placeholder-count="2"><button onClick="{{ t.add }}" style="min-height: 44px">{{ t.name }}</button></sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <sc-if value="{{ p.hasCited }}" hint-placeholder-val="{{ true }}">
+          <div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+            <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">in your notes</span>
+            <sc-for list="{{ p.cited }}" as="n" hint-placeholder-count="1"><button onClick="{{ n.open }}" style="min-height: 44px">{{ n.title }}</button></sc-for>
+          </div>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ p.isNote }}" hint-placeholder-val="{{ false }}">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 34px; line-height: 1.1; text-wrap: balance">{{ p.title }}</h2>
+        <p style="margin: 0">{{ p.body }}</p>
+        <div style="display: flex"><button style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">open note</button></div>
+        <div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">linked notes</span>
+          <sc-for list="{{ p.links.out }}" as="n" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><button onClick="{{ n.open }}" style="min-height: 44px">{{ n.name }}</button><button onClick="{{ n.pick }}" style="min-height: 44px; white-space: nowrap; font-style: italic; font-size: 15px; color: var(--faint)">{{ n.rel }}</button></div></sc-for>
+          <button onClick="{{ toggleLink }}" aria-expanded="{{ linking }}" style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; color: var(--soft)">link a note</button>
+          <sc-if value="{{ linking }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; padding-left: 24px"><sc-for list="{{ p.links.targets }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.add }}" style="min-height: 44px">{{ t.name }}</button></sc-for></div></sc-if>
+        </div>
+        <sc-if value="{{ p.links.hasInto }}" hint-placeholder-val="{{ true }}"><div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">linked from</span>
+          <sc-for list="{{ p.links.into }}" as="n" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><button onClick="{{ n.open }}" style="min-height: 44px">{{ n.name }}</button><button onClick="{{ n.pick }}" style="min-height: 44px; white-space: nowrap; font-style: italic; font-size: 15px; color: var(--faint)">{{ n.rel }}</button></div></sc-for>
+        </div></sc-if>
+        <div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint)">from the margin</span>
+          <sc-for list="{{ p.quotes }}" as="q" hint-placeholder-count="3"><button onClick="{{ q.open }}" style="min-height: 44px"><span style="background: {{ q.wash }}; padding: 1px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{ q.text }}</span></button></sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ p.isLink }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ p.openFrom }}" style="min-height: 44px; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 23px; line-height: 1.2">{{ p.from }}</button>
+        <div role="group" aria-label="How they are related" style="display: flex; flex-direction: column; padding-left: 24px">
+          <sc-for list="{{ p.rels }}" as="r" hint-placeholder-count="5"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="min-height: 44px; font-style: italic; {{ r.look }}">{{ r.label }}</button></sc-for>
+        </div>
+        <button onClick="{{ p.openTo }}" style="min-height: 44px; font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 23px; line-height: 1.2">{{ p.to }}</button>
+        <div style="border-top: 1px solid var(--line); padding-top: 16px"><button onClick="{{ p.drop }}" style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; color: var(--soft)">remove link</button></div>
+      </sc-if>
+
+      <sc-if value="{{ p.isTheme }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 34px; line-height: 1.1">{{ p.title }}</h2><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--faint)">{{ p.meta }}</span></div>
+        <p style="margin: 0">{{ p.body }}</p>
+        <div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">linked notes</span>
+          <sc-for list="{{ p.links.out }}" as="n" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><button onClick="{{ n.open }}" style="min-height: 44px">{{ n.name }}</button><button onClick="{{ n.pick }}" style="min-height: 44px; white-space: nowrap; font-style: italic; font-size: 15px; color: var(--faint)">{{ n.rel }}</button></div></sc-for>
+          <button onClick="{{ toggleLink }}" aria-expanded="{{ linking }}" style="min-height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em; color: var(--soft)">link a note</button>
+          <sc-if value="{{ linking }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; padding-left: 24px"><sc-for list="{{ p.links.targets }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.add }}" style="min-height: 44px">{{ t.name }}</button></sc-for></div></sc-if>
+        </div>
+        <sc-if value="{{ p.links.hasInto }}" hint-placeholder-val="{{ true }}"><div style="border-top: 1px solid var(--line); padding-top: 24px; display: flex; flex-direction: column">
+          <span style="font-style: italic; font-size: 15px; color: var(--faint); padding-bottom: 4px">linked from</span>
+          <sc-for list="{{ p.links.into }}" as="n" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><button onClick="{{ n.open }}" style="min-height: 44px">{{ n.name }}</button><button onClick="{{ n.pick }}" style="min-height: 44px; white-space: nowrap; font-style: italic; font-size: 15px; color: var(--faint)">{{ n.rel }}</button></div></sc-for>
+        </div></sc-if>
+        <div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ p.quotes }}" as="q" hint-placeholder-count="4"><button onClick="{{ q.open }}" style="min-height: 48px; border-top: 1px solid var(--line); padding-top: 8px"><span style="background: {{ q.wash }}; padding: 1px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{ q.text }}</span></button></sc-for></div>
+      </sc-if>
+  </section>
+  <nav aria-label="Main" style="flex: none; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: var(--soft); font-size: 16px; font-weight: 500; letter-spacing: 0.06em"><button style="min-height: 48px">all books</button><button style="min-height: 48px">search</button><button style="min-height: 48px">notes</button><button style="min-height: 48px; color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">graph</button></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "$preview": {"width": 390, "height": 844}}'>
+const D = {"links": [["n1", "manifesting", "extends"], ["n1", "dark psychology", "example of"], ["n2", "habit", "contradicts"], ["n2", "attention", "extends"], ["dark psychology", "habit", "extends"]], "bend": {"dark psychology": {"habit": [395, 665]}, "habit": {"dark psychology": [815, 300]}}, "quotes": [{"id": "q1", "t": "There is a thinking stuff from which all things are made.", "b": "wattles", "p": "ch. 4", "c": "ochre", "th": ["manifesting"], "s": "There is a thinking stuff…"}, {"id": "q2", "t": "A thought, in this substance, produces the thing that is imaged by the thought.", "b": "wattles", "p": "ch. 4", "c": "ochre", "th": ["manifesting"], "s": "…produces the thing that is imaged by the thought."}, {"id": "q3", "t": "Men do not attract that which they want, but that which they are.", "b": "allen", "p": "ch. 2", "c": "sage", "th": ["manifesting"], "s": "Men do not attract that which they want, but that which they are."}, {"id": "q4", "t": "When the will and the imagination are in conflict, it is always the imagination which wins.", "b": "coue", "p": "epub", "c": "slate", "th": ["manifesting"], "s": "…it is always the imagination which wins."}, {"id": "q5", "t": "Every day, in every respect, I am getting better and better.", "b": "coue", "p": "epub", "c": "ochre", "th": ["manifesting"], "s": "Every day, in every respect, I am getting better…"}, {"id": "q6", "t": "Affirmation pure and simple, kept free of all reasoning and all proof, is one of the surest means of making an idea enter the mind of crowds.", "b": "lebon", "p": "II, 3", "c": "rose", "th": ["dark psychology", "manifesting"], "s": "Affirmation pure and simple, kept free of all reasoning…"}, {"id": "q7", "t": "He who seeks to deceive will always find someone who will allow himself to be deceived.", "b": "machiavelli", "p": "ch. 18", "c": "rose", "th": ["dark psychology"], "s": "He who seeks to deceive will always find someone…"}, {"id": "q8", "t": "Every one sees what you appear to be, few really know what you are.", "b": "machiavelli", "p": "ch. 18", "c": "ochre", "th": ["dark psychology"], "s": "Every one sees what you appear to be…"}, {"id": "q9", "t": "It is much safer to be feared than loved, when, of the two, either must be dispensed with.", "b": "machiavelli", "p": "ch. 17", "c": "rose", "th": ["dark psychology"], "s": "It is much safer to be feared than loved…"}, {"id": "q10", "t": "We are governed, our minds are molded, our tastes formed, our ideas suggested, largely by men we have never heard of.", "b": "bernays", "p": "ch. 1", "c": "ochre", "th": ["dark psychology"], "s": "We are governed, our minds are molded…"}, {"id": "q11", "t": "The repeated statement is embedded in the long run in those profound regions of our unconscious selves in which the motives of our actions are forged.", "b": "lebon", "p": "II, 3", "c": "rose", "th": ["dark psychology", "habit"], "s": "The repeated statement is embedded in the long run…"}, {"id": "q12", "t": "Whoever can supply them with illusions is easily their master.", "b": "lebon", "p": "II, 2", "c": "rose", "th": ["dark psychology"], "s": "Whoever can supply them with illusions…"}, {"id": "q13", "t": "My experience is what I agree to attend to.", "b": "james", "p": "p. 402", "c": "ochre", "th": ["attention"], "s": "My experience is what I agree to attend to."}, {"id": "q14", "t": "The faculty of voluntarily bringing back a wandering attention, over and over again.", "b": "james", "p": "p. 424", "c": "sage", "th": ["attention", "habit"], "s": "…bringing back a wandering attention, over and over again."}, {"id": "q15", "t": "Read not to contradict and confute; nor to believe and take for granted; nor to find talk and discourse; but to weigh and consider.", "b": "bacon", "p": "p. 204", "c": "ochre", "th": ["attention"], "s": "Read not to contradict and confute…"}, {"id": "q16", "t": "There is no labor from which most people shrink as they do from that of sustained and consecutive thought.", "b": "wattles", "p": "ch. 4", "c": "slate", "th": ["manifesting", "attention"], "s": "…sustained and consecutive thought."}, {"id": "q17", "t": "Such as thy thoughts and ordinary cogitations are, such will thy mind be in time.", "b": "marcus", "p": "V, 15", "c": "sage", "th": ["habit", "manifesting"], "s": "…such will thy mind be in time."}, {"id": "q18", "t": "Clean thoughts make clean habits.", "b": "allen", "p": "ch. 3", "c": "sage", "th": ["habit"], "s": "Clean thoughts make clean habits."}, {"id": "q19", "t": "Their deeds, are after as they have been accustomed.", "b": "bacon", "p": "Of Custom and Education", "c": "slate", "th": ["habit"], "s": "Their deeds, are after as they have been accustomed."}], "books": {"wattles": ["The Science of Getting Rich", "Wallace D. Wattles", "Wattles"], "allen": ["As a Man Thinketh", "James Allen", "Allen"], "coue": ["Self Mastery Through Conscious Autosuggestion", "Émile Coué", "Coué"], "lebon": ["The Crowd", "Gustave Le Bon", "Le Bon"], "machiavelli": ["The Prince", "Niccolò Machiavelli", "Machiavelli"], "bernays": ["Propaganda", "Edward Bernays", "Bernays"], "james": ["The Principles of Psychology", "William James", "James"], "bacon": ["The Essays", "Francis Bacon", "Bacon"], "marcus": ["Meditations", "Marcus Aurelius", "Marcus Aurelius"]}, "themes": {"manifesting": {"body": "Does the thought change the world, or only the person thinking it? Wattles says the first. Allen and Coué, read closely, say the second.", "at": [270, 190]}, "dark psychology": {"body": "How people are moved without noticing. The same tools turn up in the self-help books, pointed the other way.", "at": [672, 176]}, "attention": {"body": "What I look at becomes what I live in. So who chooses what I look at?", "at": [240, 520]}, "habit": {"body": "Whatever is repeated settles in, whether I chose it or not.", "at": [640, 520]}}, "notes": {"n1": {"title": "Saying it until it is so", "body": "Coué has me repeat a sentence to myself. Le Bon says repetition is how you put an idea into a crowd. It is one tool. What differs is who is holding it.", "cites": ["q5", "q6", "q11"]}, "n2": {"title": "Attention is a choice", "body": "James calls it agreement. If I can agree, I can also refuse.", "cites": ["q13", "q14"]}}, "sky": {"q1": [180, 75], "q2": [110, 115], "q3": [82, 200], "q4": [112, 275], "q5": [310, 66], "q6": [455, 104], "q16": [240, 352], "q17": [455, 350], "q11": [795, 350], "q14": [440, 490], "q7": [600, 55], "q8": [725, 52], "q9": [815, 105], "q10": [850, 215], "q12": [842, 268], "q13": [85, 462], "q15": [110, 600], "q18": [815, 480], "q19": [790, 605], "n1": [548, 292], "n2": [270, 645]}, "focus": {"manifesting": {"q1": [430, 85], "q2": [190, 130], "q3": [125, 262], "q4": [135, 392], "q17": [240, 515], "q16": [660, 500], "q6": [640, 150], "q5": [745, 365], "n1": [800, 255], "q18": [448, 500], "q11": [448, 625], "dark psychology": [790, 45], "attention": [790, 640], "habit": [110, 640]}, "dark psychology": {"q6": [255, 160], "q11": [255, 510], "n1": [92, 335], "q7": [480, 85], "q8": [735, 130], "q10": [775, 275], "q9": [755, 415], "q12": [725, 525], "q17": [505, 535], "q4": [790, 650], "manifesting": [110, 50], "habit": [110, 645]}, "attention": {"q16": [260, 180], "q14": [640, 510], "q13": [660, 170], "n2": [780, 345], "q15": [200, 470], "q17": [430, 600], "manifesting": [110, 60], "habit": [800, 645]}, "habit": {"q17": [260, 175], "q11": [645, 175], "q14": [645, 505], "q18": [140, 335], "q19": [172, 480], "n2": [262, 628], "n1": [790, 335], "q2": [440, 575], "q5": [450, 85], "manifesting": [110, 60], "dark psychology": [785, 55], "attention": [790, 645]}}, "sug": {"manifesting": [["q18", "shares the word “thoughts”", 0], ["q11", "Repetition is what Coué’s daily sentence relies on.", 1]], "dark psychology": [["q17", "shares the word “mind”", 0], ["q4", "Le Bon’s illusions also work on the imagination, not the will.", 1]], "attention": [["q17", "What you often think about is what you attend to.", 1]], "habit": [["q2", "shares the word “thought”", 0], ["q5", "A sentence said every day is a habit.", 1]]}, "spare": {"manifesting": [[450, 185], [300, 395]], "dark psychology": [[480, 215], [330, 650]], "attention": [[450, 90], [180, 330]], "habit": [[450, 185], [350, 650]]}};
+const PAL = {
+  light: { paper:'#f7f6f3', ink:'#1c1b19', soft:'#5c5a55', faint:'#6f6c66', line:'#dddcd8', strong:'#8a867e', accent:'#8a4b2f', ochre:'#ecd9a3', sage:'#cdd8bf', slate:'#c7d2dd', rose:'#ead2c5' },
+  dark: { paper:'#1a1917', ink:'#e8e6e1', soft:'#aaa69d', faint:'#8f8b82', line:'#3a3835', strong:'#7e7d7b', accent:'#d09a78', ochre:'#5e4c20', sage:'#45543a', slate:'#3b4a5a', rose:'#633f38' }
+};
+const QM = {}; D.quotes.forEach(q => { QM[q.id] = q; });
+const NAMES = Object.keys(D.themes);
+const WORDS = ['no','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const count = (n, w) => (WORDS[n] || n) + ' ' + w + (n === 1 ? '' : 's');
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view:'graph', theme:p.start || null, sel:p.pick === 'none' ? null : p.pick || 'n1', add:{}, off:{}, no:{}, asked:{}, dialog:false, adding:false, linking:false, links:D.links.map((l, i) => ({ id:'l' + i, from:l[0], to:l[1], rel:l[2] })), f:0 }; }
+  go(s) { this.setState(o => ({ adding:false, linking:false, ...s, f:o.f + 1 })); }
+  of(id) { const a = this.state.add[id] || [], r = this.state.off[id] || []; return QM[id].th.concat(a).filter((t, i, l) => l.indexOf(t) === i && r.indexOf(t) < 0); }
+  inTheme(t) { return D.quotes.filter(q => this.of(q.id).indexOf(t) >= 0); }
+  put(id, t) { this.setState(s => ({ add:{ ...s.add, [id]:(s.add[id] || []).concat(t) }, off:{ ...s.off, [id]:(s.off[id] || []).filter(x => x !== t) }, adding:false })); }
+  take(id, t) { this.setState(s => ({ off:{ ...s.off, [id]:(s.off[id] || []).concat(t) }, add:{ ...s.add, [id]:(s.add[id] || []).filter(x => x !== t) } })); }
+  src(q) { const b = D.books[q.b]; return { title:b[0] + ', ' + b[1], who:b[2], page:q.p }; }
+  title(k) { return D.notes[k] ? D.notes[k].title : k; }
+  openEnd(k) { return () => this.go(D.notes[k] ? { sel:k } : { theme:k, sel:null }); }
+  linksOf(k) {
+    const row = (l, other) => ({ name:this.title(other), rel:l.rel, open:this.openEnd(other), pick:() => this.go({ sel:l.id }) });
+    const out = this.state.links.filter(l => l.from === k).map(l => row(l, l.to)), into = this.state.links.filter(l => l.to === k).map(l => row(l, l.from));
+    const taken = this.state.links.filter(l => l.from === k).map(l => l.to).concat(k);
+    return { out, into, hasOut:out.length > 0, hasInto:into.length > 0, targets:Object.keys(D.notes).concat(NAMES).filter(x => taken.indexOf(x) < 0).map(x => ({ name:this.title(x), add:() => { const id = 'n' + Date.now() + 'l'; this.setState(o => ({ links:o.links.concat({ id, from:k, to:x, rel:'related' }), sel:id, linking:false })); } })) };
+  }
+  // a named line: its path, a small arrow towards the note it points to, and where the word goes
+  named(a, b, c, mid = 0.5) {
+    const q = t => c ? [0, 1].map(i => (1 - t) * (1 - t) * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]) : [0, 1].map(i => a[i] + (b[i] - a[i]) * t);
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dt = Math.min(0.3, 34 / len), m = q(mid), up = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]);
+    const t = Math.min(0.82, mid + (up ? 26 : 58) / len), e = q(t), w = q(t - dt / 6), ang = Math.atan2(e[1] - w[1], e[0] - w[0]), n = v => v.toFixed(1);
+    const leg = g => 'M' + n(e[0] - 8 * Math.cos(ang + g)) + ' ' + n(e[1] - 8 * Math.sin(ang + g)) + 'L' + n(e[0]) + ' ' + n(e[1]);
+    return { d:'M' + a.join(' ') + (c ? 'Q' + c.join(' ') + ' ' : 'L') + b.join(' ') + leg(0.5) + leg(-0.5), at:m };
+  }
+  panelFor(sel, theme) {
+    const q = QM[sel], n = D.notes[sel];
+    const l = this.state.links.find(x => x.id === sel);
+    const o = { isQuote:!!q, isNote:!!n, isLink:!!l, isTheme:!q && !n && !l && !!theme };
+    if (n || o.isTheme) o.links = this.linksOf(n ? sel : theme);
+    if (l) {
+      o.from = this.title(l.from); o.to = this.title(l.to); o.openFrom = this.openEnd(l.from); o.openTo = this.openEnd(l.to);
+      o.rels = [['related', 'is related to'], ['supports', 'supports'], ['contradicts', 'contradicts'], ['extends', 'extends'], ['example of', 'is an example of']].map(x => ({ label:x[1], on:l.rel === x[0], look:l.rel === x[0] ? 'text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px' : 'color: var(--soft)', pick:() => this.setState(s => ({ links:s.links.map(y => y.id === l.id ? { ...y, rel:x[0] } : y) })) }));
+      o.drop = () => this.go({ sel:D.notes[l.from] ? l.from : null, theme:D.notes[l.from] ? theme : l.from, links:this.state.links.filter(y => y.id !== l.id) });
+      return o;
+    }
+    if (q) {
+      const ths = this.of(q.id), s = this.src(q);
+      o.text = q.t; o.wash = 'var(--' + q.c + ')'; o.book = s.title; o.page = q.p; o.colour = q.c;
+      o.themes = ths.map(t => ({ name:t, open:() => this.go({ view:'graph', theme:t, sel:null }), remove:() => this.take(q.id, t) }));
+      o.themesLabel = ths.length > 1 ? 'joins ' + count(ths.length, 'theme') : ths.length ? 'theme' : 'no theme yet';
+      o.rest = NAMES.filter(t => ths.indexOf(t) < 0).map(t => ({ name:t, add:() => this.put(q.id, t) }));
+      o.canAdd = o.rest.length > 0;
+      o.cited = Object.keys(D.notes).filter(k => D.notes[k].cites.indexOf(q.id) >= 0).map(k => ({ title:D.notes[k].title, open:() => this.go({ sel:k }) }));
+      o.hasCited = o.cited.length > 0;
+    } else if (n) {
+      o.title = n.title; o.body = n.body;
+      o.quotes = n.cites.map(id => ({ text:QM[id].s, who:this.src(QM[id]).who, wash:'var(--' + QM[id].c + ')', open:() => this.go({ sel:id }) }));
+    } else if (theme) {
+      const qs = this.inTheme(theme);
+      o.title = theme; o.body = D.themes[theme].body;
+      o.meta = qs.length + ' quotes · ' + new Set(qs.map(x => x.b)).size + ' books';
+      o.next = NAMES.filter(t => t !== theme).map(t => ({ name:t, n:qs.filter(x => this.of(x.id).indexOf(t) >= 0).length, open:() => this.go({ theme:t, sel:null }) })).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => ({ ...x, count:count(x.n, 'quote') }));
+      o.quotes = qs.map(x => ({ text:x.s, who:this.src(x).who, wash:'var(--' + x.c + ')', open:() => this.go({ sel:x.id }) }));
+    }
+    return o;
+  }
+
+  renderVals() {
+    const s = this.state, c = PAL[this.props.theme === 'dark' ? 'dark' : 'light'];
+    const P = a => [Math.round(a[0] * 0.38), Math.round(a[1] * 0.6 - 10)], seg = (a, b) => 'M' + P(a).join(' ') + 'L' + P(b).join(' ');
+    const solid = [], hot = [], noteLines = [], dots = [], ties = [], words = [], where = k => P(D.notes[k] ? D.sky[k] : D.themes[k].at);
+    s.links.forEach(l => { const mine = s.sel || s.theme, on = [l.id, l.from, l.to].indexOf(mine) >= 0, g = this.named(where(l.from), where(l.to)); (on ? hot : ties).push(g.d); if (on) words.push({ x:g.at[0] + 'px', y:g.at[1] + 'px', text:l.rel, open:() => this.go({ sel:l.id }) }); });
+    const dot = (id, label, size, fill, edge) => { const a = P(D.sky[id]), on = s.sel === id; dots.push({ x:a[0] + 'px', y:a[1] + 'px', label, size, fill:on && fill !== 'var(--paper)' ? 'var(--accent)' : fill, edge:on ? 'var(--accent)' : edge, open:() => this.go({ sel:id, theme:null }) }); };
+    D.quotes.forEach(q => { const ts = this.of(q.id); ts.forEach(t => (s.sel === q.id || s.theme === t ? hot : solid).push(seg(D.sky[q.id], D.themes[t].at))); dot(q.id, q.s, ts.length > 1 ? '12px' : '7px', 'var(--soft)', 'var(--soft)'); });
+    Object.keys(D.notes).forEach(k => { D.notes[k].cites.forEach(id => (s.sel === k ? hot : noteLines).push(seg(D.sky[k], D.sky[id]))); dot(k, 'Note: ' + D.notes[k].title, '12px', 'var(--paper)', 'var(--ink)'); });
+    return { c, p:this.panelFor(s.sel, s.theme), solid:solid.join('') || 'M0 0', hot:hot.join('') || 'M0 0', noteLines:noteLines.join('') || 'M0 0', ties:ties.join('') || 'M0 0', words, linking:s.linking, toggleLink:() => this.setState(o => ({ linking:!o.linking })), dots,
+      names:NAMES.map(t => { const a = P(D.themes[t].at); return { name:t, x:a[0] + 'px', y:a[1] + 'px', color:s.theme === t && !s.sel ? 'var(--accent)' : 'var(--ink)', open:() => this.go({ theme:t, sel:null }) }; }),
+      adding:s.adding, toggleAdd:() => this.setState(o => ({ adding:!o.adding })) };
+  }
+}
+</script>
+</body>
+</html>
