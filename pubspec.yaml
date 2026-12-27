@@ -1,0 +1,44 @@
+name: scholion
+description: "A local-first reading, annotation and Zettelkasten app."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+# Every dependency is recorded in docs/decisions/dependencies.md.
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/fonts/cormorant_garamond/OFL.txt
+    - assets/fonts/eb_garamond/OFL.txt
+    - assets/fonts/ibm_plex_mono/OFL.txt
+  fonts:
+    - family: Cormorant Garamond
+      fonts:
+        - asset: assets/fonts/cormorant_garamond/CormorantGaramond_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/cormorant_garamond/CormorantGaramond_500Medium.ttf
+          weight: 500
+    - family: EB Garamond
+      fonts:
+        - asset: assets/fonts/eb_garamond/EBGaramond_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/eb_garamond/EBGaramond_400Regular_Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/eb_garamond/EBGaramond_500Medium.ttf
+          weight: 500
+    - family: IBM Plex Mono
+      fonts:
+        - asset: assets/fonts/ibm_plex_mono/IBMPlexMono_400Regular.ttf
+          weight: 400
