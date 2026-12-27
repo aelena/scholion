@@ -11,7 +11,30 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'report.dart';
+import 'test_overlays.dart';
 import 'test_pdf.dart';
+
+/// One way of drawing overlays and caching pages, so they can be compared.
+class PdfSetup {
+  const PdfSetup(
+    this.name, {
+    this.overlays = true,
+    this.cheapBlend = true,
+    this.inkAsMesh = true,
+    this.cacheMegabytes = 100,
+    this.cacheExtent = 1,
+  });
+
+  /// The first attempt: 40 multiply blends and 1,800 separate lines per page.
+  static const first = PdfSetup('first attempt', cheapBlend: false, inkAsMesh: false);
+  static const tuned = PdfSetup('tuned', cacheMegabytes: 30, cacheExtent: 0.25);
+  static const bare = PdfSetup('no overlays', overlays: false);
+
+  final String name;
+  final bool overlays, cheapBlend, inkAsMesh;
+  final int cacheMegabytes;
+  final double cacheExtent;
+}
 
 class PdfCheckPage extends StatefulWidget {
   const PdfCheckPage({super.key});
@@ -24,15 +47,20 @@ class PdfCheckPageState extends State<PdfCheckPage> {
   File? _file;
   String _name = '';
   String _status = 'Pick a document';
-  bool _overlays = true;
+  PdfSetup setup = PdfSetup.tuned;
+  final _overlays = TestOverlays();
   late PdfViewerController _controller;
   final _opening = Stopwatch();
   int _memoryBefore = 0;
+  int _openMs = 0;
+  final _written = <String, File>{};
   Completer<void> _ready = Completer();
 
   Future<void> open(String name, Future<File> Function(Directory) make) async {
     setState(() => _status = 'Writing $name...');
-    final file = await make(await getTemporaryDirectory());
+    // Written once: a fresh 250 MB file keeps the disk and virus scanner busy,
+    // which would disturb whatever is measured next.
+    final file = _written[name] ??= await make(await getTemporaryDirectory());
     if (!mounted) return;
     setState(() {
       _file = null;
@@ -50,6 +78,9 @@ class PdfCheckPageState extends State<PdfCheckPage> {
       _status = '$name, ${(file.lengthSync() / 1e6).toStringAsFixed(1)} MB';
     });
     await _ready.future;
+    // Timed here, not in measure(), which starts whenever someone taps the button.
+    await _sharp(_controller);
+    _openMs = _opening.elapsedMilliseconds;
   }
 
   Future<void> openText() => open('1,000-page text PDF', (dir) => writeTextPdf(File('${dir.path}/text.pdf')));
@@ -70,15 +101,13 @@ class PdfCheckPageState extends State<PdfCheckPage> {
         ),
       ],
     );
-    if (picked != null) await open('own PDF', (_) async => File(picked.path));
+    if (picked != null) await open(picked.name, (_) async => File(picked.path));
   }
 
   /// Scrolls, zooms and jumps on its own while recording frames and memory.
   Future<Report> measure() async {
-    final report = Report('PDF: $_name');
+    final report = Report('PDF: $_name, ${setup.name}');
     final controller = _controller;
-    await _sharp(controller);
-    final firstPage = _opening.elapsedMilliseconds;
     var peak = ProcessInfo.currentRss;
     final memory = Timer.periodic(const Duration(milliseconds: 100), (_) => peak = max(peak, ProcessInfo.currentRss));
     final frames = <FrameTiming>[];
@@ -121,27 +150,57 @@ class PdfCheckPageState extends State<PdfCheckPage> {
 
     report
       ..add('pages', pages)
-      ..add('overlays', _overlays ? '40 highlights and 30 ink strokes per page' : 'off')
+      ..add('overlays', setup.overlays ? '40 highlights and 30 ink strokes per page' : 'off')
       ..add(
         'screen',
         '${controller.viewSize.width.round()}x${controller.viewSize.height.round()} at '
             '${ui.PlatformDispatcher.instance.views.first.devicePixelRatio}x, '
             '${ui.PlatformDispatcher.instance.views.first.display.refreshRate.round()} Hz',
       )
-      ..add('open to sharp first page', '$firstPage ms')
+      ..add('open to sharp first page', '$_openMs ms')
       ..add('scroll', _frames(scroll))
+      ..add(
+        'scroll, late frames',
+        '${_late(scroll.take(scroll.length ~/ 2))} in the first half, '
+            '${_late(scroll.skip(scroll.length ~/ 2))} in the second',
+      )
       ..add('zoom', _frames(zoom))
       ..add('jump to sharp page', 'median ${percentile(jumps, 50).round()} ms, worst ${jumps.reduce(max).round()} ms')
       ..add('memory', '${(_memoryBefore / 1e6).round()} MB before opening, ${(peak / 1e6).round()} MB at peak');
     return report;
   }
 
+  /// Measures the open kind of document with every setup, lightest first, because
+  /// memory a process once used is rarely given back.
+  Future<String> compare(Future<void> Function() open) async {
+    final reports = <Report>[];
+    for (final next in [PdfSetup.bare, PdfSetup.tuned, PdfSetup.first]) {
+      setup = next;
+      await open();
+      reports.add(await measure());
+    }
+    setState(() => setup = PdfSetup.tuned);
+    return reports.join('\n\n');
+  }
+
+  Future<void> _report(Future<Object> Function() run) async {
+    Object result;
+    try {
+      result = await run();
+    } catch (error) {
+      result = 'Measuring failed: $error';
+    }
+    if (mounted) showReport(context, result);
+  }
+
+  static int _late(Iterable<FrameTiming> frames) =>
+      frames.where((f) => max(f.buildDuration.inMicroseconds, f.rasterDuration.inMicroseconds) > 16700).length;
+
   static String _frames(List<FrameTiming> frames) {
     double ms(Duration d) => d.inMicroseconds / 1000;
     final build = [for (final f in frames) ms(f.buildDuration)];
     final raster = [for (final f in frames) ms(f.rasterDuration)];
-    final late60 = frames.where((f) => max(ms(f.buildDuration), ms(f.rasterDuration)) > 16.7).length;
-    return '${frames.length} frames, $late60 over 16.7 ms, '
+    return '${frames.length} frames, ${_late(frames)} over 16.7 ms, '
         'build p50/p99 ${percentile(build, 50).toStringAsFixed(1)}/${percentile(build, 99).toStringAsFixed(1)} ms, '
         'raster p50/p99 ${percentile(raster, 50).toStringAsFixed(1)}/${percentile(raster, 99).toStringAsFixed(1)} ms';
   }
@@ -153,33 +212,6 @@ class PdfCheckPageState extends State<PdfCheckPage> {
     while (controller.visibleRenderState.value != PdfVisibleRenderState.ready) {
       if (deadline.elapsed > const Duration(seconds: 30)) throw TimeoutException('page never became sharp');
       await Future<void>.delayed(const Duration(milliseconds: 4));
-    }
-  }
-
-  void _paintOverlays(Canvas canvas, Rect rect, PdfPage page) {
-    if (!_overlays) return;
-    final highlight = Paint()
-      ..color = const Color(0x55D9A441)
-      ..blendMode = BlendMode.multiply;
-    final ink = Paint()
-      ..color = const Color(0xFF274C77)
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    Offset at(double x, double y) => rect.topLeft + Offset(x * rect.width, y * rect.height);
-    for (var i = 0; i < 40; i++) {
-      final y = 0.08 + i * 0.021;
-      canvas.drawRect(Rect.fromPoints(at(0.1, y), at(0.5 + (i % 5) * 0.08, y + 0.012)), highlight);
-    }
-    final rng = Random(page.pageNumber);
-    for (var stroke = 0; stroke < 30; stroke++) {
-      var x = 0.1 + rng.nextDouble() * 0.7, y = 0.1 + rng.nextDouble() * 0.8;
-      for (var i = 0; i < 60; i++) {
-        final nextX = x + 0.002, nextY = y + sin(i / 4) * 0.003;
-        ink.strokeWidth = rect.width * (0.001 + 0.002 * (i / 60));
-        canvas.drawLine(at(x, y), at(nextX, nextY), ink);
-        x = nextX;
-        y = nextY;
-      }
     }
   }
 
@@ -197,23 +229,17 @@ class PdfCheckPageState extends State<PdfCheckPage> {
               TextButton(onPressed: openText, child: const Text('Text, 1,000 pages')),
               TextButton(onPressed: openScanned, child: const Text('Scanned, 300 pages')),
               TextButton(onPressed: _openOwn, child: const Text('My own PDF')),
-              TextButton(
-                onPressed: () => setState(() => _overlays = !_overlays),
-                child: Text(_overlays ? 'Overlays on' : 'Overlays off'),
+              FilledButton(
+                onPressed: () => _report(() => compare(openText)),
+                child: const Text('Compare on text (2 min, hands off)'),
               ),
               FilledButton(
-                onPressed: file == null
-                    ? null
-                    : () async {
-                        Object result;
-                        try {
-                          result = await measure();
-                        } catch (error) {
-                          result = 'Measuring failed: $error';
-                        }
-                        if (context.mounted) showReport(context, result);
-                      },
-                child: const Text('Measure (30 s, hands off)'),
+                onPressed: () => _report(() => compare(openScanned)),
+                child: const Text('Compare on scans (2 min, hands off)'),
+              ),
+              TextButton(
+                onPressed: file == null ? null : () => _report(measure),
+                child: const Text('Measure the open document (30 s)'),
               ),
               Text(_status),
             ],
@@ -226,7 +252,19 @@ class PdfCheckPageState extends State<PdfCheckPage> {
                     key: ObjectKey(_controller),
                     controller: _controller,
                     params: PdfViewerParams(
-                      pagePaintCallbacks: [_paintOverlays],
+                      maxImageBytesCachedOnMemory: setup.cacheMegabytes * 1024 * 1024,
+                      horizontalCacheExtent: setup.cacheExtent,
+                      verticalCacheExtent: setup.cacheExtent,
+                      pagePaintCallbacks: [
+                        if (setup.overlays)
+                          (canvas, rect, page) => _overlays.paint(
+                            canvas,
+                            rect,
+                            page.pageNumber,
+                            cheapBlend: setup.cheapBlend,
+                            inkAsMesh: setup.inkAsMesh,
+                          ),
+                      ],
                       onViewerReady: (_, _) {
                         if (!_ready.isCompleted) _ready.complete();
                       },

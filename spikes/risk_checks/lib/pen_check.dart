@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'pen_log.dart';
 import 'report.dart';
 
+/// Outlives the page, so leaving and coming back loses nothing. Only Start over clears it.
+var _log = PenLog();
+
 /// Pen draws, finger scrolls. Two passes: smoothed ink, or the raw samples as dots.
 class PenCheckPage extends StatefulWidget {
   const PenCheckPage({super.key});
@@ -13,7 +16,6 @@ class PenCheckPage extends StatefulWidget {
 }
 
 class _PenCheckPageState extends State<PenCheckPage> {
-  var _log = PenLog();
   var _scroll = Offset.zero;
   var _dots = false;
   var _live = 'Write with the pen. Scroll with a finger.';
@@ -39,7 +41,7 @@ class _PenCheckPageState extends State<PenCheckPage> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton(onPressed: () => showReport(context, _log.report()), child: const Text('Show result')),
-              TextButton(onPressed: () => setState(() => _log = PenLog()), child: const Text('Clear')),
+              TextButton(onPressed: () => setState(() => _log = PenLog()), child: const Text('Start over')),
               TextButton(
                 onPressed: () => setState(() => _dots = !_dots),
                 child: Text(_dots ? 'Showing samples' : 'Showing ink'),
