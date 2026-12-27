@@ -6,4 +6,4 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 
 Status: before Milestone 0. Start with [docs/SPEC.md](docs/SPEC.md) and [docs/RUNNING.md](docs/RUNNING.md).
 
-Licence: GPL-3.0-or-later. Add the full licence text as `LICENSE` when creating the repository; GitHub offers it as a template.
+Licence: GPL-3.0-or-later. The full text is in [LICENSE](LICENSE).
