@@ -1,6 +1,6 @@
 # Scholion
 
-A local-first reading, annotation and Zettelkasten app for Windows and Android, with an iPad preview build. Flutter, GPL-3.0-or-later. The app is called Scholion. Keep the display name in one constant, because the name may still change before release.
+A local-first reading, annotation and Zettelkasten app for Windows and Android, with an iPad preview build. Flutter, GPL-3.0-or-later. The app is called Scholion Reader and its application ID is `io.github.aelena.scholion` (see `docs/decisions/app-name-and-id.md`). Keep the display name in one constant, because the name may still change before release.
 
 ## Read before coding
 - `docs/SPEC.md`: what the app does, data model, sync rules. Section 9 lists what is out of scope.

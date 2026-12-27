@@ -1,0 +1,18 @@
+# Dependencies
+
+Every dependency supports Windows, Android and iOS and is compatible with GPL-3.0-or-later.
+
+| Dependency | Licence | Why |
+|---|---|---|
+| Flutter 3.50.4 | BSD-3-Clause | The framework. Pinned in `.github/workflows/ci.yml` and `scripts/cloud-setup.sh` |
+| `material_ui` | BSD-3-Clause | Text field, text selection and app shell. By the Flutter team; replaces the deprecated `package:flutter/material.dart`. Its own look is switched off in `lib/design/theme.dart` |
+| `flutter_lints` (development only) | BSD-3-Clause | Analyzer rules |
+
+## Bundled fonts
+SIL Open Font License 1.1, with the licence text beside each font and in the app's licence list. Taken unmodified from the `@expo-google-fonts` packages on npm, which repackage Google Fonts.
+
+| Font | Package version |
+|---|---|
+| Cormorant Garamond 400, 500 | 0.4.1 |
+| EB Garamond 400, 400 italic, 500 | 0.4.3 |
+| IBM Plex Mono 400 | 0.4.2 |

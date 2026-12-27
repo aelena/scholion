@@ -11,10 +11,8 @@ apt-get update -q
 apt-get install -y -q curl git unzip xz-utils jq openjdk-17-jdk-headless \
   clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libsqlite3-dev
 
-( # Flutter: current stable. Pin a version here once M0 settles on one.
-  curl -fsSL $REL/releases_linux.json -o /tmp/rel.json
-  ARCHIVE=$(jq -r '.current_release.stable as $h | [.releases[] | select(.hash==$h)][0].archive' /tmp/rel.json)
-  curl -fsSL "$REL/$ARCHIVE" | tar -xJ -C /opt
+( # Flutter: the version CI uses. Change it here and in .github/workflows/ci.yml together.
+  curl -fsSL "$REL/stable/linux/flutter_linux_3.50.4-stable.tar.xz" | tar -xJ -C /opt
 ) & FLUTTER=$!
 
 ( # Android command-line tools
