@@ -15,6 +15,13 @@ enum LinkRelation {
   final String key;
   final String label;
 
+  /// Between the names of the two notes, as in `Habit is related to Attention`.
+  String get verb => switch (this) {
+    related => 'is related to',
+    exampleOf => 'is an example of',
+    _ => label,
+  };
+
   /// One that a newer version added counts as [related] here.
   static LinkRelation of(Object? key) => values.firstWhere(
     (relation) => relation.key == key,
@@ -54,6 +61,14 @@ class NoteLink {
 
 String? _text(Object? value) => value is String ? value : null;
 
+/// The tag that makes a note a theme, which gathers quotes in the graph of
+/// ideas: see docs/decisions/graph-of-ideas.md.
+const themeTag = 'theme';
+
+/// Whether [tags] make a note a theme, however the user wrote the word.
+bool isThemeTagged(Iterable<String> tags) =>
+    tags.any((tag) => tag.trim().toLowerCase() == themeTag);
+
 /// A permanent note of the user's own. The screens call it a note; the code
 /// says zettel where a note on a highlight could be meant instead. Field names
 /// follow docs/schema.
@@ -86,6 +101,8 @@ class Zettel {
   final bool needsReview;
   final String createdAt;
   final String? extraJson;
+
+  bool get isTheme => isThemeTagged(tags);
 
   Zettel copyWith({
     String? title,
