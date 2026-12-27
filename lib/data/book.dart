@@ -25,8 +25,11 @@ class Book {
     this.currentPage,
     this.isFinished = false,
     this.isOnDevice = true,
+    this.isUploaded = true,
     this.highlightCount = 0,
     this.noteCount = 0,
+    this.inkCount = 0,
+    this.markCount = 0,
     this.recentMarks = const [],
   });
 
@@ -44,8 +47,18 @@ class Book {
   final int? currentPage;
   final bool isFinished;
   final bool isOnDevice;
+
+  /// Whether its file can be fetched again after it is removed here.
+  final bool isUploaded;
   final int highlightCount;
   final int noteCount;
+
+  /// Pieces of writing with the pen.
+  final int inkCount;
+
+  /// Everything that would be lost with the book. A highlight with a note counts
+  /// once.
+  final int markCount;
   final List<Mark> recentMarks;
 
   bool get isReading => currentPage != null && !isFinished;
@@ -74,8 +87,11 @@ class Book {
     currentPage: currentPage,
     isFinished: isFinished,
     isOnDevice: isOnDevice,
+    isUploaded: isUploaded,
     highlightCount: highlightCount,
     noteCount: noteCount,
+    inkCount: inkCount,
+    markCount: markCount,
     recentMarks: recentMarks,
   );
 }

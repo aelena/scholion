@@ -1,11 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:scholion/data/annotation.dart';
+import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/book_repository.dart';
 import 'package:scholion/data/hlc.dart';
+import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/library_database.dart';
+import 'package:scholion/data/zettel.dart';
+import 'package:scholion/data/zettel_repository.dart';
 
 Book _book(String id, String title, {List<String> authors = const []}) => Book(
   id: id,
@@ -56,7 +61,10 @@ void main() {
   test('a failed write leaves nothing behind', () {
     add(_book('bk_1', 'One'));
     expect(() => add(_book('bk_1', 'Again')), throwsException);
-    database.db.execute('DROP TABLE sync_outbox');
+    database.db.execute(
+      'CREATE TRIGGER refuse BEFORE INSERT ON sync_outbox '
+      "BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
     expect(() => add(_book('bk_2', 'Two')), throwsException);
     expect(books.all().single.title, 'One');
     expect(books.search('two'), isEmpty);
@@ -158,5 +166,122 @@ void main() {
     }
     final full = Hlc(late.millisecondsSinceEpoch, 0xffff, 'devA');
     expect('${full.next(late)}'.compareTo('$full'), greaterThan(0));
+  });
+
+  test('deleting takes everything along and leaves tombstones', () {
+    books
+      ..add(_book('bk_1', 'One'), sha256: 'a', localPath: 'books/bk_1/file.pdf')
+      ..add(
+        _book('bk_2', 'Two'),
+        sha256: 'b',
+        localPath: 'books/bk_2/file.pdf',
+      );
+    final marks = AnnotationRepository(database);
+    final now = DateTime.now();
+    final highlight = Annotation.highlight(
+      bookId: 'bk_1',
+      passage: (
+        text: 'tasted',
+        anchor: const PdfAnchor(pageIndex: 0, rects: []),
+      ),
+      color: HighlightColor.rose,
+      now: now,
+    );
+    final ink = Annotation.ink(
+      bookId: 'bk_1',
+      pageIndex: 0,
+      strokes: const [
+        InkStroke(points: [(x: 0.5, y: 0.5, pressure: 0.3, millis: 0)]),
+      ],
+      now: now,
+    );
+    marks.apply(saved: [highlight, ink]);
+    final book = books.byId('bk_1')!;
+    expect((book.highlightCount, book.inkCount, book.markCount), (1, 1, 2));
+
+    books.delete('bk_1');
+    expect(books.all().single.title, 'Two');
+    expect(books.search('tasted'), isEmpty);
+    expect(books.search('one'), isEmpty);
+    for (final table in ['annotations', 'ink']) {
+      expect(column('SELECT * FROM $table'), isEmpty);
+    }
+    expect(column('SELECT id FROM tombstones').toSet(), {
+      highlight.id,
+      ink.id,
+      'bk_1',
+    });
+    expect(
+      [
+        for (final row in database.db.select(
+          "SELECT * FROM sync_outbox WHERE logical_path NOT LIKE '%bk_2%' "
+          'ORDER BY seq',
+        ))
+          '${row['op_type']} ${row['logical_path']}',
+      ],
+      [
+        'put tombstones/${database.deviceId}.json',
+        'delete annotations/bk_1/${highlight.id}.json',
+        'delete annotations/bk_1/${ink.id}.json',
+        'delete ink/bk_1/${ink.id}.json.gz',
+        'delete books/bk_1/file.pdf',
+        'delete books/bk_1/meta.json',
+      ],
+    );
+
+    // Its annotations stay deleted when it is added again.
+    books.add(
+      _book('bk_1', 'One'),
+      sha256: 'a',
+      localPath: 'books/bk_1/file.pdf',
+    );
+    expect(column('SELECT id FROM tombstones').toSet(), {highlight.id, ink.id});
+    expect(
+      column(
+        "SELECT op_type FROM sync_outbox WHERE logical_path LIKE '%bk_1%'",
+      ),
+      ['delete', 'delete', 'delete', 'put', 'put'],
+    );
+  });
+
+  test('deleting takes the citations out of linked notes, which stay', () {
+    add(_book('bk_1', 'One'));
+    add(_book('bk_2', 'Two'));
+    Annotation highlight(String bookId) => Annotation.highlight(
+      bookId: bookId,
+      passage: (
+        text: 'tasted',
+        anchor: const PdfAnchor(pageIndex: 0, rects: []),
+      ),
+      color: HighlightColor.rose,
+      now: DateTime.now(),
+    );
+    final (lost, kept) = (highlight('bk_1'), highlight('bk_2'));
+    AnnotationRepository(database).apply(saved: [lost, kept]);
+    final notes = ZettelRepository(database);
+    Citation of(Annotation it) =>
+        Citation.of(annotationId: it.id, bookId: it.bookId);
+    final note = notes.add(title: 'Taste', body: 'Mine.', source: of(lost));
+    notes.cite(note.id, of(kept));
+    database.db.execute('DELETE FROM sync_outbox');
+    books.delete('bk_1');
+    final after = notes.byId(note.id)!;
+    expect(after.body, 'Mine.');
+    expect([for (final it in after.sources) it.annotationId], [kept.id]);
+    expect(column('SELECT dst_id FROM edges'), [kept.id]);
+    expect(
+      column(
+        "SELECT op_type FROM sync_outbox WHERE logical_path LIKE 'zettels/%'",
+      ),
+      ['put'],
+    );
+  });
+
+  test('a deletion that fails changes nothing', () {
+    add(_book('bk_1', 'One'));
+    database.db.execute('DROP TABLE tombstones');
+    expect(() => books.delete('bk_1'), throwsException);
+    expect(books.search('one'), {'bk_1'});
+    expect(books.all(), hasLength(1));
   });
 }

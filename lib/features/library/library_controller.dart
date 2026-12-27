@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -9,6 +11,8 @@ import '../../data/formats/book_inspection.dart';
 import '../../data/library_database.dart';
 import '../../data/zettel_repository.dart';
 import '../annotations/annotations_controller.dart';
+import '../export/markdown_export.dart';
+import '../export/pdf_export.dart';
 import '../reading/reading_session.dart';
 import '../zettels/notes_controller.dart';
 import 'sort_key.dart';
@@ -130,6 +134,63 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
     return book;
   }
+
+  /// Deletes only the file of [book]. Throws when that failed, and then nothing
+  /// has changed.
+  void removeFile(Book book) => _withoutFile(
+    book,
+    () => _repository.clearLocalFile(book.id),
+    after: () => _put(_repository.byId(book.id)!),
+  );
+
+  /// Deletes [book] with everything marked in it. Throws when that failed, and
+  /// then nothing has changed.
+  void delete(Book book) => _withoutFile(
+    book,
+    () => _repository.delete(book.id),
+    after: () {
+      _sorted.removeWhere((entry) => entry.$2.id == book.id);
+      _publish();
+      notes.refresh();
+    },
+  );
+
+  void _withoutFile(
+    Book book,
+    void Function() write, {
+    required void Function() after,
+  }) {
+    final path = _repository.localPath(book.id);
+    final removed = path == null ? null : _files.remove(path);
+    try {
+      write();
+    } catch (_) {
+      removed?.putBack();
+      rethrow;
+    }
+    removed?.delete();
+    after();
+    notifyListeners();
+  }
+
+  /// Writes a copy of the PDF of [book] to [target], with everything marked in
+  /// it, and returns how many marks could not be placed.
+  Future<int> exportPdfOf(
+    Book book,
+    File target, {
+    required ExportColors colors,
+    required Future<String?> Function() askPassword,
+  }) => exportPdf(
+    source: _files.fileAt(_repository.localPath(book.id)!),
+    target: target,
+    marks: AnnotationRepository(_database).ofBook(book.id),
+    colors: colors,
+    askPassword: askPassword,
+  );
+
+  /// Everything marked in [book], as Markdown.
+  String markdownOf(Book book) =>
+      notesAsMarkdown(book, AnnotationRepository(_database).ofBook(book.id));
 
   Future<void> importFolder(String path) async =>
       importFiles(await BookFiles.findIn(path));

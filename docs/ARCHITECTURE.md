@@ -34,7 +34,7 @@ The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Me
 | Highlights and notes in a PDF, undo | Built | Milestone 2 |
 | Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
 | Pen ink on PDFs | Built | Milestone 2 |
-| PDF copy with annotations, deleting books | Planned | Milestone 2 |
+| PDF copy with annotations, notes of a book as Markdown, deleting books | Built | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
 | Graph of ideas | Planned | Milestone 4b. The [design](decisions/graph-of-ideas.md) is approved |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
@@ -278,7 +278,7 @@ flowchart LR
   end
   subgraph out["Taken elsewhere"]
     md["Markdown files<br/>with links back to the passages<br/>built"]
-    pdfcopy["PDF copy<br/>annotations drawn in<br/>planned"]
+    pdfcopy["PDF copy<br/>annotations drawn in<br/>built"]
   end
 
   book -- "is marked with" --> mark
@@ -290,8 +290,8 @@ flowchart LR
   note -- "gives" --> edges
   edges -. "draws" .-> graphview
   note -- "export" --> md
-  mark -.-> pdfcopy
-  ink -.-> pdfcopy
+  mark --> pdfcopy
+  ink --> pdfcopy
 ```
 
 ## 7. Logical view: data model

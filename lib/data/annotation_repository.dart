@@ -103,7 +103,7 @@ class AnnotationRepository {
     _db.execute('DELETE FROM tombstones WHERE id = ?', [it.id]);
     if (_db.updatedRows > 0) {
       // Another deletion may still be waiting to be undone.
-      _database.queueUpload(_tombstones, hlc, notBefore: later);
+      _database.queueTombstones(hlc, notBefore: later);
     }
   }
 
@@ -118,14 +118,12 @@ class AnnotationRepository {
     _database
       ..unindex(entityType: 'annotation', entityId: it.id)
       // In this order, so that a deletion cut short still completes.
-      ..queueUpload(_tombstones, hlc, notBefore: later)
+      ..queueTombstones(hlc, notBefore: later)
       ..queueDelete(_path(it), hlc, notBefore: later);
     if (it.inkRef case final ink?) {
       _database.queueDelete(ink, hlc, notBefore: later);
     }
   }
-
-  String get _tombstones => _database.tombstonesPath;
 
   static String _path(Annotation it) =>
       'annotations/${it.bookId}/${it.id}.json';
