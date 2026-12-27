@@ -35,7 +35,7 @@ The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Me
 | Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
 | Graph of ideas: themes, named links, offline suggestions | Built | Milestone 4b |
 | Pen ink on PDFs | Built | Milestone 2 |
-| PDF copy with annotations, notes of a book as Markdown, deleting books | Built | Milestone 2 |
+| PDF copy with annotations, notes of a book as Markdown or JSON, deleting books | Built | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
 | Read EPUB, MOBI and AZW3, with highlights and notes | Built | Milestone 5 |
 | AI help | Planned | Milestone 6 |

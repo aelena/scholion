@@ -99,7 +99,7 @@ class InkStroke {
     return null;
   }
 
-  Map<String, Object?> _toJson() => {
+  Map<String, Object?> toJson() => {
     'tool': tool,
     'color': color,
     'width': width,
@@ -122,7 +122,7 @@ Uint8List encodeInk(List<InkStroke> strokes) => Uint8List.fromList(
     utf8.encode(
       jsonEncode({
         'schema_version': _version,
-        'strokes': [for (final stroke in strokes) stroke._toJson()],
+        'strokes': [for (final stroke in strokes) stroke.toJson()],
       }),
     ),
   ),

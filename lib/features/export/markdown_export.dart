@@ -1,17 +1,38 @@
 import '../../data/annotation.dart';
 import '../../data/book.dart';
+import '../../data/note_text.dart';
+import '../../data/zettel.dart';
 import 'linked_notes_export.dart';
 
-/// Everything marked in [book] as Markdown, in the order of its pages.
+/// A linked note, and the marks of the book that it cites.
+typedef CitingNote = ({Zettel note, List<String> cites});
+
+/// The marks in the order of the book, and those whose place is not known.
+({List<Annotation> placed, List<Annotation> unplaced}) inOrderOfPlace(
+  List<Annotation> marks,
+) => (
+  placed: [
+    for (final mark in marks)
+      if (mark.anchor != null) mark,
+  ]..sort(_byPlace),
+  unplaced: [
+    for (final mark in marks)
+      if (mark.anchor == null) mark,
+  ],
+);
+
+/// Everything marked in [book] as Markdown, in the order of its pages, then the
+/// linked notes that cite it. Links in those become the words they show.
 ///
 /// The marks of an e-book stand in the order of its words, without pages: only
 /// the open book can count them.
-String notesAsMarkdown(Book book, List<Annotation> marks) {
-  final placed = [
-    for (final mark in marks)
-      if (mark.anchor != null) mark,
-  ]..sort(_byPlace);
-  final unplaced = marks.where((mark) => mark.anchor == null);
+String notesAsMarkdown(
+  Book book,
+  List<Annotation> marks, {
+  List<CitingNote> citing = const [],
+  String? Function(String id)? titleOf,
+}) {
+  final (:placed, :unplaced) = inOrderOfPlace(marks);
   final out = StringBuffer('# ${_plain(book.title)}\n');
   final facts = [
     if (book.authors.isNotEmpty) book.authorLine,
@@ -29,6 +50,12 @@ String notesAsMarkdown(Book book, List<Annotation> marks) {
   if (unplaced.isNotEmpty) out.write('\n## Without a page\n');
   for (final mark in unplaced) {
     _write(out, mark);
+  }
+  if (citing.isNotEmpty) out.write('\n## Linked notes\n');
+  for (final (:note, cites: _) in citing) {
+    out.write('\n### ${_plain(note.title.isEmpty ? untitled : note.title)}\n');
+    final body = withoutLinks(note.body, titleOf: titleOf).trim();
+    if (body.isNotEmpty) out.write('\n$body\n');
   }
   return '$out';
 }

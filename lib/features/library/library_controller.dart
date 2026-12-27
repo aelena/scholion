@@ -12,6 +12,7 @@ import '../../data/ink.dart';
 import '../../data/library_database.dart';
 import '../../data/zettel_repository.dart';
 import '../annotations/annotations_controller.dart';
+import '../export/json_export.dart';
 import '../export/markdown_export.dart';
 import '../export/pdf_export.dart';
 import '../reading/reading_session.dart';
@@ -200,8 +201,34 @@ class LibraryController extends ChangeNotifier {
   );
 
   /// Everything marked in [book], as Markdown.
-  String markdownOf(Book book) =>
-      notesAsMarkdown(book, AnnotationRepository(_database).ofBook(book.id));
+  String markdownOf(Book book) => notesAsMarkdown(
+    book,
+    AnnotationRepository(_database).ofBook(book.id),
+    citing: _citing(book),
+    titleOf: (id) => notes.entry(id)?.title,
+  );
+
+  /// The same for other programs, with all details.
+  String jsonOf(Book book) => notesAsJson(
+    book,
+    AnnotationRepository(_database).ofBook(book.id),
+    citing: _citing(book),
+    now: DateTime.now(),
+  );
+
+  List<CitingNote> _citing(Book book) {
+    final cites = <String, List<String>>{};
+    for (final MapEntry(key: mark, value: citing)
+        in notes.citing(book.id).entries) {
+      for (final (:id, title: _) in citing) {
+        (cites[id] ??= []).add(mark);
+      }
+    }
+    return [
+      for (final MapEntry(key: id, value: marks) in cites.entries)
+        if (notes.byId(id) case final note?) (note: note, cites: marks),
+    ]..sort((a, b) => a.note.id.compareTo(b.note.id));
+  }
 
   Future<void> importFolder(String path) async =>
       importFiles(await BookFiles.findIn(path));

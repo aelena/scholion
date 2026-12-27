@@ -79,3 +79,7 @@ Provider settings, term lookup, topic exploration, saved results, "what was sent
 Calibre library import (read `metadata.db` and copy the books, never write to the Calibre folder), S3-compatible storage, DjVu through `djvu-rs`, Open Library metadata, Goodreads CSV, Azure Blob, Google Drive, Apple and Linux releases.
 
 **Ideas kept for later.** `link a note` could also find highlights and the comments on them, so that a passage can be cited from the note and not only from the book. Left out for now, because the list would get too busy.
+
+**Small features, to be built together.** A splash screen, an about page, a choice of light or dark, a reading style that is soft on the eyes, and free libraries such as Project Gutenberg to browse and import from.
+
+**Later still.** Importing someone else's exported notes, then reading together in pairs or small groups, which needs a server. Notes on all of these are in `docs/decisions/ideas-for-later.md`.
