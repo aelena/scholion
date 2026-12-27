@@ -38,6 +38,13 @@ String withoutLinks(String body, {String? Function(String id)? titleOf}) =>
       (link) => wordsOf(link, title: titleOf?.call(link[1]!)),
     );
 
+/// A stored [body] in which the links to the note [id] are plain words.
+String withoutLinksTo(String body, String id, {String? title}) =>
+    body.replaceAllMapped(
+      noteLinkPattern,
+      (link) => link[1] == id ? wordsOf(link, title: title) : link[0]!,
+    );
+
 final _marksUp = RegExp(r'(^|\n)[ \t]*(#{1,6} |> ?|[-*+] |\d+[.)] )|[*`~]+');
 
 /// The first words of a stored [body], on one line.

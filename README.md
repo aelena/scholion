@@ -19,6 +19,7 @@ What works today on the `main` branch:
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
 - **Pen ink** on PDF pages, with pressure and an eraser.
 - **Linked notes.** Type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
 - **Markdown export** of your linked notes, with links that lead back to the highlight.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
@@ -33,7 +34,7 @@ Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, PDF 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, which it exports as PDF and Markdown, and links notes of your own; other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, which it exports as PDF and Markdown, and links notes of your own, which it shows as a graph of ideas; other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Goals for the first version
 
@@ -41,7 +42,7 @@ Not all of this is built yet; the [main features](#main-features) above are.
 
 - **Read** PDF first, then EPUB, MOBI and AZW3.
 - **Annotate** with highlights, Markdown notes and, on PDFs, pen ink. Your original book files are never modified.
-- **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them.
+- **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them, and a graph of the themes that join your books.
 - **Work offline.** Everything works without a network connection, and there is no Scholion server.
 - **Sync** between devices through your own OneDrive.
 - **Ask an AI, if you want to**, with your own key or a local Ollama model. Nothing is sent unless you ask.
@@ -57,7 +58,6 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
-- **In review:** a graph of ideas, which joins quotes from different books by theme ([#17](https://github.com/aelena/scholion/pull/17))
 - **In progress:** exporting PDF copies with annotations, and deleting books
 - **In progress:** pen colours and widths
 - **In progress:** richer notes on highlights
@@ -68,6 +68,7 @@ Not in `main` yet.
 
 **Added**
 
+- A graph of ideas, which joins quotes from different books by theme, with named links between notes ([#17](https://github.com/aelena/scholion/pull/17))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
 - Linked notes with `[[` links and backlinks, notes beside their book, Markdown export and `scholion://` links ([#12](https://github.com/aelena/scholion/pull/12))
 - Highlights in PDFs, notes on them, undo, and a list of notes ([#10](https://github.com/aelena/scholion/pull/10))
@@ -139,7 +140,7 @@ flowchart TB
   db ~~~ onedrive
   db ~~~ llm
 
-  class graphui,epubui,sync,ai,onedrive,llm planned
+  class epubui,sync,ai,onedrive,llm planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff
