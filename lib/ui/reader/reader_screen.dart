@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/annotation.dart';
+import '../../data/ink.dart';
 import '../../data/reading_position.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
@@ -25,6 +26,7 @@ import 'mark_sheet.dart';
 import 'mark_words.dart';
 import 'notes_pane.dart';
 import 'pdf/pdf_reader_engine.dart';
+import 'pen_tools.dart';
 import 'reader_engine.dart';
 import 'reader_scroll_bar.dart';
 
@@ -85,6 +87,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _hasContents = false;
   bool _hasNotes = false;
   bool _isPenOut = false;
+  late Pen _pen = widget.session.pen;
+  bool _isErasing = false;
 
   /// The annotation whose note is being written.
   String? _editing;
@@ -179,15 +183,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _openBook(ReadingPosition? start) {
     _passwordTries = 0;
-    _engine = PdfReaderEngine(
-      file: widget.session.file,
-      start: start,
-      askPassword: _askPassword,
-      onOpenLink: _openAddress,
-      onStroke: (page, stroke, start, end) =>
-          _marks.addStroke(page, stroke, start: start, end: end),
-      onErase: _marks.keepStrokes,
-    )..isPenOut = _isPenOut;
+    _engine =
+        PdfReaderEngine(
+            file: widget.session.file,
+            start: start,
+            askPassword: _askPassword,
+            onOpenLink: _openAddress,
+            onStroke: (page, stroke, start, end) =>
+                _marks.addStroke(page, stroke, start: start, end: end),
+            onErase: _marks.keepStrokes,
+          )
+          ..pen = _pen
+          ..isErasing = _isErasing
+          ..isPenOut = _isPenOut;
     _engine.place.addListener(_onMoved);
     _engine.target.addListener(_onTarget);
     _engine.showMarks(_marks.all);
@@ -293,11 +301,54 @@ class _ReaderScreenState extends State<ReaderScreen> {
   };
 
   void _togglePen() {
+    if (_isErasing) _setErasing(false);
     setState(() => _isPenOut = !_isPenOut);
     _engine
       ..isPenOut = _isPenOut
       ..focus();
   }
+
+  void _setErasing(bool value) {
+    setState(() => _isErasing = value);
+    _engine.isErasing = value;
+  }
+
+  void _setPen(Pen pen) {
+    // Whoever chooses a colour wants to write.
+    if (_isErasing) _setErasing(false);
+    setState(() => _pen = pen);
+    _engine.pen = pen;
+    // While the slider moves, it changes with every frame.
+    if (!_isBarHeld) widget.session.onPen?.call(pen);
+  }
+
+  /// The colour of all of its strokes, or null when they differ.
+  static PenColor? _penColorOf(Annotation mark) {
+    final ink = mark.ink;
+    final strokes = ink == null ? null : decodeInk(ink);
+    final colors = {...?strokes?.map((stroke) => stroke.penColor)};
+    return colors.length == 1 ? colors.single : null;
+  }
+
+  /// The colours for the pressed mark. A bare note has none.
+  Widget? _dotsFor(Annotation mark, {VoidCallback? onChosen}) =>
+      switch (mark.kind) {
+        AnnotationKind.highlight => ColorDots.marks(
+          current: mark.color,
+          onChosen: (color) {
+            onChosen?.call();
+            _color(color);
+          },
+        ),
+        AnnotationKind.ink => ColorDots.pens(
+          current: _penColorOf(mark),
+          onChosen: (color) {
+            onChosen?.call();
+            _marks.setInkColor(mark.id, color);
+          },
+        ),
+        _ => null,
+      };
 
   void _color(HighlightColor color) {
     if (_pressed case final mark?) {
@@ -486,7 +537,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (!canMark && !canCopy) return null;
         return MarkMenu(
           isPhone: _isPhone,
-          onColor: canMark ? _color : null,
+          dots: canMark ? ColorDots.marks(onChosen: _color) : null,
           words: [
             if (canMark) ...[
               (word: 'note', onPressed: _note),
@@ -509,8 +560,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (mark == null || _isPhone) return null;
         if (_isWriting && _editing == id) return null;
         return MarkMenu(
-          onColor: mark.kind == AnnotationKind.highlight ? _color : null,
-          currentColor: mark.color,
+          dots: _dotsFor(mark),
           words: [
             (word: mark.note == null ? 'note' : 'edit', onPressed: _note),
             (word: 'notepad', onPressed: _notepad),
@@ -663,6 +713,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
             _show(_marks.redo()),
         if (_engine.target.value == null && _isPenOut)
           const SingleActivator(LogicalKeyboardKey.escape): _togglePen,
+        if (_isPenOut)
+          const SingleActivator(LogicalKeyboardKey.keyE): () =>
+              _setErasing(!_isErasing),
         if (_engine.target.value != null) ...{
           const SingleActivator(LogicalKeyboardKey.escape): _engine.clearTarget,
           const SingleActivator(LogicalKeyboardKey.keyH): () =>
@@ -920,7 +973,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onEdit: () => _edit(mark),
               onChanged: (note) => _marks.setNote(mark.id, note),
               onDone: _endEdit,
-              onColor: _color,
+              dotsFor: (onChosen) => _dotsFor(mark, onChosen: onChosen),
               onDelete: () => _delete(mark),
               onDeleteNote: () => _deleteNote(mark),
               onNotepad: _notepad,
@@ -934,7 +987,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
           Positioned(
             left: Space.m,
             right: Space.m,
-            bottom: ReaderMetrics.footerHeight + Space.m,
+            bottom:
+                (isPhone && _isPenOut
+                    ? ReaderMetrics.penFooterPhone
+                    : ReaderMetrics.footerHeight) +
+                Space.m,
             child: Center(child: notice),
           ),
       ],
@@ -1180,6 +1237,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
       minHeight: Targets.action,
       color: colors.inkSoft,
     );
+    final tools = PenTools(
+      pen: _pen,
+      onChanged: _setPen,
+      onHeld: (isHeld) {
+        _isBarHeld = isHeld;
+        if (!isHeld) widget.session.onPen?.call(_pen);
+        _wake();
+      },
+      isErasing: _isErasing,
+      onErase: () => _setErasing(!_isErasing),
+      isPhone: isPhone,
+    );
+    final isNarrow =
+        MediaQuery.sizeOf(context).width < ReaderMetrics.penAndZoomWidth;
     return ListenableBuilder(
       listenable: Listenable.merge([_engine.place, _engine.backPage]),
       builder: (context, _) {
@@ -1209,6 +1280,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
               child: place == null
                   ? null
+                  // The pen needs all of the row on a phone.
+                  : isPhone && _isPenOut
+                  ? tools
                   : Row(
                       spacing: LibraryMetrics.actionGap,
                       children: [
@@ -1236,8 +1310,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             ],
                           ),
                         ),
-                        // Fingers pinch instead.
-                        if (!isPhone) ...[
+                        if (_isPenOut) tools,
+                        // Fingers pinch instead, and beside the pen there is
+                        // not always room.
+                        if (!isPhone && !(_isPenOut && isNarrow)) ...[
                           word('smaller', _engine.zoomOut),
                           word('larger', _engine.zoomIn),
                           if (place.isWholePage)

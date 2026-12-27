@@ -8,6 +8,7 @@ import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/book_repository.dart';
 import '../../data/formats/book_inspection.dart';
+import '../../data/ink.dart';
 import '../../data/library_database.dart';
 import '../../data/zettel_repository.dart';
 import '../annotations/annotations_controller.dart';
@@ -115,6 +116,10 @@ class LibraryController extends ChangeNotifier {
       annotations: annotations,
       notes: notes,
       annotationId: annotationId,
+      pen: Pen.parse(_database.setting('pen')),
+      onPen: (pen) {
+        if (!_isDisposed) _database.keepSetting('pen', pen.toJson());
+      },
       start: _repository.position(book.id),
       onMoved: (position) {
         // The window can close while a book is open.

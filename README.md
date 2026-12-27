@@ -10,6 +10,20 @@
 
 A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or keyboard, and turning highlights into linked notes. For Windows and Android, with an iPad preview.
 
+## Main features
+
+What works today on the `main` branch:
+
+- **A library of your own books.** Import files or, on Windows, whole folders. Edit the details, and search and filter by author, topic, tag and format.
+- **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
+- **Highlights and notes** in four colours, with undo and a list of everything you marked.
+- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
+- **Linked notes.** Type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
+- **Offline and private.** There is no Scholion server, and your original book files are never changed.
+
+Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="test/ui/goldens/library_wide_dark.png">
   <img src="test/ui/goldens/library_wide_light.png" alt="The library screen: filters on the left, a list of books in the middle, and the selected book's details and highlights on the right">
@@ -21,7 +35,9 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 
 Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, which it exports as PDF and Markdown, and links notes of your own; other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
-## Planned features
+## Goals for the first version
+
+Not all of this is built yet; the [main features](#main-features) above are.
 
 - **Read** PDF first, then EPUB, MOBI and AZW3.
 - **Annotate** with highlights, Markdown notes and, on PDFs, pen ink. Your original book files are never modified.
@@ -32,6 +48,41 @@ Scholion is in early development and is not ready for everyday use. There are no
 - **Take your notes with you** as Markdown, or as a PDF copy with the annotations drawn in.
 
 The full scope, including what is left out of the first version, is in the [specification](docs/SPEC.md).
+
+## Changelog
+
+The main changes, newest first. There are no releases yet, so they are listed by the day they reached `main`.
+
+### Coming next
+
+Not in `main` yet.
+
+- **In review:** a graph of ideas, which joins quotes from different books by theme ([#17](https://github.com/aelena/scholion/pull/17))
+- **In progress:** the reader for EPUB, MOBI and AZW3
+- **Planned:** sync through OneDrive, then AI help
+
+### 27 December 2026
+
+**Added**
+
+- Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
+- Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
+- Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
+- Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
+- Linked notes with `[[` links and backlinks, notes beside their book, Markdown export and `scholion://` links ([#12](https://github.com/aelena/scholion/pull/12))
+- Highlights in PDFs, notes on them, undo, and a list of notes ([#10](https://github.com/aelena/scholion/pull/10))
+- The PDF reader, with a scroll bar, contents, links, find and resume ([#8](https://github.com/aelena/scholion/pull/8))
+- Importing, editing, searching and filtering books ([#6](https://github.com/aelena/scholion/pull/6))
+- The app icon ([#9](https://github.com/aelena/scholion/pull/9))
+- The app foundations and library screen for Windows, Android and iPad, with automated builds ([#3](https://github.com/aelena/scholion/pull/3))
+
+**Decided and documented**
+
+- foliate-js as the EPUB engine on Windows ([#16](https://github.com/aelena/scholion/pull/16))
+- Architecture diagrams in C4 style ([#13](https://github.com/aelena/scholion/pull/13), [#14](https://github.com/aelena/scholion/pull/14))
+- The design of the graph of ideas ([#11](https://github.com/aelena/scholion/pull/11))
+- Trials of the pen, large PDFs, EPUB and OneDrive, with pdfrx chosen for PDFs on Windows ([#4](https://github.com/aelena/scholion/pull/4), [#5](https://github.com/aelena/scholion/pull/5))
+- The app's name, its application ID and the GPL-3.0 licence text ([#1](https://github.com/aelena/scholion/pull/1), [#2](https://github.com/aelena/scholion/pull/2))
 
 ## Architecture
 

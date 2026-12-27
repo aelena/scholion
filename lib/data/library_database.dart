@@ -96,6 +96,18 @@ class LibraryDatabase {
     }
   }
 
+  /// How the user left something on this device, such as the pen. Never synced.
+  String? setting(String name) =>
+      db.select('SELECT value FROM local_state WHERE key = ?', [
+            'setting_$name',
+          ]).firstOrNull?['value']
+          as String?;
+
+  void keepSetting(String name, String value) => db.execute(
+    'INSERT OR REPLACE INTO local_state VALUES (?, ?)',
+    ['setting_$name', value],
+  );
+
   /// The random name of this device.
   String get deviceId => _clock.deviceId;
 

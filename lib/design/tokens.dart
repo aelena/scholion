@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/annotation.dart' show HighlightColor;
+import '../data/ink.dart' show PenColor;
 
 /// Every colour, type size and spacing in the app. Widgets use no literals.
 ///
@@ -28,7 +29,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.foundCurrent,
     required this.marks,
     required this.markWashes,
-    required this.penInk,
+    required this.pens,
   });
 
   final Color paper;
@@ -72,7 +73,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final MarkColors markWashes;
 
   /// What the pen writes with.
-  final Color penInk;
+  final PenColors pens;
 
   static const light = AppColors(
     paper: Color(0xFFF7F6F3),
@@ -101,7 +102,13 @@ class AppColors extends ThemeExtension<AppColors> {
       slate: Color(0xFFC7D1DB),
       rose: Color(0xFFE7CAC4),
     ),
-    penInk: Color(0xFF2F4560),
+    pens: PenColors(
+      ink: Color(0xFF2F4560),
+      slate: Color(0xFF2C6FB0),
+      sage: Color(0xFF47713A),
+      ochre: Color(0xFF96610A),
+      rose: Color(0xFFB03A3A),
+    ),
   );
 
   static const dark = AppColors(
@@ -131,7 +138,13 @@ class AppColors extends ThemeExtension<AppColors> {
       slate: Color(0x566D94BF),
       rose: Color(0x56D07869),
     ),
-    penInk: Color(0xFFA9BDD6),
+    pens: PenColors(
+      ink: Color(0xFFA9BDD6),
+      slate: Color(0xFF6FB1F2),
+      sage: Color(0xFF9CC688),
+      ochre: Color(0xFFE0B354),
+      rose: Color(0xFFF08F86),
+    ),
   );
 
   static AppColors of(BuildContext context) =>
@@ -161,9 +174,43 @@ class AppColors extends ThemeExtension<AppColors> {
       foundCurrent: mix(foundCurrent, other.foundCurrent),
       marks: marks._mix(other.marks, t),
       markWashes: markWashes._mix(other.markWashes, t),
-      penInk: mix(penInk, other.penInk),
+      pens: pens._mix(other.pens, t),
     );
   }
+}
+
+/// What the pen writes with. Deeper than the highlights of the same name, so
+/// that thin lines can be read.
+class PenColors {
+  const PenColors({
+    required this.ink,
+    required this.slate,
+    required this.sage,
+    required this.ochre,
+    required this.rose,
+  });
+
+  final Color ink;
+  final Color slate;
+  final Color sage;
+  final Color ochre;
+  final Color rose;
+
+  Color of(PenColor color) => switch (color) {
+    PenColor.ink => ink,
+    PenColor.slate => slate,
+    PenColor.sage => sage,
+    PenColor.ochre => ochre,
+    PenColor.rose => rose,
+  };
+
+  PenColors _mix(PenColors other, double t) => PenColors(
+    ink: Color.lerp(ink, other.ink, t)!,
+    slate: Color.lerp(slate, other.slate, t)!,
+    sage: Color.lerp(sage, other.sage, t)!,
+    ochre: Color.lerp(ochre, other.ochre, t)!,
+    rose: Color.lerp(rose, other.rose, t)!,
+  );
 }
 
 /// One colour for each name a highlight can have.
@@ -429,6 +476,16 @@ abstract final class ReaderMetrics {
   static double get swatchTarget => Targets._isTouch ? Targets._touch : 32;
   static const double swatchRing = 3;
   static const double handleTarget = 40;
+
+  /// The slider for the width of the pen, and the strip a finger can hold.
+  static const double penSliderWidth = 140;
+  static double get penSliderHeight => Targets.action;
+
+  /// Below this, the pen's row has no words for the zoom.
+  static const double penAndZoomWidth = 1080;
+
+  /// The footer of a phone with the pen's two rows.
+  static double get penFooterPhone => 2 * Targets.action + 2 * Space.xs;
 
   static const double sheetPadding = 28;
   static const double sheetGap = 14;

@@ -155,11 +155,13 @@ const _noPressure = 0.31;
 
 /// The points of one stroke while it is drawn.
 class StrokeInProgress {
-  StrokeInProgress(this.pageIndex, this.startedAt);
+  StrokeInProgress(this.pageIndex, this.startedAt, this.pen);
 
   final int pageIndex;
   final Duration startedAt;
+  final Pen pen;
   final points = <InkPoint>[];
 
-  InkStroke get stroke => InkStroke(points: points);
+  InkStroke get stroke =>
+      InkStroke(points: points, color: pen.color.name, width: pen.width);
 }

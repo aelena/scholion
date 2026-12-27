@@ -16,7 +16,7 @@ class MarkSheet extends StatefulWidget {
     required this.onEdit,
     required this.onChanged,
     required this.onDone,
-    required this.onColor,
+    required this.dotsFor,
     required this.onDelete,
     required this.onDeleteNote,
     required this.onNotepad,
@@ -31,7 +31,9 @@ class MarkSheet extends StatefulWidget {
   final VoidCallback onEdit;
   final bool Function(String note) onChanged;
   final VoidCallback onDone;
-  final ValueChanged<HighlightColor> onColor;
+
+  /// The colours to choose from. They call back when one was chosen.
+  final Widget? Function(VoidCallback onChosen) dotsFor;
   final VoidCallback onDelete;
 
   /// Deletes only what was written on it.
@@ -124,19 +126,15 @@ class _MarkSheetState extends State<MarkSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     if (_isColoring) ...[
-                      ColorDots(
-                        current: mark.color,
-                        onChosen: (color) {
-                          setState(() => _isColoring = false);
-                          widget.onColor(color);
-                        },
+                      ?widget.dotsFor(
+                        () => setState(() => _isColoring = false),
                       ),
                       word('back', () => setState(() => _isColoring = false)),
                     ] else ...[
                       word(mark.note == null ? 'note' : 'edit', widget.onEdit),
                       word('notepad', widget.onNotepad),
                       word('link', widget.onLink),
-                      if (mark.kind == AnnotationKind.highlight)
+                      if (mark.kind != AnnotationKind.note)
                         word(
                           'colour',
                           () => setState(() => _isColoring = true),
