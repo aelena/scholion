@@ -18,7 +18,7 @@ What works today on the `main` branch:
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
-- **Linked notes.** Type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
@@ -65,6 +65,7 @@ Not in `main` yet.
 
 **Added**
 
+- A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
 - Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
 - Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
