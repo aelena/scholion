@@ -72,7 +72,9 @@ jobs:
           target: google_apis
           profile: pixel_tablet
           working-directory: spikes/risk_checks
-          script: flutter test integration_test -d emulator-5554
+          # Only the EPUB check: without a graphics card the emulator needs seconds
+          # per PDF frame, see docs/decisions/m0-pdf.md.
+          script: flutter test integration_test -d emulator-5554 --plain-name 'EPUB reader'
 
   ipad:
     runs-on: macos-latest
