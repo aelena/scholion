@@ -5,6 +5,7 @@ import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/note_text.dart';
+import 'package:scholion/data/zettel.dart';
 import 'package:scholion/features/export/markdown_export.dart';
 
 Book _book(String title) => Book(
@@ -77,6 +78,34 @@ See **this**
 
 > Lost
 ''');
+  });
+
+  test('the linked notes that cite the book come last', () {
+    final mark = _highlight(1, 0.2, 'Weigh and consider');
+    const other = 'z_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    final text = notesAsMarkdown(
+      _book('The Essays'),
+      [mark],
+      citing: [
+        (
+          note: const Zettel(
+            id: 'z_1',
+            title: 'On *judgment*',
+            body: 'Against [[$other|Old name]], **wait**.',
+            createdAt: '',
+          ),
+          cites: [mark.id],
+        ),
+      ],
+      titleOf: (id) => id == other ? 'Haste' : null,
+    );
+    expect(
+      text,
+      endsWith(
+        '> Weigh and consider\n\n## Linked notes\n\n'
+        '### On \\*judgment\\*\n\nAgainst Haste, **wait**.\n',
+      ),
+    );
   });
 
   test('the marks of an e-book follow its words, without pages', () {

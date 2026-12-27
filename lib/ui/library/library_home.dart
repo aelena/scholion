@@ -353,6 +353,17 @@ class _LibraryHomeState extends State<LibraryHome> {
       },
       pens: {for (final color in PenColor.values) color: paper.pens.of(color)},
     );
+    Future<bool> exportText(
+      String extension,
+      String type,
+      String Function(Book book) text,
+    ) async =>
+        await _keepCopy(
+          fileNameOf(book, extension, suffix: ' (notes)'),
+          type,
+          (file) => file.writeAsString(text(book)),
+        ) !=
+        null;
     await showBookMenu(
       context,
       book: book,
@@ -368,13 +379,10 @@ class _LibraryHomeState extends State<LibraryHome> {
                 mounted ? askPassword(context, isRetry: tries++ > 0) : null,
           ),
         ),
-        exportNotes: () async =>
-            await _keepCopy(
-              fileNameOf(book, 'md', suffix: ' (notes)'),
-              'text/markdown',
-              (file) => file.writeAsString(library.markdownOf(book)),
-            ) !=
-            null,
+        exportMarkdown: () =>
+            exportText('md', 'text/markdown', library.markdownOf),
+        exportJson: () =>
+            exportText('json', 'application/json', library.jsonOf),
         removeFile: () => library.removeFile(book),
         delete: () {
           library.delete(book);

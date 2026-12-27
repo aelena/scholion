@@ -13,7 +13,8 @@ import '../widgets/word_button.dart';
 class BookActions {
   const BookActions({
     required this.exportPdf,
-    required this.exportNotes,
+    required this.exportMarkdown,
+    required this.exportJson,
     required this.removeFile,
     required this.delete,
   });
@@ -22,8 +23,9 @@ class BookActions {
   /// save the copy.
   final Future<int?> Function() exportPdf;
 
-  /// Returns whether the user saved it.
-  final Future<bool> Function() exportNotes;
+  /// Both return whether the user saved it.
+  final Future<bool> Function() exportMarkdown;
+  final Future<bool> Function() exportJson;
   final VoidCallback removeFile;
   final VoidCallback delete;
 }
@@ -94,8 +96,8 @@ class _BookMenuState extends State<_BookMenu> {
     };
   });
 
-  void _exportNotes() =>
-      _export(() async => await widget.actions.exportNotes() ? 'Saved.' : null);
+  void _exportNotes(Future<bool> Function() export) =>
+      _export(() async => await export() ? 'Saved.' : null);
 
   void _run(VoidCallback action) {
     try {
@@ -224,9 +226,14 @@ class _BookMenuState extends State<_BookMenu> {
             _exportPdf,
           ),
         (
-          'export notes',
-          'Highlights and notes as a Markdown file.',
-          _exportNotes,
+          'export markdown',
+          'Highlights and notes to read, or for a notes app.',
+          () => _exportNotes(widget.actions.exportMarkdown),
+        ),
+        (
+          'export json',
+          'The same with all details, for other programs.',
+          () => _exportNotes(widget.actions.exportJson),
         ),
       ],
       if (_book.isOnDevice)
