@@ -38,19 +38,24 @@ void main() {
       }
       expect(found, isNotEmpty, reason: query);
     }
-    watch.reset();
-    final book = library.books.first;
-    library.save(
-      book.withDetails(
-        title: 'New',
-        authors: book.authors,
-        year: book.year,
-        series: null,
-        tags: const [],
-        topics: const [],
-      ),
-    );
-    final saved = watch.elapsedMilliseconds;
+    var saved = 0;
+    // The first write of a session also creates SQLite's log file, once, and
+    // takes as long as the disk does. The second shows what every edit costs.
+    for (final title in ['New', 'Newer']) {
+      final book = library.books.first;
+      watch.reset();
+      library.save(
+        book.withDetails(
+          title: title,
+          authors: book.authors,
+          year: book.year,
+          series: null,
+          tags: const [],
+          topics: const [],
+        ),
+      );
+      saved = watch.elapsedMilliseconds;
+    }
     library.dispose();
     printOnFailure('open $opened ms, search $slowest, save $saved ms');
 

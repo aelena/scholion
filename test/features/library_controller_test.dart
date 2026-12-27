@@ -49,7 +49,7 @@ void main() {
     expect(library.import!.label, 'One book added.');
     expect(File(path).readAsBytesSync(), bytes);
     final id = bookIdOf('${sha256.convert(bytes)}');
-    expect(kept().single.path, endsWith('books/$id/file.pdf'));
+    expect(kept().single.uri.path, endsWith('books/$id/file.pdf'));
     expect(kept().single.readAsBytesSync(), bytes);
   });
 

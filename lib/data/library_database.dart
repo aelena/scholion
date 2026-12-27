@@ -30,6 +30,10 @@ class LibraryDatabase {
       db
         ..execute('PRAGMA busy_timeout = 5000')
         ..execute('PRAGMA journal_mode = WAL')
+        // Waiting for the disk on every write would hold up the interface. A
+        // crash of the app loses nothing this way. A power cut can lose the last
+        // few changes, but never damages the library.
+        ..execute('PRAGMA synchronous = NORMAL')
         ..execute('PRAGMA foreign_keys = ON');
       _migrate(db, scripts);
       return LibraryDatabase._(db, _loadClock(db));

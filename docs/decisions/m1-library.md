@@ -16,6 +16,7 @@ Points the spec, the schema and the design leave open. Each is easy to reverse. 
 **Database**
 
 - `002_local_state.sql` adds a table for the device ID and clock and a page count per device, and rebuilds the search index with word beginnings and a table that says which book each entry belongs to. With 50,000 annotations that made the slowest search several times faster. Milestones 2 and 4 add their entries through `LibraryDatabase.index`. Page counts are not synced, because `meta.json` has no field for them.
+- Edits do not wait for the disk to confirm each one (`synchronous = NORMAL`), so a slow disk cannot hold up the interface. If the app crashes nothing is lost. A power cut can lose the last few changes but cannot damage the library. Revisit for ink in Milestone 2.
 - Upload rows are queued from now on, and wait for Milestone 3.
 
 **Screens**
