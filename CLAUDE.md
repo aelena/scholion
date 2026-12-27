@@ -28,3 +28,8 @@ A local-first reading, annotation and Zettelkasten app for Windows and Android, 
 
 ## Done means
 Acceptance checks pass, tests cover the new behaviour, CI is green on all platforms, and anything needing real hardware is listed in the PR under "Check by hand".
+
+## Keep the README current
+Every pull request that adds or changes something a reader would notice, or settles a main decision, also updates `README.md`:
+- **Changelog:** add one plain line with the pull request's link under the day it is expected to merge, newest first, and remove its entry from "Coming next". Add the link once the pull request has a number, and correct the day if it merges later. Leave out small fixes.
+- **Main features:** list only what works on `main` once the pull request merges. Anything else goes under "Coming next", marked as in review, in progress or planned.
