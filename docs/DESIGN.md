@@ -82,6 +82,9 @@ Spacing steps: 4, 8, 16, 24, 40, 64. When unsure, use the larger. Corners are sq
 
 **Empty states.** One italic sentence and one action. Example: *Nothing here yet.* `import`
 
+## App icon
+The S of the library title in `ink` on `paper`, with the `ochre` highlight behind it. Masters are in `design/icon/`. Do not add gradients, shadows or a book.
+
 ## What we are avoiding
 Calibre's look, specifically: icon toolbars, dense multi-column tables, coloured buttons, tabs within panels, nested settings dialogs, and everything visible at once. Rare actions belong in a command palette (`Ctrl+K`) and the item's own menu.
 

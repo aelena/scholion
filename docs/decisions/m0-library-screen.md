@@ -9,6 +9,6 @@ Points the spec, the design text and the approved screens leave open or disagree
 - **Search.** On wide screens it matches titles and authors of the sample books. Milestone 1 replaces it with the search index.
 - **Theme.** Follows the system. The manual override needs a place in the design first.
 - **Data.** Sample books from the approved screens, held in memory. The database starts in Milestone 1 with `docs/schema/001_init.sql` as its first migration.
-- **App icon.** Still Flutter's default. The design has none yet.
+- **App icon.** See `app-icon.md`.
 
 **Date.** 2026-12-27
