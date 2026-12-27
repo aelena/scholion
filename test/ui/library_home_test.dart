@@ -279,17 +279,29 @@ void main() {
     ) async {
       await showBook(tester);
       answer = false;
-      await tester.tap(find.text('export notes'));
+      await tester.tap(find.text('export markdown'));
       await tester.pump();
-      await waitFor(tester, find.text('export notes'));
+      await waitFor(tester, find.text('export markdown'));
       answer = true;
-      await tester.tap(find.text('export notes'));
+      await tester.tap(find.text('export markdown'));
       await waitFor(tester, find.text('Saved.'));
       expect(saved.keys.single, 'The Essays (notes).md text/markdown');
       expect(
         utf8.decode(saved.values.single),
         contains('> to be tasted\n\nCompare with Montaigne.'),
       );
+    }, variant: onWindows);
+
+    testWidgets('exports the same as JSON', (tester) async {
+      await showBook(tester);
+      await tester.tap(find.text('export json'));
+      await waitFor(tester, find.text('Saved.'));
+      expect(saved.keys.single, 'The Essays (notes).json application/json');
+      final all = jsonDecode(utf8.decode(saved.values.single)) as Map;
+      final marks = (all['annotations'] as List).cast<Map<String, Object?>>();
+      expect([
+        for (final mark in marks) (mark['text'], mark['note']),
+      ], contains(('to be tasted', 'Compare with Montaigne.')));
     }, variant: onWindows);
 
     testWidgets('a failed export says so', (tester) async {

@@ -22,6 +22,7 @@ What works today on the `main` branch:
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
+- **Export** of a PDF copy with your annotations in it, of a book's highlights and notes as Markdown or JSON, and of all your linked notes as Markdown, with links that lead back to the highlight.
 - **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
@@ -66,6 +67,7 @@ Not in `main` yet.
 
 **Added**
 
+- Exporting a book's highlights and notes as JSON, with the linked notes that cite the book in that and the Markdown file ([#25](https://github.com/aelena/scholion/pull/25))
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
