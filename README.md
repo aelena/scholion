@@ -59,7 +59,7 @@ Not in `main` yet.
 
 - **In review:** a graph of ideas, which joins quotes from different books by theme ([#17](https://github.com/aelena/scholion/pull/17))
 - **In progress:** the reader for EPUB, MOBI and AZW3
-- **Planned:** sync through OneDrive, then AI help
+- **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
 
 ### 27 December 2026
 
