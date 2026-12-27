@@ -6,6 +6,7 @@
 
 - **Look.** The colours, faces and rules of docs/DESIGN.md, in both themes. A colour changed in `tokens.dart` has to be changed in `site/style.css` as well.
 - **Pictures.** `test/site/site_pictures_test.dart` draws them with the app's own screens and sample books, straight into `site/pictures/`. They are golden images, so a change to a screen fails the tests until the site's pictures are redrawn: `flutter test --update-goldens test/site/site_pictures_test.dart`.
+- **Social card.** `site/social-card.png` is what a shared link shows. It is a screenshot of `docs/design/source/SocialCard.html` at 1280 × 640. GitHub takes the same file for the repository, by hand, under Settings > General > Social preview.
 - **Fonts.** The app's font files, whole, compressed as WOFF2, with their licences beside them.
 - **Words.** Only what works on `main`, and plainly that it is an early version.
 
