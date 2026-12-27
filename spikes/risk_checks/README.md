@@ -23,15 +23,15 @@ Every check ends in a **Result** window with a **Copy** button. Paste each resul
 
 1. Open **1. Pen** and write three lines at normal speed, then one fast signature, then some strokes from very light to very hard.
 2. Rest your palm on the screen while writing. Then scroll with one finger. Neither should draw.
-3. Tap **Show result** and copy it.
+3. Tap **Show result** and copy it. **Start over** empties the log.
 4. Also say in your own words: does the ink keep up with the nib, are fast curves round or angular, and did the palm draw or move the page?
 
-### 2. Large PDFs, on both devices (5 minutes)
+### 2. Large PDFs, on both devices (10 minutes)
 
-1. Open **2. Large PDFs**, choose **Text, 1,000 pages**, then **Measure** and leave the device alone for about 30 seconds. Copy the result.
-2. Do the same with **Scanned, 300 pages**. Writing that 250 MB file takes a few seconds.
-3. If you have a big scanned book of your own, open it with **My own PDF** and measure it too.
-4. Scroll and pinch by hand. Say whether you saw stutter, white pages or a crash.
+1. Open **2. Large PDFs**, tap **Compare on text** and leave the device alone for about 2 minutes. It opens the 1,000-page file three times: without overlays, with the tuned settings and with the first attempt. Copy the result.
+2. Do the same with **Compare on scans**. Writing that 250 MB file takes a few seconds.
+3. If you have a big scanned book of your own, open it with **My own PDF** and tap **Measure the open document**.
+4. Scroll and pinch by hand in any of them. The tuned settings are in use then. Say whether you saw stutter, white pages or a crash.
 
 ### 3. EPUB, on both devices (5 minutes)
 

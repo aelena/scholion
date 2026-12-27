@@ -1,6 +1,6 @@
 # M0: large PDFs
 
-**Status: pending.** Works in the cloud. Smoothness and memory need the owner's Windows PC and iPad. Steps are in [spikes/risk_checks](../../spikes/risk_checks/README.md).
+**Status: pending.** The first attempt was not smooth on the owner's Windows PC. A tuned version is ready to be measured there. The iPad comes later. Steps are in [spikes/risk_checks](../../spikes/risk_checks/README.md).
 
 **Question.** Does pdfrx handle a 1,000-page and a large scanned PDF with overlays while zooming?
 
@@ -32,20 +32,45 @@ The scanned file was opened second in the same run, so its starting memory inclu
 
 On the Android emulator drawing one frame took over 2 seconds, so its times mean nothing for a tablet, and the failure is most likely the same cause. That is a guess until a real Android tablet is tried. The automatic Android run now covers the EPUB check only, which is what the milestone asks of the emulator.
 
-**Owner's Windows PC, 2026-12-27.** The owner reports that all documents seemed to load well. The measurement has not been run there yet.
+**Owner's Windows PC, first attempt, 2026-12-27.** Release build, 1920x1041, 60 Hz, overlays on. **This fails the "no visible stutter" target.**
+
+| | Text, 1,000 pages | Scanned, 300 pages |
+|---|---|---|
+| Scrolling: frames over 16.7 ms | 67 of 80 | 124 of 141 |
+| Scrolling: drawing a frame, median / 99th percentile | 61 / 673 ms | 63 / 280 ms |
+| Zooming: frames over 16.7 ms | 42 of 45 | 32 of 34 |
+| Zooming: drawing a frame, median / 99th percentile | 71 / 783 ms | 98 / 818 ms |
+| Jump to sharp page, median / worst | 892 / 2,231 ms | 836 / 1,154 ms |
+| Memory before / at peak | 235 / 1,901 MB | 469 / 2,126 MB |
+
+The opening times in that report, 1.5 and 21.5 s, are **not valid**. The clock ran until **Measure** was tapped, so they include the owner's own pause. This is fixed. The automatic runs were not affected.
+
+**Tuning, on the Linux cloud machine**, text file, 1280x632, no graphics card, one change at a time:
+
+| | Drawing a frame while scrolling, median | Memory at peak |
+|---|---|---|
+| First attempt | 47 ms | 1,014 MB |
+| Highlights blended with `modulate` instead of `multiply` | 35 ms | 805 MB |
+| Ink of a page as one mesh instead of 1,800 lines | 39 ms | 909 MB |
+| Both | 29 ms | 766 MB |
+| Both, image cache 30 MB instead of 100, a quarter of a screen drawn ahead instead of one | 31 ms | 686 MB |
+| No overlays at all | 29 ms | 836 MB |
+
+On scans, the last tuned row took memory from 1,026 to 808 MB and drawing from 47 to 30 ms.
 
 **What this shows**
 
-- Opening and jumping are well inside the 1 second target, even here.
-- Drawing times say nothing about real devices, because the processor did the graphics work. They do show that overlays drawn stroke by stroke add about 60%. Ink should be cached as a picture per page in M2.
-- Memory is the thing to watch. pdfrx limits its image cache to 100 MB by default, yet the app grew by about 600 MB on Linux and 1,100 MB on Windows. Part of that is software graphics, which a real device keeps elsewhere. iPadOS closes apps that use too much.
+- Most of the avoidable cost was in how the test drew its overlays, not in pdfrx. `multiply` makes Flutter's renderer copy the screen for every highlight. `modulate` with an opaque colour gives the same look on white paper without the copy.
+- Tuned, 40 highlights and 30 strokes per page cost almost nothing here. M2 should draw them this way.
+- Memory falls by about a fifth to a third, which leaves it high. Single runs differ, as the last row shows.
+- Whether Windows is now smooth is **not known**. pdfrx without overlays may itself be too slow there, and the new comparison shows that as well.
 
-**How to decide**
+**How to decide, after the comparison on the owner's PC**
 
-| Result on the device | Choice |
+| Result | Choice |
 |---|---|
-| No visible stutter, no crash, few frames over 16.7 ms | pdfrx as it is |
-| Stutter or high memory | Tune the cache size and how far ahead pages are drawn, cache ink, then measure again |
-| Still poor after tuning | Consider alternatives |
+| Tuned is smooth, or nearly as fast as no overlays and good to use | pdfrx with the tuned settings |
+| Tuned is close to no overlays, but both stutter | The limit is pdfrx or the PC's graphics: try its rendering options, then alternatives |
+| Tuned is still much slower than no overlays | Keep finished ink as a picture per page |
 
-**Choice.** Open. pdfrx looks right so far. Memory on Windows and speed on a real Android tablet are the open worries.
+**Choice.** Open.
