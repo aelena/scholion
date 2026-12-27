@@ -19,7 +19,7 @@ What works today on the `main` branch:
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
-- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
+- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser. On Windows, its words can be copied as text.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
 - **Export** of a PDF copy with your annotations in it, of a book's highlights and notes as Markdown or JSON, and of all your linked notes as Markdown, with links that lead back to the highlight.
@@ -67,6 +67,7 @@ Not in `main` yet.
 
 **Added**
 
+- On Windows, copying the words of handwriting ([#27](https://github.com/aelena/scholion/pull/27))
 - Exporting a book's highlights and notes as JSON, with the linked notes that cite the book in that and the Markdown file ([#25](https://github.com/aelena/scholion/pull/25))
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))

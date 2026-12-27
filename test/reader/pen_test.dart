@@ -342,6 +342,52 @@ void main() {
     expect(colors(), ['ink', 'ink']);
   });
 
+  testWidgets('handwriting is copied as words where it can be read', (
+    tester,
+  ) async {
+    const channel = MethodChannel('io.github.aelena.scholion/handwriting');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    String? words = 'weigh and consider';
+    Object? sent;
+    String? copied;
+    messenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'languages') return ['English'];
+        sent = call.arguments;
+        return words;
+      })
+      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+    addTearDown(() {
+      messenger
+        ..setMockMethodCallHandler(channel, null)
+        ..setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    final reader = ReaderRobot(tester, book);
+    await reader.open(start: const PdfPosition(pageIndex: 6, y: 0.4));
+    await reader.press('pen');
+    await draw(reader, line);
+    await reader.press('pen');
+    await reader.pressPage(7, 150, 303);
+    await reader.press('copy text');
+    expect(copied, words);
+    expect(find.text('Copied “$words”.'), findsOneWidget);
+    // Upright, in 96ths of an inch on a sheet of A4.
+    final stroke = (sent! as List).single as List<double>;
+    expect(stroke[0], closeTo(100 / SamplePdf.width * 794, 0.1));
+    expect(stroke[1], closeTo(300 / SamplePdf.width * 794, 0.1));
+
+    words = null;
+    await reader.pressPage(7, 150, 303);
+    await reader.press('copy text');
+    expect(find.text('No words could be read.'), findsOneWidget);
+    await reader.close();
+  }, variant: onWindows);
+
   test('leaving in the middle of a stroke keeps it', (reader) async {
     final pen = TestPointer(9, PointerDeviceKind.stylus);
     reader.tester.binding

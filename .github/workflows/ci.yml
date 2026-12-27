@@ -78,8 +78,18 @@ jobs:
       - run: flutter test --concurrency=1 test/data test/features
       # On its own: drawing pages would slow the import that is timed above.
       - run: flutter test test/reader/reader_screen_test.dart
+      # A PC gets this with its language. Without it, the test below only sees
+      # that nothing is read.
+      - name: Add handwriting recognition for English
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          Get-WindowsCapability -Online -Name "Language.Handwriting~~~en-US*" | Format-List
+          Add-WindowsCapability -Online -Name "Language.Handwriting~~~en-US~0.0.1.0"
       # The running app: import a PDF, read it, leave and come back.
       - run: flutter test integration_test/reader_test.dart -d windows
+      - run: flutter test integration_test/handwriting_test.dart -d windows
       # E-books in the real web view, hostile ones too.
       - name: Read e-books in the running app
         shell: bash

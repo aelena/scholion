@@ -27,6 +27,8 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  handwriting_ =
+      CreateHandwritingChannel(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   window_channel_ =
@@ -64,6 +66,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   window_channel_ = nullptr;
+  handwriting_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
