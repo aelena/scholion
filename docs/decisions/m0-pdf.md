@@ -8,7 +8,7 @@ Use pdfrx with these settings, on every platform until the other devices are mea
 
 1. **Highlights:** draw each rectangle with `BlendMode.modulate` and an opaque light colour. Do not use `multiply`, or any other blend mode from `screen` onwards: they make Flutter's renderer copy the screen for every shape.
 2. **Ink:** build the finished strokes of a page once into a single `Vertices` mesh, in fractions of page width, and draw it with one `drawVertices` call. Scale the canvas for zoom, keep the mesh, and dispose of it when the page is far away. Do not draw segment by segment.
-3. **Viewer:** `maxImageBytesCachedOnMemory` 30 MB, `horizontalCacheExtent` and `verticalCacheExtent` 0.25.
+3. **Viewer:** `maxImageBytesCachedOnMemory` 30 MB, `horizontalCacheExtent` and `verticalCacheExtent` 0.25. This saves memory and is optional: the M1 reader keeps pdfrx's own values, see [m1-reader.md](m1-reader.md). Reconsider it when M2 adds overlays, and on the iPad.
 4. **Painting:** both go in `pagePaintCallbacks`. `TestOverlays` in `spikes/risk_checks/lib/test_overlays.dart` is a working example.
 
 Not covered: `modulate` darkens, so it does not suit dark pages. For night mode try a plain translucent colour, which is equally cheap, and measure it.
