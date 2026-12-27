@@ -187,11 +187,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('linked from'), findsOneWidget);
     await it.press('back');
-    await it.press('delete');
+    await it.press('delete note');
     expect(find.text('Note deleted.'), findsOneWidget);
     await it.press('undo');
     expect(find.text('linked notes'), findsOneWidget);
-    await it.press('delete');
+    await it.press('delete note');
     await tester.pump(const Duration(seconds: 11));
     await tester.pump();
     expect(find.byType(NoteBeside), findsNothing);

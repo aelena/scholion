@@ -36,6 +36,14 @@ class CitingWords extends StatelessWidget {
   );
 }
 
+/// Whether something is written on [mark] that can go without it.
+bool hasNoteOnIt(Annotation mark) =>
+    mark.note != null && mark.kind != AnnotationKind.note;
+
+/// What deletes all of [mark]. Beside `delete note` it has to say more.
+String deleteWord(Annotation mark) =>
+    hasNoteOnIt(mark) ? 'delete ${mark.kind.name}' : 'delete';
+
 /// `ochre, p. 204`
 String placeLabel(Annotation mark) => [
   switch (mark.kind) {

@@ -22,6 +22,7 @@ class NotesPane extends StatefulWidget {
     required this.onChanged,
     required this.onDone,
     required this.onDelete,
+    required this.onDeleteNote,
     required this.onOpenAddress,
     this.citing = const {},
     this.onOpenNote,
@@ -40,6 +41,9 @@ class NotesPane extends StatefulWidget {
   final bool Function(String id, String note) onChanged;
   final VoidCallback onDone;
   final ValueChanged<Annotation> onDelete;
+
+  /// Deletes only what was written on it.
+  final ValueChanged<Annotation> onDeleteNote;
   final ValueChanged<Uri> onOpenAddress;
   final CitingNotes citing;
   final ValueChanged<String>? onOpenNote;
@@ -211,8 +215,14 @@ class _NotesPaneState extends State<NotesPane> {
                 onPressed: () => widget.onEdit(mark),
                 minHeight: Targets.action,
               ),
+              if (hasNoteOnIt(mark))
+                WordButton(
+                  'delete note',
+                  onPressed: () => widget.onDeleteNote(mark),
+                  minHeight: Targets.action,
+                ),
               WordButton(
-                'delete',
+                deleteWord(mark),
                 onPressed: () => widget.onDelete(mark),
                 minHeight: Targets.action,
               ),

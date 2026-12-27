@@ -217,7 +217,7 @@ class _NotePageState extends State<NotePage> {
                   ),
                 if (_isWriting) _word(context, 'done', _endWriting),
                 _word(context, 'tags', _editTags),
-                _word(context, 'delete', _delete),
+                _word(context, 'delete note', _delete),
               ],
             ),
         ],

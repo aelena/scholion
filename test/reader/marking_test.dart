@@ -226,6 +226,20 @@ void main() {
     });
   });
 
+  test('a note is deleted without its highlight', (reader) async {
+    await selectLines(reader);
+    await tap(reader, find.text('note'));
+    await reader.tester.enterText(find.byType(TextField), 'Whose?');
+    await tap(reader, find.text('done'));
+    await reader.pressPage(7, 80, 156);
+    await tap(reader, find.text('delete note').first);
+    expect(reader.annotations.all.single.note, isNull);
+    expect(reader.annotations.all.single.text, selected);
+    expect(find.text('Note deleted.'), findsOneWidget);
+    await tap(reader, find.text('undo'));
+    expect(reader.annotations.all.single.note, 'Whose?');
+  });
+
   test('a deletion can be undone for ten seconds', (reader) async {
     await selectLines(reader);
     await tap(reader, dot('ochre'));
@@ -259,6 +273,9 @@ void main() {
     await reader.tester.enterText(find.byType(TextField), 'Whose?');
     await tap(reader, find.text('done'));
     expect(find.text('Whose?'), findsOneWidget);
+    await tap(reader, find.text('delete note'));
+    expect(reader.annotations.all.single.note, isNull);
+    expect(find.text('delete note'), findsNothing);
     await tap(reader, find.text('colour'));
     await tap(reader, dot('rose'));
     expect(find.text('rose, p. 7'), findsOneWidget);

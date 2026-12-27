@@ -18,6 +18,7 @@ class MarkSheet extends StatefulWidget {
     required this.onDone,
     required this.onColor,
     required this.onDelete,
+    required this.onDeleteNote,
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
@@ -31,6 +32,9 @@ class MarkSheet extends StatefulWidget {
   final VoidCallback onDone;
   final ValueChanged<HighlightColor> onColor;
   final VoidCallback onDelete;
+
+  /// Deletes only what was written on it.
+  final VoidCallback onDeleteNote;
   final VoidCallback onLink;
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
@@ -89,7 +93,7 @@ class _MarkSheetState extends State<MarkSheet> {
                 ),
               )
             else ...[
-              if (mark.note case final note?)
+              if (mark.note case final note?) ...[
                 Flexible(
                   child: SingleChildScrollView(
                     child: NoteMarkdown(
@@ -99,6 +103,12 @@ class _MarkSheetState extends State<MarkSheet> {
                     ),
                   ),
                 ),
+                if (hasNoteOnIt(mark))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: word('delete note', widget.onDeleteNote),
+                  ),
+              ],
               if (widget.citing.isNotEmpty)
                 CitingWords(notes: widget.citing, onOpened: widget.onOpenNote),
               Container(
