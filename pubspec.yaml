@@ -38,13 +38,14 @@ flutter:
     - docs/schema/001_init.sql
     - docs/schema/002_local_state.sql
     - docs/schema/003_ink.sql
+    - docs/schema/004_graph.sql
+    - assets/fonts/cormorant_garamond/OFL.txt
+    - assets/fonts/eb_garamond/OFL.txt
+    - assets/fonts/ibm_plex_mono/OFL.txt
     # The page that shows e-books: see docs/decisions/m5-e-books.md.
     - assets/reader/
     - assets/reader/foliate-js/
     - assets/reader/foliate-js/vendor/
-    - assets/fonts/cormorant_garamond/OFL.txt
-    - assets/fonts/eb_garamond/OFL.txt
-    - assets/fonts/ibm_plex_mono/OFL.txt
   fonts:
     - family: Cormorant Garamond
       fonts:
