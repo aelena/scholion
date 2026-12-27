@@ -1,0 +1,61 @@
+# Puts the Windows build that CI made from this commit into a draft release.
+# It never publishes. See docs/decisions/releases.md.
+name: Draft release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  draft:
+    name: Draft release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the tested Windows build
+        run: |
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          test -f "docs/releases/$version.md" || { echo "::error::docs/releases/$version.md is missing"; exit 1; }
+          run=$(gh run list --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$run" || { echo "::error::CI has not run on this commit"; exit 1; }
+          # Only these two: the iPad job can fail because no Mac was free.
+          for job in 'Analyze and test' 'Windows build'; do
+            result=$(gh run view "$run" --json jobs --jq ".jobs[] | select(.name == \"$job\") | .conclusion")
+            test "$result" = success || { echo "::error::$job: ${result:-not finished}"; exit 1; }
+          done
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "RUN=$run" >> "$GITHUB_ENV"
+      - name: Pack it
+        run: |
+          name="Scholion-Reader-$VERSION-windows-x64"
+          mkdir -p dist
+          gh run download "$RUN" --name scholion-windows --dir "dist/$name"
+          for file in scholion.exe LICENSE.txt 'READ ME FIRST.txt'; do test -f "dist/$name/$file"; done
+          cd dist
+          zip -qr "$name.zip" "$name"
+          sha256sum "$name.zip" > "$name.zip.sha256"
+      - name: Make or replace the draft
+        run: |
+          tag="v$VERSION"
+          notes="docs/releases/$VERSION.md"
+          title="Scholion Reader $VERSION"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case $draft in
+            false) echo "::error::$tag is already published"; exit 1 ;;
+            true)
+              gh release edit "$tag" --draft --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file "$notes"
+              gh release upload "$tag" dist/*.zip dist/*.sha256 --clobber ;;
+            *) gh release create "$tag" dist/*.zip dist/*.sha256 --draft --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file "$notes" ;;
+          esac

@@ -23,7 +23,6 @@ What works today on the `main` branch:
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
 - **Export** of a PDF copy with your annotations in it, of a book's highlights and notes as Markdown or JSON, and of all your linked notes as Markdown, with links that lead back to the highlight.
-- **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
 Still to come: sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
@@ -61,6 +60,7 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
+- **In progress:** the first alpha, a Windows download
 - **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
 
 ### 27 December 2026
@@ -168,6 +168,10 @@ Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/wo
 | Windows 10 or 11 | `scholion-windows` | Unzip and run the `.exe` |
 | Android | `scholion-android-debug` | A debug APK to sideload |
 | iPad | `scholion-ipad-unsigned` | Unsigned; see [installing on the iPad](docs/RUNNING.md#installing-on-the-ipad-for-free) |
+
+### Keep a backup
+
+There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
 
 ## Build from source
 

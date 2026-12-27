@@ -1,0 +1,32 @@
+SCHOLION READER, ALPHA
+
+This is an early test version. Keep a backup of your library, and do not
+make it the only place where your notes are.
+
+START
+  1. Unzip the whole folder. The app does not run from inside the ZIP file.
+  2. Open scholion.exe. Nothing is installed.
+  If Windows says "Windows protected your PC", that is because the app is not
+  signed. If you got the file from github.com/aelena/scholion, press
+  "More info" and then "Run anyway".
+
+BACK UP
+  1. Close Scholion Reader.
+  2. Press Windows+R, type  %LOCALAPPDATA%\io.github.aelena.scholion
+     and press Enter.
+  3. Copy the whole "library" folder somewhere safe. It holds your notes and
+     the app's copies of your books.
+  To go back to a backup, close the app and put that folder in its place.
+
+UPDATE
+  Make a backup and close the app. Unzip the new version into a new folder and
+  open it from there. Your library is kept elsewhere, so it is found again. An
+  older version may refuse to open a library that a newer one has used.
+
+REMOVE
+  Delete this folder. Your library stays until you delete the
+  io.github.aelena.scholion folder named above.
+
+LICENCE
+  Free software under the GNU General Public License, version 3 or later: see
+  LICENSE.txt. Source code: https://github.com/aelena/scholion
