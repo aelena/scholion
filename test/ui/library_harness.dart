@@ -67,6 +67,7 @@ Future<void> showLibrary(
         countNotes: (_) => 0,
         onNotes: (_) {},
         onMore: (book) async => book,
+        onNewProject: () async => null,
         notice: notice,
         syncStatus: sampleSyncStatus,
       ),

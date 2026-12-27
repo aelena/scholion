@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/annotation_repository.dart';
+import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/book_repository.dart';
 import 'package:scholion/data/library_database.dart';
@@ -25,23 +26,26 @@ void main() {
     Brightness brightness = Brightness.light,
     double pixelRatio = 1,
     double textScale = 1,
+    LibraryDatabase? reopened,
   }) async {
-    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
-    for (final book in sampleLibrary) {
+    final database =
+        reopened ?? (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    for (final book in reopened == null ? sampleLibrary : const <Book>[]) {
       BookRepository(database)
           .add(book, sha256: book.id, localPath: 'books/${book.id}/file');
     }
     AnnotationRepository(database).apply(
       saved: [
-        Annotation.highlight(
-          bookId: 'bk_1',
-          passage: (
-            text: 'Read not to contradict and confute',
-            anchor: const PdfAnchor(pageIndex: 203, rects: []),
+        if (reopened == null)
+          Annotation.highlight(
+            bookId: 'bk_1',
+            passage: (
+              text: 'Read not to contradict and confute',
+              anchor: const PdfAnchor(pageIndex: 203, rects: []),
+            ),
+            color: HighlightColor.ochre,
+            now: DateTime.utc(2026),
           ),
-          color: HighlightColor.ochre,
-          now: DateTime.utc(2026),
-        ),
       ],
     );
     library = LibraryController(database, BookFiles(Directory.systemTemp));
@@ -94,7 +98,6 @@ void main() {
 
   testWidgets('a book goes into a new project and out again', (tester) async {
     await show(tester);
-    expect(find.text('projects'), findsNothing);
     await tester.tap(inList('Ethica'));
     await tester.pumpAndSettle();
     await press(tester, 'more');
@@ -118,6 +121,66 @@ void main() {
     expect(find.text('No books in this project yet.'), findsOneWidget);
     await press(tester, 'show all');
     expect(find.text('nine books'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('the column starts a project, and asks for its books', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(find.text('projects'), findsOneWidget);
+    await press(tester, 'new');
+    await press(tester, 'create');
+    expect(find.text('A project needs a name.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Substance');
+    await press(tester, 'create');
+    await tester.tap(choice('Ethica').last);
+    await tester.pumpAndSettle();
+    await press(tester, 'done');
+    // Chosen in the column, with its book beside it.
+    expect(find.text('Substance'), findsOneWidget);
+    expect(find.text('one book'), findsOneWidget);
+    expect(inDetails('in Substance'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('a phone starts a project from its filters', (tester) async {
+    await show(tester, size: phone);
+    await press(tester, 'filter');
+    await press(tester, 'new');
+    await tester.enterText(find.byType(TextField).last, 'Substance');
+    await press(tester, 'create');
+    await press(tester, 'done');
+    expect(find.text('Substance'), findsOneWidget);
+    expect(find.text('No books in this project yet.'), findsOneWidget);
+  }, variant: onAndroid);
+
+  testWidgets('a name that was only typed is kept', (tester) async {
+    await show(tester);
+    await press(tester, 'more');
+    await press(tester, 'projects');
+    await tester.enterText(find.byType(TextField).last, 'Substance');
+    await tester.pumpAndSettle();
+    await press(tester, 'done');
+    expect(find.text('Substance'), findsOneWidget);
+    expect(library.notes.projects.single.books, hasLength(1));
+  }, variant: onWindows);
+
+  testWidgets('projects are there after a restart', (tester) async {
+    final folder = Directory.systemTemp.createTempSync('scholion');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    Future<LibraryDatabase> open() async => (await tester.runAsync(
+      () => LibraryDatabase.open('${folder.path}/library.db'),
+    ))!;
+    final database = await open();
+    BookRepository(database)
+        .add(sampleLibrary.first, sha256: 'x', localPath: 'books/bk_1/file');
+    LibraryController(database, BookFiles(folder))
+      ..notes.addProject('Substance', bookId: 'bk_1')
+      ..dispose();
+    await show(tester, reopened: await open());
+    expect(find.text('Substance'), findsOneWidget);
+    expect(inDetails('in Substance'), findsOneWidget);
+    // Lets go of the file before the folder is deleted.
+    await tester.pumpWidget(const SizedBox());
   }, variant: onWindows);
 
   testWidgets('Enter names a project, and never makes it twice', (

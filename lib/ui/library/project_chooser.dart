@@ -10,6 +10,85 @@ import '../widgets/pressable.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 
+/// Makes a project with the name the user gives it, and returns its id. A name
+/// that is taken leads to the project that has it. Null when the user changed
+/// their mind.
+Future<String?> askNewProject(BuildContext context, NotesController notes) =>
+    showWordDialog(
+      context,
+      label: 'New project',
+      builder: (_) => _NewProject(notes),
+    );
+
+class _NewProject extends StatefulWidget {
+  const _NewProject(this.notes);
+
+  final NotesController notes;
+
+  @override
+  State<_NewProject> createState() => _NewProjectState();
+}
+
+class _NewProjectState extends State<_NewProject> {
+  final _name = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _create() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      return setState(() => _error = 'A project needs a name.');
+    }
+    final id =
+        widget.notes.projects
+            .where((it) => it.title.toLowerCase() == name.toLowerCase())
+            .firstOrNull
+            ?.id ??
+        widget.notes.addProject(name)?.id;
+    if (id == null) return setState(() => _error = _notSaved);
+    Navigator.of(context).pop(id);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      LineField(
+        controller: _name,
+        label: 'name of the project',
+        error: _error,
+        autofocus: true,
+        onSubmitted: _create,
+      ),
+      const SizedBox(height: Space.l),
+      Wrap(
+        spacing: LibraryMetrics.actionGap,
+        children: [
+          WordButton(
+            'create',
+            onPressed: _create,
+            minHeight: Targets.action,
+            isUnderlined: true,
+          ),
+          WordButton(
+            'cancel',
+            onPressed: Navigator.of(context).pop,
+            minHeight: Targets.action,
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+const _notSaved = 'This could not be saved. The device may be full.';
+
 /// Asks which projects [book] is in. Each press is kept at once.
 Future<void> chooseProjectsOf(
   BuildContext context,
@@ -162,6 +241,12 @@ class _ChooserState extends State<_Chooser> {
     if (widget.onNew!(_typed)) setState(_query.clear);
   }
 
+  void _done() {
+    // A name that was typed but not entered is not lost.
+    if (_isNew && _find().isEmpty && !widget.onNew!(_typed)) return;
+    Navigator.of(context).pop();
+  }
+
   void _submit() {
     if (_typed.isEmpty) return;
     if (_isNew) return _makeNew();
@@ -219,15 +304,11 @@ class _ChooserState extends State<_Chooser> {
           Semantics(
             liveRegion: true,
             child: Text(
-              'This could not be saved. The device may be full.',
+              _notSaved,
               style: AppType.hint.copyWith(color: colors.accent),
             ),
           ),
-        WordButton(
-          'done',
-          onPressed: Navigator.of(context).pop,
-          minHeight: Targets.action,
-        ),
+        WordButton('done', onPressed: _done, minHeight: Targets.action),
       ],
     );
   }

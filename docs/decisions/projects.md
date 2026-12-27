@@ -11,8 +11,8 @@
 
 **Screens**
 
-- **`projects` is a group in the column of filters**, above the topics. It is not there until there is a project.
-- **A book is put into a project behind `more`**, because its details should stay quiet. A project's name can be typed there to make a new one.
+- **`projects` is a group in the column of filters**, above the topics. It is there even before the first project, with the word `new`, because the owner looked for it there and found nothing. `new` asks for a name and then for the books.
+- **A book is put into a project behind `more`**, because its details should stay quiet. A project's name can be typed there to make a new one. A new name that is still in the field when `done` is pressed counts too.
 - **With a project chosen**, two words stand above the list: `open page` and `choose books`.
 - **The page lists its books** with how much is marked in each. Pressing one opens it, with the page beside it where the window is wide enough.
 - **`link` on a highlight** offers projects among the notes, and puts the quote on the page.

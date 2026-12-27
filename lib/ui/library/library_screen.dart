@@ -37,6 +37,7 @@ class LibraryScreen extends StatefulWidget {
     required this.onNotes,
     required this.onMore,
     this.projects = const [],
+    this.onNewProject,
     this.onOpenProject,
     this.onChooseBooks,
     this.notice,
@@ -68,6 +69,9 @@ class LibraryScreen extends StatefulWidget {
 
   /// By name.
   final List<Project> projects;
+
+  /// Asks for a new project and returns its id, or null when there is none.
+  final Future<String?> Function()? onNewProject;
 
   /// Opens the page of the project with this id.
   final ValueChanged<String>? onOpenProject;
@@ -181,6 +185,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Shows the new project, and asks for its books at once.
+  Future<void> _newProject() async {
+    final id = await widget.onNewProject!();
+    if (id == null || !mounted) return;
+    _showAll();
+    // Takes its name and books from [LibraryScreen.projects], which has it from
+    // the next frame on.
+    _setFilter(
+      _projects.where((it) => it.id == id).firstOrNull ??
+          ProjectFilter(Project(id: id, title: '')),
+    );
+    widget.onChooseBooks?.call(id);
+  }
+
   void _setFilter(LibraryFilter filter) => setState(() => _filter = filter);
 
   void _showAll() => setState(() {
@@ -196,6 +214,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       projects: _projects,
       details: _details,
       current: _filter,
+      onNewProject: widget.onNewProject == null ? null : _newProject,
     );
     if (chosen != null && mounted) _setFilter(chosen);
   }
@@ -310,6 +329,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               details: _details,
                               current: _filter,
                               onChosen: _setFilter,
+                              onNewProject: widget.onNewProject == null
+                                  ? null
+                                  : _newProject,
                             ),
                             const SizedBox(
                               height: LibraryMetrics.filterGroupGap,

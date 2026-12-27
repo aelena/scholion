@@ -14,6 +14,7 @@ class FilterWords extends StatelessWidget {
     required this.details,
     required this.current,
     required this.onChosen,
+    this.onNewProject,
   });
 
   final List<ProjectFilter> projects;
@@ -21,12 +22,28 @@ class FilterWords extends StatelessWidget {
   final LibraryFilter current;
   final ValueChanged<LibraryFilter> onChosen;
 
+  /// Asks for a new project.
+  final VoidCallback? onNewProject;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final shelf in ShelfFilter.values) _word(shelf),
-      if (projects.isNotEmpty) ..._group(context, 'projects', projects),
+      // Even without any, or nobody would know that there can be some.
+      if (projects.isNotEmpty || onNewProject != null)
+        ..._group(context, 'projects', projects),
+      if (onNewProject case final onNew?)
+        Semantics(
+          hint: 'Start a project',
+          child: WordButton(
+            'new',
+            onPressed: onNew,
+            minHeight: Targets.listWord,
+            style: AppType.bodyItalic,
+            color: AppColors.of(context).inkSoft,
+          ),
+        ),
       for (final MapEntry(key: kind, value: filters) in details.entries)
         ..._group(
           context,
@@ -128,6 +145,7 @@ Future<LibraryFilter?> showFilterSheet(
   required List<ProjectFilter> projects,
   required Map<FilterKind, List<DetailFilter>> details,
   required LibraryFilter current,
+  VoidCallback? onNewProject,
 }) => showPage(
   context,
   label: 'Library filters',
@@ -137,6 +155,12 @@ Future<LibraryFilter?> showFilterSheet(
       details: details,
       current: current,
       onChosen: Navigator.of(context).pop,
+      onNewProject: onNewProject == null
+          ? null
+          : () {
+              Navigator.of(context).pop();
+              onNewProject();
+            },
     ),
   ),
 );

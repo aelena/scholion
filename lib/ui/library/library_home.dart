@@ -422,6 +422,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         countNotes: library.notes.countOf,
         onNotes: _openNotes,
         projects: library.notes.projects,
+        onNewProject: () => askNewProject(context, library.notes),
         onOpenProject: (id) => _openNotes('', openId: id),
         onChooseBooks: _chooseBooks,
         onMore: _more,
