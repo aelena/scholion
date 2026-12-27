@@ -133,6 +133,10 @@ class _NotesScreenState extends State<NotesScreen> {
     });
   }
 
+  void _delete(String id) {
+    if (_notes.delete(id) != null) _onDeleted();
+  }
+
   void _onDeleted() {
     _back();
     _onRemoved();
@@ -391,6 +395,8 @@ class _NotesScreenState extends State<NotesScreen> {
               itemBuilder: (context, index) => _NoteRow(
                 note: found[index],
                 onPressed: () => _open(found[index].id),
+                // On a phone it is in the note, clear of a scrolling thumb.
+                onDelete: isNarrow ? null : () => _delete(found[index].id),
               ),
             ),
           ),
@@ -434,15 +440,16 @@ class _NotesScreenState extends State<NotesScreen> {
 }
 
 class _NoteRow extends StatelessWidget {
-  const _NoteRow({required this.note, required this.onPressed});
+  const _NoteRow({required this.note, required this.onPressed, this.onDelete});
 
   final ZettelEntry note;
   final VoidCallback onPressed;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Pressable(
+    final row = Pressable(
       onPressed: onPressed,
       builder: (context, isHovered) => Container(
         constraints: const BoxConstraints(
@@ -450,9 +457,6 @@ class _NoteRow extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(
           vertical: LibraryMetrics.rowPadding,
-        ),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.line)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -485,6 +489,29 @@ class _NoteRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: Space.l,
+        children: [
+          Expanded(child: row),
+          if (onDelete case final onDelete?)
+            Semantics(
+              hint: note.name,
+              child: WordButton(
+                'delete',
+                onPressed: onDelete,
+                minHeight: Targets.action,
+                color: colors.inkSoft,
+              ),
+            ),
+        ],
       ),
     );
   }

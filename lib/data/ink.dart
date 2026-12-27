@@ -7,6 +7,45 @@ import 'dart:ui' show Rect;
 /// the page is rotated, from its top left.
 typedef InkPoint = ({double x, double y, double pressure, int millis});
 
+/// The names of docs/DESIGN.md, with [ink] for writing. Each theme draws them
+/// in its own way.
+enum PenColor { ink, slate, sage, ochre, rose }
+
+/// What the pen writes with.
+class Pen {
+  const Pen({this.color = PenColor.ink, this.width = InkStroke.normalWidth});
+
+  /// The usual pen for anything that cannot be read.
+  factory Pen.parse(String? json) {
+    try {
+      if (jsonDecode(json ?? '') case {
+        'color': final String color,
+        'width': final num width,
+      }) {
+        return Pen(
+          color: PenColor.values.asNameMap()[color] ?? PenColor.ink,
+          width: width.toDouble().clamp(thinnest, thickest),
+        );
+      }
+    } on FormatException {
+      // Nothing was kept yet.
+    }
+    return const Pen();
+  }
+
+  /// In fractions of the page width: about 0.2 and 2.5 mm on a sheet of A4.
+  static const thinnest = 0.001;
+  static const thickest = 0.012;
+
+  final PenColor color;
+  final double width;
+
+  Pen copyWith({PenColor? color, double? width}) =>
+      Pen(color: color ?? this.color, width: width ?? this.width);
+
+  String toJson() => jsonEncode({'color': color.name, 'width': width});
+}
+
 /// One line drawn without lifting the pen.
 class InkStroke {
   const InkStroke({
@@ -23,6 +62,13 @@ class InkStroke {
   final String tool;
   final String color;
   final double width;
+
+  /// Ink of a colour that this version does not know is drawn in the usual one,
+  /// and keeps its name.
+  PenColor get penColor => PenColor.values.asNameMap()[color] ?? PenColor.ink;
+
+  InkStroke withColor(PenColor color) =>
+      InkStroke(points: points, tool: tool, color: color.name, width: width);
 
   static InkStroke? _tryParse(Object? json) {
     if (json

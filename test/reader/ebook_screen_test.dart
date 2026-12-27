@@ -126,7 +126,10 @@ void main() {
     final shown = reader.page.callsOf('showMarks').last.single! as List;
     expect((shown.single as Map)['cfi'], EbookRobot.phraseCfi);
     expect(find.byType(NoteEditor), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Weigh and consider');
+    // Typing goes into the note at once, and not to the page.
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(reader.page.keyboardReleases, greaterThan(0));
+    tester.testTextInput.enterText('Weigh and consider');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await reader.rest();

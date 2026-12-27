@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../data/book_text.dart';
+import '../../data/ink.dart';
 import '../../data/reading_position.dart';
 import '../../features/reading/contents_entry.dart';
 
@@ -227,6 +228,12 @@ abstract class ReaderEngine {
   /// Whether the pen draws. While it does, it neither selects nor follows links.
   bool get isPenOut;
   set isPenOut(bool value);
+
+  /// What the pen writes with. A stroke being drawn keeps what it began with.
+  abstract Pen pen;
+
+  /// Whether the pen, or the mouse, takes away the strokes it touches.
+  abstract bool isErasing;
 
   /// Whether the book lets its words be copied.
   bool get canCopy;

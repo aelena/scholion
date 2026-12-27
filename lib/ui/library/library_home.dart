@@ -11,6 +11,7 @@ import '../../data/annotation.dart';
 import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/deep_link.dart';
+import '../../data/ink.dart';
 import '../../data/library_database.dart';
 import '../../data/library_folder.dart';
 import '../../data/zettel_repository.dart';
@@ -350,7 +351,7 @@ class _LibraryHomeState extends State<LibraryHome> {
       marks: {
         for (final color in HighlightColor.values) color: paper.marks.of(color),
       },
-      ink: paper.penInk,
+      pens: {for (final color in PenColor.values) color: paper.pens.of(color)},
     );
     await showBookMenu(
       context,

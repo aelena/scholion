@@ -46,6 +46,7 @@ void main() {
           annotationId: _mark,
           bookId: _book,
           text: 'Read not to *contradict*',
+          note: 'Weigh it, see https://example.org',
           bookTitle: 'The Essays',
           authors: ['Francis Bacon'],
           page: 204,
@@ -78,6 +79,8 @@ See [Attention (is a choice)](Attention%20%28is%20a%20choice%29.md), [this](Atte
 > Read not to \\*contradict\\*
 >
 > [Francis Bacon, The Essays, p. 204](scholion://open?book=$_book&ann=$_mark)
+
+Weigh it, see https://example.org
 
 ## Linked notes
 

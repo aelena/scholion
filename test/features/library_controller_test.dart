@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/formats/book_inspection.dart';
+import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/features/library/library_words.dart';
@@ -167,6 +168,18 @@ void main() {
     await library.importFiles(paths);
     expect(library.books, hasLength(2));
     expect(library.import!.isRunning, isFalse);
+  });
+
+  test('the pen stays as it was left, and is not synced', () async {
+    await library.importFiles([write('a.pdf', pdfFile(info: '/Title (One)'))]);
+    final book = library.books.single;
+    int waiting() => database.db.select('SELECT 1 FROM sync_outbox').length;
+    final before = waiting();
+    expect(library.read(book)!.pen.color, PenColor.ink);
+    library.read(book)!.onPen!(const Pen(color: PenColor.rose, width: 0.007));
+    final pen = library.read(book)!.pen;
+    expect((pen.color, pen.width), (PenColor.rose, 0.007));
+    expect(waiting(), before);
   });
 
   test(

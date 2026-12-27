@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/annotation.dart';
+import '../../../data/ink.dart';
 import '../../../data/book_text.dart';
 import '../../../data/reading_position.dart';
 import '../../../design/tokens.dart';
@@ -609,6 +610,13 @@ class EbookReaderEngine implements ReaderEngine {
 
   @override
   set isPenOut(bool _) {}
+
+  // Nothing draws here, so nobody asks for these.
+  @override
+  Pen pen = const Pen();
+
+  @override
+  bool isErasing = false;
 
   @override
   void dispose() {
