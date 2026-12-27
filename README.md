@@ -33,7 +33,7 @@ Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, PDF 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, and links notes of your own, which can be exported as Markdown; copies of PDFs with annotations, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, which it exports as PDF and Markdown, and links notes of your own; other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Goals for the first version
 

@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
+import 'package:scholion/data/annotation.dart';
+import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/book_repository.dart';
@@ -12,6 +16,7 @@ import 'package:scholion/features/export/linked_notes_export.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/library_home.dart';
 
+import '../reader/placed_pdf.dart';
 import 'library_harness.dart';
 
 void main() {
@@ -156,4 +161,207 @@ void main() {
     await tester.pumpAndSettle();
     expect(tries, 2);
   }, variant: onWindows);
+
+  group('more', () {
+    late Directory folder;
+    late LibraryController library;
+    late LibraryDatabase database;
+    final saved = <String, List<int>>{};
+    var answer = true;
+
+    Future<void> showBook(
+      WidgetTester tester, {
+      bool isMarked = true,
+      Brightness brightness = Brightness.light,
+      Size size = desktop,
+      double pixelRatio = 1,
+    }) async {
+      folder = Directory.systemTemp.createTempSync('scholion');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      Pdfrx.cacheDirectoryPath = folder.path;
+      saved.clear();
+      answer = true;
+      database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+      BookRepository(database).add(
+        const Book(
+          id: 'bk_1',
+          title: 'The Essays',
+          authors: ['Francis Bacon'],
+          year: 1625,
+          format: BookFormat.pdf,
+        ),
+        sha256: 'x',
+        localPath: 'books/bk_1/file.pdf',
+      );
+      File('${folder.path}/books/bk_1/file.pdf')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(const PlacedPdf().build());
+      if (isMarked) {
+        AnnotationRepository(database).apply(
+          saved: [
+            Annotation.highlight(
+              bookId: 'bk_1',
+              passage: (
+                text: 'to be tasted',
+                anchor: const PdfAnchor(
+                  pageIndex: 0,
+                  rects: [Rect.fromLTWH(0.1, 0.18, 0.2, 0.03)],
+                ),
+              ),
+              color: HighlightColor.ochre,
+              now: DateTime.utc(2026),
+            ).withNote('Compare with Montaigne.'),
+          ],
+        );
+      }
+      library = LibraryController(database, BookFiles(folder));
+      tester.view
+        ..devicePixelRatio = pixelRatio
+        ..physicalSize = size * pixelRatio;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(brightness),
+          home: LibraryHome(
+            open: () async => library,
+            links: () => const Stream.empty(),
+            saveCopy: (file, name, type) async {
+              saved['$name $type'] = file.readAsBytesSync();
+              return answer;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (size.width < 600) {
+        await tester.tap(find.text('The Essays'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('more'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> press(WidgetTester tester, String word) async {
+      await tester.tap(find.text(word));
+      await tester.pumpAndSettle();
+    }
+
+    /// Files and PDFium work outside the test's clock.
+    Future<void> waitFor(WidgetTester tester, Finder what) async {
+      for (var i = 0; i < 200 && what.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(what, findsOneWidget);
+    }
+
+    testWidgets('exports a copy of the PDF', (tester) async {
+      await showBook(tester);
+      await tester.tap(find.text('export pdf'));
+      await waitFor(tester, find.textContaining('Saved.'));
+      expect(saved.keys.single, 'The Essays (annotated).pdf application/pdf');
+      expect(
+        String.fromCharCodes(saved.values.single),
+        allOf(startsWith('%PDF'), contains('/Highlight')),
+      );
+      expect(
+        File('${folder.path}/books/bk_1/file.pdf').readAsBytesSync(),
+        const PlacedPdf().build(),
+      );
+    }, variant: onWindows);
+
+    testWidgets('exports notes, and the user can change their mind', (
+      tester,
+    ) async {
+      await showBook(tester);
+      answer = false;
+      await tester.tap(find.text('export notes'));
+      await tester.pump();
+      await waitFor(tester, find.text('export notes'));
+      answer = true;
+      await tester.tap(find.text('export notes'));
+      await waitFor(tester, find.text('Saved.'));
+      expect(saved.keys.single, 'The Essays (notes).md text/markdown');
+      expect(
+        utf8.decode(saved.values.single),
+        contains('> to be tasted\n\nCompare with Montaigne.'),
+      );
+    }, variant: onWindows);
+
+    testWidgets('a failed export says so', (tester) async {
+      await showBook(tester);
+      File('${folder.path}/books/bk_1/file.pdf').writeAsStringSync('broken');
+      await tester.tap(find.text('export pdf'));
+      await waitFor(tester, find.textContaining('could not be made'));
+      expect(saved, isEmpty);
+    }, variant: onWindows);
+
+    testWidgets('says how much is deleted, and waits for a yes', (
+      tester,
+    ) async {
+      await showBook(tester);
+      await press(tester, 'delete everywhere');
+      expect(find.textContaining('The one thing you marked'), findsOneWidget);
+      await press(tester, 'keep it');
+      expect(library.books, hasLength(1));
+      await press(tester, 'delete everywhere');
+      await press(tester, 'delete everywhere');
+      expect(library.books, isEmpty);
+      expect(find.text('Nothing here yet.'), findsOneWidget);
+      expect(folder.listSync(recursive: true).whereType<File>(), isEmpty);
+    }, variant: onWindows);
+
+    testWidgets('a deleted book closes its page on a phone', (tester) async {
+      await showBook(tester, size: phone);
+      await press(tester, 'delete everywhere');
+      await press(tester, 'delete everywhere');
+      expect(find.text('Nothing here yet.'), findsOneWidget);
+    }, variant: onAndroid);
+
+    testWidgets('removing the file keeps what is marked', (tester) async {
+      await showBook(tester, size: phone);
+      await press(tester, 'remove from this device');
+      expect(find.textContaining('the only copy'), findsOneWidget);
+      await press(tester, 'remove');
+      expect(find.text('import again'), findsOneWidget);
+      expect(find.text('to be tasted'), findsOneWidget);
+    }, variant: onAndroid);
+
+    testWidgets('there is nothing to export from an unmarked book', (
+      tester,
+    ) async {
+      await showBook(tester, isMarked: false);
+      expect(find.textContaining('export'), findsNothing);
+      expect(find.text('delete everywhere'), findsOneWidget);
+    }, variant: onWindows);
+
+    for (final brightness in Brightness.values) {
+      for (final (name, size, on) in [
+        ('wide', desktop, onWindows),
+        ('phone', phone, onAndroid),
+      ]) {
+        testWidgets('looks right, $name, ${brightness.name}', (tester) async {
+          await showBook(
+            tester,
+            brightness: brightness,
+            size: size,
+            pixelRatio: 2,
+          );
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/more_${name}_${brightness.name}.png'),
+          );
+          await press(tester, 'delete everywhere');
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/delete_${name}_${brightness.name}.png'),
+          );
+        }, variant: on);
+      }
+    }
+  });
 }
