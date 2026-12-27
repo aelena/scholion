@@ -62,6 +62,9 @@ class BookFiles {
     return path;
   }
 
+  /// The file at [localPath], as [keep] returned it.
+  File fileAt(String localPath) => File(p.join(folder.path, localPath));
+
   void discard(StagedBook book) => File(book.path).deleteSync();
 
   bool holds(StagedBook book) =>

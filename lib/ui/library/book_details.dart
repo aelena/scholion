@@ -12,11 +12,13 @@ class BookDetails extends StatelessWidget {
     super.key,
     required this.book,
     required this.onEdit,
+    required this.onRead,
     this.isPhone = false,
   });
 
   final Book book;
   final VoidCallback onEdit;
+  final VoidCallback onRead;
 
   /// Fills a page of its own, instead of standing beside the list.
   final bool isPhone;
@@ -61,7 +63,7 @@ class BookDetails extends StatelessWidget {
               children: [
                 WordButton(
                   book.openLabel,
-                  onPressed: null,
+                  onPressed: book.canRead ? onRead : null,
                   minHeight: Targets.action,
                   isUnderlined: true,
                 ),

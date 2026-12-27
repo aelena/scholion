@@ -6,11 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/library_database.dart';
 import '../../data/library_folder.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_controller.dart';
+import '../reader/reader_screen.dart';
+import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 import 'import_notice.dart';
 import 'library_screen.dart';
@@ -107,6 +110,15 @@ class _LibraryHomeState extends State<LibraryHome> {
     }
   }
 
+  Future<Book> _read(Book book) async {
+    final library = _library!;
+    final session = library.read(book);
+    if (session == null) return book;
+    await Navigator.of(context)
+        .push(fadeRoute<void>(context, (_) => ReaderScreen(session: session)));
+    return library.refresh(book.id) ?? book;
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = _library;
@@ -118,6 +130,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         search: library.search,
         onImport: _import,
         onSave: library.save,
+        onRead: _read,
         notice: switch (library.import) {
           null => null,
           final report => ImportNotice(

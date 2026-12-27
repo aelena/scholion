@@ -22,8 +22,8 @@ import 'filter_words.dart';
 ///   behind a word;
 /// - phone: the list alone, with a row of words at the bottom.
 ///
-/// Opening a book waits for the reader, `more` for Milestone 2 and `notes` for
-/// Milestone 4. Until then those words are drawn but announced as unavailable.
+/// `notes` waits for Milestone 4 and books other than PDFs for Milestone 5.
+/// Until then those words are drawn but announced as unavailable.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
@@ -31,6 +31,7 @@ class LibraryScreen extends StatefulWidget {
     required this.search,
     required this.onImport,
     required this.onSave,
+    required this.onRead,
     this.notice,
     this.syncStatus = '',
   });
@@ -44,6 +45,9 @@ class LibraryScreen extends StatefulWidget {
 
   /// Keeps an edited book. Throws when that failed.
   final ValueChanged<Book> onSave;
+
+  /// Opens a book, and returns it as it is once the reader is closed.
+  final Future<Book> Function(Book book) onRead;
 
   /// A line about something under way, such as an import.
   final Widget? notice;
@@ -103,9 +107,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       label: 'Selected book',
       builder: (_) => StatefulBuilder(
-        builder: (_, setState) => BookDetails(
+        builder: (context, setState) => BookDetails(
           book: shown,
           isPhone: true,
+          onRead: () async {
+            final read = await widget.onRead(shown);
+            if (context.mounted) setState(() => shown = read);
+          },
           onEdit: () async {
             final edited = await _edit(shown);
             if (edited != null) setState(() => shown = edited);
@@ -279,6 +287,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         // Start each book at the top of its details.
                         key: ValueKey(selected.id),
                         book: selected,
+                        onRead: () => widget.onRead(selected),
                         onEdit: () => _edit(selected),
                       ),
                     ),

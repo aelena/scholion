@@ -63,6 +63,7 @@ Future<void> showLibrary(
               },
         onImport: () {},
         onSave: onSave ?? (_) {},
+        onRead: (book) async => book,
         notice: notice,
         syncStatus: sampleSyncStatus,
       ),

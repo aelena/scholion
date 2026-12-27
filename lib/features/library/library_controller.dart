@@ -6,6 +6,7 @@ import '../../data/book_files.dart';
 import '../../data/book_repository.dart';
 import '../../data/formats/book_inspection.dart';
 import '../../data/library_database.dart';
+import '../reading/reading_session.dart';
 import 'sort_key.dart';
 
 /// A file that could not be added, and why.
@@ -77,6 +78,35 @@ class LibraryController extends ChangeNotifier {
     _repository.saveDetails(book);
     _put(book);
     notifyListeners();
+  }
+
+  /// Opens [book] for reading, where the user left it. Null when its file is
+  /// not on this device. Call [refresh] once the reader is closed.
+  ReadingSession? read(Book book) {
+    final path = _repository.localPath(book.id);
+    if (path == null) return null;
+    final openedAt = DateTime.now();
+    return ReadingSession(
+      book: book,
+      file: _files.fileAt(path),
+      start: _repository.position(book.id),
+      onMoved: (position) {
+        // The window can close while a book is open.
+        if (_isDisposed) return;
+        _repository.savePosition(book.id, position, openedAt: openedAt);
+      },
+    );
+  }
+
+  /// Shows what reading changed about a book, such as its current page, and
+  /// returns the book as it is now.
+  Book? refresh(String id) {
+    if (_isDisposed) return null;
+    final book = _repository.byId(id);
+    if (book == null) return null;
+    _put(book);
+    notifyListeners();
+    return book;
   }
 
   Future<void> importFolder(String path) async =>

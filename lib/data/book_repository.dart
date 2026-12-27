@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'book.dart';
 import 'library_database.dart';
+import 'reading_position.dart';
 
 /// Reads and writes books. Every write updates the row, the search index and
 /// the sync outbox in one transaction.
@@ -14,7 +15,8 @@ class BookRepository {
   Database get _db => _database.db;
 
   static const _select =
-      'SELECT b.*, l.local_path, l.page_count FROM books b '
+      'SELECT b.*, l.local_path, l.page_count, '
+      'l.position_json FROM books b '
       'LEFT JOIN book_local l USING (book_id)';
 
   List<Book> all() => [for (final row in _db.select(_select)) _fromRow(row)];
@@ -65,6 +67,32 @@ class BookRepository {
         'DO UPDATE SET local_path = ?2, page_count = ?3',
         [id, localPath, pageCount],
       );
+
+  /// The place of a book's file relative to the library folder, or null when it
+  /// is not on this device.
+  String? localPath(String id) =>
+      _db.select('SELECT local_path FROM book_local WHERE book_id = ?', [
+            id,
+          ]).firstOrNull?['local_path']
+          as String?;
+
+  ReadingPosition? position(String id) => ReadingPosition.tryParse(
+    _db.select('SELECT position_json FROM book_local WHERE book_id = ?', [
+          id,
+        ]).firstOrNull?['position_json']
+        as String?,
+  );
+
+  /// Remembers where the user is in a book. Kept per device, so nothing syncs.
+  void savePosition(
+    String id,
+    ReadingPosition position, {
+    required DateTime openedAt,
+  }) => _db.execute(
+    'UPDATE book_local SET position_json = ?, last_opened_at = ? '
+    'WHERE book_id = ?',
+    [jsonEncode(position.toJson()), openedAt.toUtc().toIso8601String(), id],
+  );
 
   /// Saves the details the user can edit.
   void saveDetails(Book book) => _database.write((hlc) {
@@ -131,6 +159,8 @@ class BookRepository {
       pageCount: row['page_count'] as int?,
       tags: list('tags_json'),
       topics: list('topics_json'),
+      currentPage: ReadingPosition.tryParse(row['position_json'] as String?)
+          ?.pageNumber,
       isOnDevice: row['local_path'] != null,
     );
   }
