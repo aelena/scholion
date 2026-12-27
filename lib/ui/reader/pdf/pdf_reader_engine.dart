@@ -1,21 +1,26 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Vertices;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../data/annotation.dart';
+import '../../../data/ink.dart';
 import '../../../data/reading_position.dart';
 import '../../../design/tokens.dart';
 import '../../../features/reading/contents_entry.dart';
 import '../beside_target.dart';
+import '../ink_mesh.dart';
 import '../reader_engine.dart';
 import 'pdf_column_layout.dart';
 import 'pdf_places.dart';
+import 'pen_layer.dart';
 
 /// Shows a PDF with pdfrx. The file is only ever read.
 class PdfReaderEngine implements ReaderEngine {
@@ -24,6 +29,8 @@ class PdfReaderEngine implements ReaderEngine {
     required this.start,
     required Future<String?> Function() askPassword,
     required this.onOpenLink,
+    required this.onStroke,
+    required this.onErase,
   }) : _document = PdfDocumentRefFile(
          file.path,
          passwordProvider: askPassword,
@@ -36,6 +43,18 @@ class PdfReaderEngine implements ReaderEngine {
 
   /// Opens a web address from the book, which the user pressed.
   final void Function(Uri address) onOpenLink;
+
+  /// A stroke was drawn on a page, between two times of the pointer's clock.
+  final void Function(
+    int pageIndex,
+    InkStroke stroke,
+    Duration start,
+    Duration end,
+  )
+  onStroke;
+
+  /// The eraser left only [strokes] of the ink with this [id].
+  final void Function(String id, List<InkStroke> strokes) onErase;
 
   final PdfDocumentRef _document;
   final _controller = PdfViewerController();
@@ -105,7 +124,7 @@ class PdfReaderEngine implements ReaderEngine {
       params: PdfViewerParams(
         backgroundColor: colors.paper,
         layoutStrategy: const PdfColumnLayout(),
-        normalizeMatrix: PdfColumnLayout.keepInside,
+        normalizeMatrix: _keepInside,
         darkMode: isDark ? _darkPages : null,
         pageDropShadow: null,
         pageBackgroundPaintCallbacks: [
@@ -140,6 +159,17 @@ class PdfReaderEngine implements ReaderEngine {
         // The words beside the selection take its place.
         buildContextMenu: (_, _) => null,
         viewerOverlayBuilder: (context, size, _) => [
+          if (_isPenOut)
+            Positioned.fill(
+              child: PenLayer(
+                onDown: _onPenDown,
+                onMove: _onPenMove,
+                onUp: _onPenUp,
+                onCancel: _onPenGone,
+                live: _live,
+                paint: (canvas) => _paintLive(canvas, colors),
+              ),
+            ),
           Positioned.fill(
             child: ValueListenableBuilder(
               valueListenable: target,
@@ -700,7 +730,10 @@ class PdfReaderEngine implements ReaderEngine {
     var size = double.infinity;
     for (final mark in _marks[index] ?? const <Annotation>[]) {
       final rects = mark.anchor!.rects;
-      if (!rects.any((rect) => page.show(rect, on).contains(position))) {
+      final isHit = mark.kind == AnnotationKind.ink
+          ? _inkPlace(mark, page, on).contains(position)
+          : rects.any((rect) => page.show(rect, on).contains(position));
+      if (!isHit) {
         continue;
       }
       final area = rects.fold(
@@ -823,6 +856,19 @@ class PdfReaderEngine implements ReaderEngine {
       _ => null,
     };
     for (final mark in marks) {
+      if (mark.kind == AnnotationKind.ink) {
+        _paintInk(canvas, on, page, mark, colors);
+        if (mark.id == pressed) {
+          canvas.drawRect(
+            _inkPlace(mark, page, on),
+            Paint()
+              ..color = colors.accent
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = LibraryMetrics.hairline / _zoom,
+          );
+        }
+        continue;
+      }
       if (mark.kind != AnnotationKind.highlight) continue;
       final wash = Paint()
         ..blendMode = isDark ? BlendMode.srcOver : BlendMode.modulate
@@ -842,6 +888,198 @@ class PdfReaderEngine implements ReaderEngine {
         canvas.drawLine(place.bottomLeft, place.bottomRight, line);
       }
     }
+  }
+
+  // The pen.
+
+  @override
+  bool get isPenOut => _isPenOut;
+  bool _isPenOut = false;
+
+  @override
+  set isPenOut(bool value) {
+    if (value) clearTarget();
+    _isPenOut = value;
+    _repaint();
+  }
+
+  StrokeInProgress? _drawing;
+  (int, Offset)? _erasing;
+  final _live = _Live();
+
+  /// The page holds still under the pen, whatever the palm does.
+  Matrix4 _keepInside(
+    Matrix4 matrix,
+    Size window,
+    PdfPageLayout layout,
+    PdfViewerController? controller,
+  ) => _drawing != null && _controller.isReady
+      ? _controller.value
+      : PdfColumnLayout.keepInside(matrix, window, layout, controller);
+
+  /// The page under [event], and the place on it as it is stored.
+  (int, Offset)? _placeUnder(PointerEvent event, {int? on}) {
+    final position = _controller.globalToDocument(event.position);
+    if (position == null) return null;
+    final index = on ?? _pageAt(position.dy).$1;
+    final page = _controller.layout.pageLayouts[index];
+    if (on == null && !page.contains(position)) return null;
+    return (index, _controller.pages[index].stored(position, page));
+  }
+
+  void _onPenDown(PointerEvent event) {
+    if (!_isReady || !_controller.isReady) return;
+    final place = _placeUnder(event);
+    if (place == null) return;
+    if (target.value != null) clearTarget();
+    if (event.kind == PointerDeviceKind.invertedStylus) {
+      _erasing = place;
+      _erase(event);
+      return;
+    }
+    _drawing = StrokeInProgress(place.$1, event.timeStamp);
+    _addPoint(event);
+  }
+
+  void _onPenMove(PointerEvent event) {
+    if (_erasing != null) return _erase(event);
+    _addPoint(event);
+  }
+
+  void _onPenUp(PointerEvent event) {
+    _erasing = null;
+    final done = _drawing;
+    if (done == null) return;
+    // Where the pen is lifted it no longer presses, so this is not a sample.
+    _drawing = null;
+    onStroke(done.pageIndex, done.stroke, done.startedAt, event.timeStamp);
+    _live.changed();
+  }
+
+  /// The system took the pen away. What was written still counts.
+  void _onPenGone() {
+    _erasing = null;
+    final done = _drawing;
+    if (done == null) return;
+    _drawing = null;
+    final length = Duration(milliseconds: done.points.last.millis);
+    // The page may be going away just now.
+    scheduleMicrotask(() {
+      onStroke(
+        done.pageIndex,
+        done.stroke,
+        done.startedAt,
+        done.startedAt + length,
+      );
+    });
+  }
+
+  void _addPoint(PointerEvent event) {
+    final drawing = _drawing;
+    if (drawing == null) return;
+    final place = _placeUnder(event, on: drawing.pageIndex);
+    if (place == null) return;
+    drawing.points.add((
+      x: place.$2.dx,
+      y: place.$2.dy,
+      pressure: pressureOf(event),
+      millis: (event.timeStamp - drawing.startedAt).inMilliseconds,
+    ));
+    _live.changed();
+  }
+
+  void _erase(PointerEvent event) {
+    final (index, last) = _erasing!;
+    final place = _placeUnder(event, on: index);
+    if (place == null) return;
+    _erasing = place;
+    final aspect = _controller.pages[index].aspect;
+    Offset inWidths(Offset at) => Offset(at.dx, at.dy * aspect);
+    for (final mark in [...?_marks[index]]) {
+      final strokes = _inkOf(mark, _controller.pages[index])?.strokes;
+      if (strokes == null) continue;
+      final left = [
+        for (final stroke in strokes)
+          if (!touchesInk(stroke, inWidths(last), inWidths(place.$2), aspect))
+            stroke,
+      ];
+      if (left.length < strokes.length) onErase(mark.id, left);
+    }
+  }
+
+  /// Each piece of ink that was in sight, the latest last.
+  final _inks = <String, _Ink>{};
+  static const _maxInks = 300;
+
+  /// The strokes of [mark], and the mesh that draws them.
+  _Ink? _inkOf(Annotation mark, PdfPage page) {
+    final payload = mark.ink;
+    if (payload == null) return null;
+    final known = _inks.remove(mark.id);
+    if (known != null && identical(known.payload, payload)) {
+      return _inks[mark.id] = known;
+    }
+    known?.mesh?.dispose();
+    if (_inks.length >= _maxInks) {
+      _inks.remove(_inks.keys.first)?.mesh?.dispose();
+    }
+    final strokes = decodeInk(payload);
+    return _inks[mark.id] = (
+      payload: payload,
+      strokes: strokes,
+      mesh: strokes == null ? null : inkMesh(strokes, page.aspect),
+    );
+  }
+
+  @override
+  InkPage? inkPageAt(int index) {
+    if (!_isReady || !_controller.isReady || index >= _controller.pageCount) {
+      return null;
+    }
+    final page = _controller.pages[index];
+    return (aspect: page.aspect, quarters: page.rotation.index);
+  }
+
+  void _paintInk(
+    Canvas canvas,
+    Rect on,
+    PdfPage page,
+    Annotation mark,
+    AppColors colors,
+  ) {
+    final mesh = _inkOf(mark, page)?.mesh;
+    if (mesh == null) return;
+    canvas.save();
+    page.turnCanvas(canvas, on);
+    canvas
+      ..drawVertices(mesh, BlendMode.dst, Paint()..color = colors.penInk)
+      ..restore();
+  }
+
+  /// A dot or a flat line needs room to be pressed.
+  Rect _inkPlace(Annotation mark, PdfPage page, Rect on) => page
+      .show(mark.anchor!.rects.firstOrNull ?? Rect.zero, on)
+      .inflate(Space.xs);
+
+  void _paintLive(Canvas canvas, AppColors colors) {
+    final drawing = _drawing;
+    if (drawing == null || !_controller.isReady) return;
+    final page = _controller.pages[drawing.pageIndex];
+    final on = _controller.layout.pageLayouts[drawing.pageIndex];
+    final mesh = inkMesh([drawing.stroke], page.aspect);
+    if (mesh == null) return;
+    canvas.save();
+    page.turnCanvas(
+      canvas,
+      Rect.fromPoints(
+        _controller.documentToLocal(on.topLeft),
+        _controller.documentToLocal(on.bottomRight),
+      ),
+    );
+    canvas
+      ..drawVertices(mesh, BlendMode.dst, Paint()..color = colors.penInk)
+      ..restore();
+    mesh.dispose();
   }
 
   /// A drop, instead of the blue triangles of pdfrx.
@@ -871,6 +1109,10 @@ class PdfReaderEngine implements ReaderEngine {
       ..removeListener(_onFound)
       ..dispose();
     _focus.dispose();
+    _live.dispose();
+    for (final ink in _inks.values) {
+      ink.mesh?.dispose();
+    }
     for (final notifier in [
       place,
       problem,
@@ -883,4 +1125,10 @@ class PdfReaderEngine implements ReaderEngine {
       notifier.dispose();
     }
   }
+}
+
+typedef _Ink = ({Uint8List payload, List<InkStroke>? strokes, Vertices? mesh});
+
+class _Live extends ChangeNotifier {
+  void changed() => notifyListeners();
 }

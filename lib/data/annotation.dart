@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' show Rect;
+
+import 'ink.dart';
 
 enum AnnotationKind { highlight, note, ink }
 
@@ -124,6 +127,7 @@ class Annotation {
     this.note,
     this.colorName,
     this.inkRef,
+    this.ink,
     this.enrichmentJson,
     this.needsReview = false,
     this.extraJson,
@@ -146,6 +150,25 @@ class Annotation {
     createdAt: '${now.toUtc().toIso8601String().substring(0, 19)}Z',
   );
 
+  /// New ink on one page.
+  factory Annotation.ink({
+    required String bookId,
+    required int pageIndex,
+    required List<InkStroke> strokes,
+    required DateTime now,
+  }) {
+    final id = 'ann_${newUlid(now)}';
+    return Annotation(
+      id: id,
+      bookId: bookId,
+      kind: AnnotationKind.ink,
+      anchorJson: '',
+      colorName: 'ink',
+      inkRef: 'ink/$bookId/$id.json.gz',
+      createdAt: '${now.toUtc().toIso8601String().substring(0, 19)}Z',
+    ).withStrokes(pageIndex, strokes);
+  }
+
   final String id;
   final String bookId;
   final AnnotationKind kind;
@@ -165,6 +188,9 @@ class Annotation {
   /// Null when this version cannot place it.
   final PdfAnchor? anchor;
   final String? inkRef;
+
+  /// The strokes, as they are stored: see [decodeInk].
+  final Uint8List? ink;
   final String createdAt;
 
   // Carried along, so that undoing a deletion brings everything back.
@@ -181,16 +207,28 @@ class Annotation {
     return _with(note: () => written);
   }
 
-  Annotation _with({String? colorName, String? Function()? note}) => Annotation(
+  /// The same ink with other [strokes], and the anchor that covers them.
+  Annotation withStrokes(int pageIndex, List<InkStroke> strokes) => _with(
+    ink: encodeInk(strokes),
+    anchor: PdfAnchor(pageIndex: pageIndex, rects: [inkBounds(strokes)]),
+  );
+
+  Annotation _with({
+    String? colorName,
+    String? Function()? note,
+    Uint8List? ink,
+    PdfAnchor? anchor,
+  }) => Annotation(
     id: id,
     bookId: bookId,
     kind: kind,
-    anchorJson: anchorJson,
-    anchor: anchor,
+    anchorJson: anchor?.toJson() ?? anchorJson,
+    anchor: anchor ?? this.anchor,
     text: text,
     note: note == null ? this.note : note(),
     colorName: colorName ?? this.colorName,
     inkRef: inkRef,
+    ink: ink ?? this.ink,
     createdAt: createdAt,
     enrichmentJson: enrichmentJson,
     needsReview: needsReview,

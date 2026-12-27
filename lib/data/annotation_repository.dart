@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import 'annotation.dart';
@@ -20,7 +22,9 @@ class AnnotationRepository {
   /// Oldest first.
   List<Annotation> ofBook(String bookId) => [
     for (final row in _db.select(
-      'SELECT * FROM annotations WHERE book_id = ? ORDER BY id',
+      'SELECT a.*, i.payload FROM annotations a '
+      'LEFT JOIN ink i ON i.annotation_id = a.id '
+      'WHERE a.book_id = ? ORDER BY a.id',
       [bookId],
     ))
       _fromRow(row),
@@ -82,6 +86,10 @@ class AnnotationRepository {
         hlc,
       ],
     );
+    if ((it.ink, it.inkRef) case (final payload?, final path?)) {
+      _db.execute('INSERT OR REPLACE INTO ink VALUES (?, ?)', [it.id, payload]);
+      _database.queueUpload(path, hlc);
+    }
     _database
       ..index(
         entityType: 'annotation',
@@ -134,6 +142,7 @@ class AnnotationRepository {
       anchorJson: anchor,
       anchor: PdfAnchor.tryParse(anchor),
       inkRef: row['ink_ref'] as String?,
+      ink: row['payload'] as Uint8List?,
       enrichmentJson: row['llm_enrichment_json'] as String?,
       needsReview: row['needs_review'] == 1,
       extraJson: row['extra_json'] as String?,

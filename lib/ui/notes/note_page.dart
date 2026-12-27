@@ -329,7 +329,8 @@ class _NotePageState extends State<NotePage> {
           children: [
             Expanded(
               child: Text(
-                passage.text,
+                // Ink has no words to show.
+                passage.text.isEmpty ? 'pen note' : passage.text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.bodyItalic.copyWith(
