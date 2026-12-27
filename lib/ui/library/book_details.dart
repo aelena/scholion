@@ -14,10 +14,14 @@ class BookDetails extends StatelessWidget {
     required this.onEdit,
     required this.onRead,
     required this.onMore,
+    this.projects = const [],
     this.isPhone = false,
   });
 
   final Book book;
+
+  /// The names of the projects it is in.
+  final List<String> projects;
   final VoidCallback onEdit;
   final VoidCallback onRead;
   final VoidCallback onMore;
@@ -54,7 +58,11 @@ class BookDetails extends StatelessWidget {
             ),
             const SizedBox(height: Space.s),
             Text(book.factsLabel, style: mono),
-            for (final line in [?book.series, book.tags.join(', ')])
+            for (final line in [
+              ?book.series,
+              book.tags.join(', '),
+              if (projects.isNotEmpty) 'in ${projects.join(', ')}',
+            ])
               if (line.isNotEmpty) ...[
                 const SizedBox(height: Space.s),
                 Text(line, style: AppType.hint.copyWith(color: colors.inkSoft)),

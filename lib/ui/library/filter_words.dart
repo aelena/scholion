@@ -5,16 +5,18 @@ import '../../features/library/library_filter.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 
-/// The filters as a column of words: shelves first, then what the books are
-/// about, their formats and their authors.
+/// The filters as a column of words: shelves first, then projects, what the
+/// books are about, their formats and their authors.
 class FilterWords extends StatelessWidget {
   const FilterWords({
     super.key,
+    required this.projects,
     required this.details,
     required this.current,
     required this.onChosen,
   });
 
+  final List<ProjectFilter> projects;
   final Map<FilterKind, List<DetailFilter>> details;
   final LibraryFilter current;
   final ValueChanged<LibraryFilter> onChosen;
@@ -24,8 +26,16 @@ class FilterWords extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final shelf in ShelfFilter.values) _word(shelf),
+      if (projects.isNotEmpty) ..._group(context, 'projects', projects),
       for (final MapEntry(key: kind, value: filters) in details.entries)
-        ..._group(context, kind, filters),
+        ..._group(
+          context,
+          kind.heading,
+          filters,
+          // Nearly every book has another author, so only the chosen one is
+          // shown.
+          room: kind == FilterKind.author ? 0 : LibraryMetrics.filterWords,
+        ),
     ],
   );
 
@@ -37,26 +47,23 @@ class FilterWords extends StatelessWidget {
 
   List<Widget> _group(
     BuildContext context,
-    FilterKind kind,
-    List<DetailFilter> filters,
-  ) {
-    // Nearly every book has another author, so only the chosen one is shown.
-    final room = kind == FilterKind.author ? 0 : LibraryMetrics.filterWords;
-    final shown = filters.length <= room ? filters : filters.take(room);
+    String heading,
+    List<LibraryFilter> filters, {
+    int room = LibraryMetrics.filterWords,
+  }) {
+    final shown = filters.take(room);
     final colors = AppColors.of(context);
     return [
       const SizedBox(height: LibraryMetrics.filterGroupGap),
-      Text(kind.heading, style: AppType.hint.copyWith(color: colors.inkFaint)),
+      Text(heading, style: AppType.hint.copyWith(color: colors.inkFaint)),
       const SizedBox(height: Space.xs),
       for (final filter in shown) _word(filter),
-      if (current case DetailFilter(kind: final currentKind)
-          when currentKind == kind && !shown.contains(current))
-        _word(current),
+      if (filters.contains(current) && !shown.contains(current)) _word(current),
       if (shown.length < filters.length)
         WordButton(
           room == 0 ? 'choose' : 'more',
           onPressed: () async {
-            final chosen = await _showAll(context, kind, filters);
+            final chosen = await _showAll(context, heading, filters);
             if (chosen != null) onChosen(chosen);
           },
           minHeight: Targets.listWord,
@@ -68,11 +75,11 @@ class FilterWords extends StatelessWidget {
 
   Future<LibraryFilter?> _showAll(
     BuildContext context,
-    FilterKind kind,
-    List<DetailFilter> filters,
+    String heading,
+    List<LibraryFilter> filters,
   ) => showPage(
     context,
-    label: 'All ${kind.heading}',
+    label: 'All $heading',
     builder: (context) => ListView.builder(
       padding: EdgeInsets.zero,
       itemCount: filters.length,
@@ -118,6 +125,7 @@ class _FilterWord extends StatelessWidget {
 /// null when it was closed without one.
 Future<LibraryFilter?> showFilterSheet(
   BuildContext context, {
+  required List<ProjectFilter> projects,
   required Map<FilterKind, List<DetailFilter>> details,
   required LibraryFilter current,
 }) => showPage(
@@ -125,6 +133,7 @@ Future<LibraryFilter?> showFilterSheet(
   label: 'Library filters',
   builder: (context) => SingleChildScrollView(
     child: FilterWords(
+      projects: projects,
       details: details,
       current: current,
       onChosen: Navigator.of(context).pop,

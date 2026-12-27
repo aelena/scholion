@@ -15,6 +15,7 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 What works today on the `main` branch:
 
 - **A library of your own books.** Import files or, on Windows, whole folders. Edit the details, and search and filter by author, topic, tag and format.
+- **Projects.** Gather the books you are working with, and write on the project's own page, with quotes and links.
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
@@ -68,6 +69,7 @@ Not in `main` yet.
 
 **Added**
 
+- Projects, which group books and have a page of their own (PRLINK)
 - Reading EPUB, MOBI and AZW3 books, with highlights, notes and text settings ([#20](https://github.com/aelena/scholion/pull/20))
 - A graph of ideas, which joins quotes from different books by theme, with named links between notes ([#17](https://github.com/aelena/scholion/pull/17))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))

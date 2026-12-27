@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_name.dart';
 import '../../design/tokens.dart';
 import '../../data/book.dart';
+import '../../data/zettel.dart';
 import '../../features/library/library_filter.dart';
 import '../../features/library/library_words.dart';
 import '../widgets/line_field.dart';
@@ -35,6 +36,9 @@ class LibraryScreen extends StatefulWidget {
     required this.countNotes,
     required this.onNotes,
     required this.onMore,
+    this.projects = const [],
+    this.onOpenProject,
+    this.onChooseBooks,
     this.notice,
     this.syncStatus = '',
   });
@@ -62,6 +66,15 @@ class LibraryScreen extends StatefulWidget {
   /// Null when it was deleted.
   final Future<Book?> Function(Book book) onMore;
 
+  /// By name.
+  final List<Project> projects;
+
+  /// Opens the page of the project with this id.
+  final ValueChanged<String>? onOpenProject;
+
+  /// Asks which books the project with this id holds.
+  final ValueChanged<String>? onChooseBooks;
+
   /// A line about something under way, such as an import.
   final Widget? notice;
   final String syncStatus;
@@ -77,10 +90,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _isPhoneSearching = false;
   final _search = TextEditingController();
   late var _details = detailFiltersOf(widget.books);
+  late var _projects = _projectFilters();
+
+  List<ProjectFilter> _projectFilters() => [
+    for (final project in widget.projects) ProjectFilter(project),
+  ];
 
   @override
   void didUpdateWidget(LibraryScreen old) {
     super.didUpdateWidget(old);
+    if (!identical(old.projects, widget.projects)) {
+      _projects = _projectFilters();
+      // The chosen one may hold other books now, or be gone.
+      if (_filter is ProjectFilter) {
+        _filter =
+            _projects.where((it) => it == _filter).firstOrNull ??
+            ShelfFilter.all;
+      }
+    }
     if (identical(old.books, widget.books)) return;
     _details = detailFiltersOf(widget.books);
     _matches = widget.search(_search.text);
@@ -110,6 +137,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _matches = null;
   });
 
+  List<String> _projectsOf(Book book) => [
+    for (final project in _projects)
+      if (project.matches(book)) project.label,
+  ];
+
   Future<Book?> _edit(Book book) =>
       showBookEditor(context, book: book, onSave: widget.onSave);
 
@@ -128,6 +160,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       builder: (_) => StatefulBuilder(
         builder: (context, setState) => BookDetails(
           book: shown,
+          projects: _projectsOf(shown),
           isPhone: true,
           onRead: () async {
             final read = await _read(shown);
@@ -160,6 +193,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _chooseFilter() async {
     final chosen = await showFilterSheet(
       context,
+      projects: _projects,
       details: _details,
       current: _filter,
     );
@@ -272,6 +306,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             FilterWords(
+                              projects: _projects,
                               details: _details,
                               current: _filter,
                               onChosen: _setFilter,
@@ -295,6 +330,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Expanded(
                   child: _list(
                     visible,
+                    namesProject: !isWide,
                     isPhone: false,
                     selected: selected,
                     onSelected: (book) => setState(() => _selectedId = book.id),
@@ -312,6 +348,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         // Start each book at the top of its details.
                         key: ValueKey(selected.id),
                         book: selected,
+                        projects: _projectsOf(selected),
                         onRead: () => _read(selected),
                         onEdit: () => _edit(selected),
                         onMore: () => widget.onMore(selected),
@@ -377,7 +414,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: colors.line)),
               ),
-              child: _list(_visible, isPhone: true, onSelected: _openDetails),
+              child: _list(
+                _visible,
+                namesProject: true,
+                isPhone: true,
+                onSelected: _openDetails,
+              ),
             ),
           ),
           ?_foundNotes(),
@@ -467,6 +509,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Widget _list(
     List<Book> visible, {
+    required bool namesProject,
     required bool isPhone,
     Book? selected,
     ValueChanged<Book>? onSelected,
@@ -478,6 +521,77 @@ class _LibraryScreenState extends State<LibraryScreen> {
         onPressed: widget.onImport,
       );
     }
+    final project = _filter;
+    if (project is! ProjectFilter) {
+      return _books(
+        visible,
+        isPhone: isPhone,
+        selected: selected,
+        onSelected: onSelected,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _projectLine(project, isNamed: namesProject),
+        Expanded(
+          child: _matches == null && !widget.books.any(project.matches)
+              ? EmptyLibrary(
+                  sentence: 'No books in this project yet.',
+                  action: 'show all',
+                  onPressed: _showAll,
+                )
+              : _books(
+                  visible,
+                  isPhone: isPhone,
+                  selected: selected,
+                  onSelected: onSelected,
+                ),
+        ),
+      ],
+    );
+  }
+
+  /// What can be done with the project whose books are shown. Its name is left
+  /// out where the filters beside it say it already.
+  Widget _projectLine(ProjectFilter project, {required bool isNamed}) {
+    final colors = AppColors.of(context);
+    Widget word(String word, ValueChanged<String>? onPressed) => WordButton(
+      word,
+      onPressed: onPressed == null ? null : () => onPressed(project.id),
+      minHeight: Targets.action,
+      color: colors.inkSoft,
+    );
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.l,
+      children: [
+        if (isNamed)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.s),
+            child: Text(
+              project.label,
+              style: AppType.bodyItalic.copyWith(color: colors.ink),
+            ),
+          ),
+        Wrap(
+          spacing: LibraryMetrics.actionGap,
+          children: [
+            word('open page', widget.onOpenProject),
+            word('choose books', widget.onChooseBooks),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _books(
+    List<Book> visible, {
+    required bool isPhone,
+    Book? selected,
+    ValueChanged<Book>? onSelected,
+  }) {
     if (visible.isEmpty) {
       return EmptyLibrary(
         sentence: 'No book matches.',

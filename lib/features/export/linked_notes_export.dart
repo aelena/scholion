@@ -16,7 +16,11 @@ typedef TextFile = ({String name, String text});
 
 /// Every note as a Markdown file with YAML front matter. Links between notes
 /// become ordinary links between the files, which every Markdown app follows.
-List<TextFile> linkedNotesAsFiles(List<NoteToExport> notes) {
+/// [bookLabel] names the books of a project, and is null for an unknown one.
+List<TextFile> linkedNotesAsFiles(
+  List<NoteToExport> notes, {
+  String? Function(String bookId)? bookLabel,
+}) {
   final names = <String, String>{};
   final taken = <String>{};
   for (final (:note, cited: _) in notes) {
@@ -34,7 +38,13 @@ List<TextFile> linkedNotesAsFiles(List<NoteToExport> notes) {
   };
   return [
     for (final (:note, :cited) in notes)
-      (name: names[note.id]!, text: _markdown(note, cited, names, titles)),
+      (
+        name: names[note.id]!,
+        text: _markdown(note, cited, names, titles, [
+          for (final id in note.books)
+            if (bookLabel?.call(id) case final label?) (id: id, label: label),
+        ]),
+      ),
   ];
 }
 
@@ -43,6 +53,7 @@ String _markdown(
   List<CitedPassage> cited,
   Map<String, String> names,
   Map<String, String> titles,
+  List<({String id, String label})> books,
 ) {
   String linkTo(String id, String words) =>
       '[${_plain(words)}](${_encoded(names[id]!)})';
@@ -76,6 +87,15 @@ String _markdown(
     out
       ..writeln()
       ..writeln(body);
+  }
+  if (books.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('## Books')
+      ..writeln();
+    for (final (:id, :label) in books) {
+      out.writeln('- [${_plain(label)}](${DeepLink(bookId: id)})');
+    }
   }
   if (cited.isNotEmpty) {
     out

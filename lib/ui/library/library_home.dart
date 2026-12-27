@@ -27,6 +27,7 @@ import '../widgets/word_button.dart';
 import 'book_menu.dart';
 import 'import_notice.dart';
 import 'library_screen.dart';
+import 'project_chooser.dart';
 
 /// Opens the library kept on this device.
 Future<LibraryController> openLibrary() async {
@@ -286,18 +287,34 @@ class _LibraryHomeState extends State<LibraryHome> {
       .where((book) => book.id == passage.bookId && book.canRead)
       .firstOrNull;
 
-  Future<void> _openNotes(String query) => Navigator.of(context).push(
-    fadeRoute<void>(
-      context,
-      (_) => NotesScreen(
-        notes: _library!.notes,
-        query: query,
-        onExport: _exportNotes,
-        onOpenPassage: _openPassage,
-        onOpenAddress: openInBrowser,
-      ),
-    ),
+  Book? _bookWith(String id) =>
+      _library!.books.where((book) => book.id == id).firstOrNull;
+
+  Future<void> _chooseBooks(String projectId) => chooseBooksOf(
+    context,
+    _library!.notes,
+    projectId: projectId,
+    books: _library!.books,
   );
+
+  Future<void> _openNotes(String query, {String? openId}) =>
+      Navigator.of(context).push(
+        fadeRoute<void>(
+          context,
+          (_) => NotesScreen(
+            notes: _library!.notes,
+            query: query,
+            openId: openId,
+            bookWith: _bookWith,
+            onOpenBook: (book, noteId) =>
+                _openBook(book, noteId: noteId, backWord: 'back to note'),
+            onChooseBooks: _chooseBooks,
+            onExport: _exportNotes,
+            onOpenPassage: _openPassage,
+            onOpenAddress: openInBrowser,
+          ),
+        ),
+      );
 
   /// A note over an open book. Returns the passage the user went to from there.
   Future<PassageInBook?> _openNoteFromBook(String id) {
@@ -309,6 +326,7 @@ class _LibraryHomeState extends State<LibraryHome> {
           notes: _library!.notes,
           openId: id,
           backWord: 'book',
+          bookWith: _bookWith,
           onOpenPassage: (passage, noteId) async {
             if (_bookOf(passage) == null) return false;
             navigator.pop((passage: passage, noteId: noteId));
@@ -344,6 +362,7 @@ class _LibraryHomeState extends State<LibraryHome> {
     final library = _library!;
     var tries = 0;
     var isDeleted = false;
+    var asksProjects = false;
     // On paper the light colours are the right ones, in either theme.
     const paper = AppColors.light;
     final colors = (
@@ -356,6 +375,7 @@ class _LibraryHomeState extends State<LibraryHome> {
       context,
       book: book,
       actions: BookActions(
+        chooseProjects: () => asksProjects = true,
         exportPdf: () => _keepCopy(
           fileNameOf(book, 'pdf', suffix: ' (annotated)'),
           'application/pdf',
@@ -381,6 +401,9 @@ class _LibraryHomeState extends State<LibraryHome> {
         },
       ),
     );
+    if (asksProjects && mounted) {
+      await chooseProjectsOf(context, library.notes, book);
+    }
     return isDeleted ? null : library.refresh(book.id) ?? book;
   }
 
@@ -398,6 +421,9 @@ class _LibraryHomeState extends State<LibraryHome> {
         onRead: _read,
         countNotes: library.notes.countOf,
         onNotes: _openNotes,
+        projects: library.notes.projects,
+        onOpenProject: (id) => _openNotes('', openId: id),
+        onChooseBooks: _chooseBooks,
         onMore: _more,
         notice: switch (library.import) {
           null when _isLost => _lost(context),
