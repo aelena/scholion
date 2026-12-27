@@ -53,6 +53,29 @@ void main() {
     expect(it.notes.byId(it.critic)!.title, 'Taste');
   }, variant: onWindows);
 
+  testWidgets('a note is linked without knowing [[', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show(openId: it.critic);
+    await it.press('link a note');
+    await it.press('Attention is a choice');
+    expect(it.notes.linkedFrom(it.critic), hasLength(2));
+    expect(
+      it.notes.byId(it.critic)!.body,
+      endsWith(' [[${it.attention}|Attention is a choice]]'),
+    );
+
+    // Selected words say what to look for.
+    await tester.enterText(it.body, 'On attention');
+    tester.widget<TextField>(it.body).controller!.selection =
+        const TextSelection(baseOffset: 3, extentOffset: 12);
+    await it.press('link a note');
+    await it.press('Attention is a choice');
+    expect(find.text('On [[Attention is a choice]]'), findsOneWidget);
+    // Writing goes on behind it.
+    expect(tester.widget<TextField>(it.body).focusNode!.hasFocus, isTrue);
+  }, variant: onWindows);
+
   testWidgets('typing [[ offers notes, and Enter links one', (tester) async {
     final it = NotesRobot(tester);
     await it.fill();
@@ -98,7 +121,7 @@ void main() {
     expect(it.notes.linkedFrom(it.critic).single.title, 'Judgment');
     expect(tester.widget<TextField>(it.title).controller!.text, 'Judgment');
     await it.press('back');
-    expect(find.text('Nothing written yet.'), findsNothing);
+    expect(find.text('write your own thoughts here'), findsNothing);
   }, variant: onWindows);
 
   testWidgets('Escape closes the list and keeps writing', (tester) async {
@@ -177,16 +200,32 @@ void main() {
     expect(find.text('four notes'), findsOneWidget);
   }, variant: onWindows);
 
+  testWidgets('a note is deleted from the list, and comes back', (
+    tester,
+  ) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show();
+    final first = it.notes.all.first;
+    await it.press('delete');
+    expect(it.notes.entry(first.id), isNull);
+    expect(it.notes.all, hasLength(3));
+    await it.press('undo');
+    expect(it.notes.entry(first.id), isNotNull);
+    // The passage it cites was never touched.
+    expect(it.notes.cited(it.verdict), hasLength(1));
+  }, variant: onWindows);
+
   testWidgets('a deleted note can come back for a while', (tester) async {
     final it = NotesRobot(tester);
     await it.fill();
     await it.show();
     await it.press('Attention is a choice');
-    await it.press('delete');
+    await it.press('delete note');
     expect(find.text('three notes'), findsOneWidget);
     await it.press('undo');
     expect(find.text('linked from'), findsOneWidget);
-    await it.press('delete');
+    await it.press('delete note');
     await tester.pump(const Duration(seconds: 11));
     expect(find.text('undo'), findsNothing);
     // The link to it reads as plain words.

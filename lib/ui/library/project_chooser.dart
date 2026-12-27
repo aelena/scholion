@@ -206,6 +206,9 @@ class _ChooserState extends State<_Chooser> {
   final _query = TextEditingController();
   late var _choices = widget.choices();
 
+  /// What was typed led to a choice, so it is no name of a new one.
+  bool _hasFound = false;
+
   @override
   void initState() {
     super.initState();
@@ -243,7 +246,7 @@ class _ChooserState extends State<_Chooser> {
 
   void _done() {
     // A name that was typed but not entered is not lost.
-    if (_isNew && _find().isEmpty && !widget.onNew!(_typed)) return;
+    if (_isNew && !_hasFound && !widget.onNew!(_typed)) return;
     Navigator.of(context).pop();
   }
 
@@ -275,7 +278,7 @@ class _ChooserState extends State<_Chooser> {
           controller: _query,
           hint: widget.hint,
           autofocus: true,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _hasFound = false),
           onSubmitted: _submit,
         ),
         const SizedBox(height: Space.m),
@@ -317,7 +320,10 @@ class _ChooserState extends State<_Chooser> {
     final colors = AppColors.of(context);
     final hint = AppType.hint.copyWith(color: colors.inkFaint);
     return Pressable(
-      onPressed: () => widget.onPressed(choice),
+      onPressed: () {
+        _hasFound = true;
+        widget.onPressed(choice);
+      },
       isSelected: choice.isChosen,
       builder: (context, isHovered) => Container(
         constraints: BoxConstraints(minHeight: Targets.listWord),

@@ -12,26 +12,32 @@ class NoteMarkdown extends StatefulWidget {
   const NoteMarkdown({
     super.key,
     required this.body,
-    required this.titleOf,
-    required this.onOpenNote,
-    required this.onOpenName,
+    this.titleOf,
+    this.onOpenNote,
+    this.onOpenName,
     required this.onOpenAddress,
     this.onPressed,
+    this.style = AppType.noteBody,
   });
 
   /// As it is stored.
   final String body;
 
   /// The title of a note, or null when it is gone.
-  final String? Function(String id) titleOf;
-  final ValueChanged<String> onOpenNote;
+  final String? Function(String id)? titleOf;
+
+  /// Null where links to notes are only words.
+  final ValueChanged<String>? onOpenNote;
 
   /// A link to a title that no note had when it was written.
-  final ValueChanged<String> onOpenName;
+  final ValueChanged<String>? onOpenName;
   final ValueChanged<Uri> onOpenAddress;
 
   /// Pressed anywhere but on a link: the place in [body] that was meant.
   final ValueChanged<int>? onPressed;
+
+  /// Of its plain text.
+  final TextStyle style;
 
   @override
   State<NoteMarkdown> createState() => _NoteMarkdownState();
@@ -114,7 +120,7 @@ class _NoteMarkdownState extends State<NoteMarkdown> {
     final blocks = <Widget>[];
     var loose = <md.Node>[];
     void flush() {
-      if (loose.isNotEmpty) blocks.add(_text(loose, AppType.noteBody));
+      if (loose.isNotEmpty) blocks.add(_text(loose, widget.style));
       loose = [];
     }
 
@@ -144,7 +150,7 @@ class _NoteMarkdownState extends State<NoteMarkdown> {
           header: true,
           child: _text(
             children,
-            AppType.noteBody.copyWith(fontWeight: FontWeight.w500),
+            widget.style.copyWith(fontWeight: FontWeight.w500),
           ),
         );
       case 'blockquote':
@@ -179,7 +185,7 @@ class _NoteMarkdownState extends State<NoteMarkdown> {
                     ),
                     child: Text(
                       block.tag == 'ul' ? '–' : '${first + index}. ',
-                      style: AppType.noteBody.copyWith(color: colors.inkSoft),
+                      style: widget.style.copyWith(color: colors.inkSoft),
                     ),
                   ),
                   Expanded(
@@ -201,7 +207,7 @@ class _NoteMarkdownState extends State<NoteMarkdown> {
       case 'hr':
         return Container(height: LibraryMetrics.hairline, color: colors.line);
       default:
-        return _text(children, AppType.noteBody);
+        return _text(children, widget.style);
     }
   }
 
@@ -240,16 +246,15 @@ class _NoteMarkdownState extends State<NoteMarkdown> {
         final link = noteLinkPattern.matchAsPrefix(node.textContent)!;
         final target = link[1]!;
         if (!isNoteId(target)) {
-          return _link(
-            () => widget.onOpenName(target),
-            text: wordsOf(link),
-            isNew: true,
-          );
+          final open = widget.onOpenName;
+          if (open == null) return TextSpan(text: node.textContent);
+          return _link(() => open(target), text: wordsOf(link), isNew: true);
         }
-        final title = widget.titleOf(target);
-        if (title == null) return TextSpan(text: wordsOf(link));
+        final title = widget.titleOf?.call(target);
+        final open = widget.onOpenNote;
+        if (title == null || open == null) return TextSpan(text: wordsOf(link));
         return _link(
-          () => widget.onOpenNote(target),
+          () => open(target),
           text: wordsOf(link, title: title.isEmpty ? untitled : title),
         );
       default:

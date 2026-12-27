@@ -34,6 +34,25 @@ void main() {
     });
   });
 
+  test('a colour from a newer version is drawn as ink and keeps its name', () {
+    final [back] = decodeInk(
+      encodeInk([InkStroke(points: stroke.points, color: 'gold')]),
+    )!;
+    expect(back.penColor, PenColor.ink);
+    expect(back.color, 'gold');
+  });
+
+  test('the pen comes back as it was left', () {
+    const pen = Pen(color: PenColor.rose, width: 0.008);
+    final back = Pen.parse(pen.toJson());
+    expect((back.color, back.width), (pen.color, pen.width));
+    for (final broken in [null, '', '[]', '{"color": 1}', 'pen']) {
+      final usual = Pen.parse(broken);
+      expect((usual.color, usual.width), (PenColor.ink, InkStroke.normalWidth));
+    }
+    expect(Pen.parse('{"color": "gold", "width": 9}').width, Pen.thickest);
+  });
+
   test('comes back as it was stored', () {
     final back = decodeInk(encodeInk([stroke, stroke]))!;
     expect(back, hasLength(2));

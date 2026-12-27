@@ -4,11 +4,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/note_formatting.dart';
 import '../../data/note_text.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../widgets/keeper.dart';
 import '../widgets/pressable.dart';
+import '../widgets/word_button.dart';
+import 'live_markdown.dart';
 
 /// The text of a note while it is being written. Typing `[[` offers the notes
 /// it could link to.
@@ -24,6 +27,8 @@ class NoteWriter extends StatefulWidget {
     required this.onDone,
     this.caret,
     required this.focusNode,
+    this.minLines = NoteMetrics.emptyLines,
+    this.startsLink = false,
   });
 
   /// With titles in its links, not ids.
@@ -43,6 +48,12 @@ class NoteWriter extends StatefulWidget {
   final int? caret;
   final FocusNode focusNode;
 
+  /// How much room there is before anything is written.
+  final int minLines;
+
+  /// Offers the notes to link to at once.
+  final bool startsLink;
+
   @override
   State<NoteWriter> createState() => _NoteWriterState();
 }
@@ -51,7 +62,7 @@ class NoteWriter extends StatefulWidget {
 typedef _Suggestion = ({ZettelEntry? note, String label});
 
 class _NoteWriterState extends State<NoteWriter> {
-  late final _text = _LinkTextController(widget.text)
+  late final _text = LiveMarkdownController(widget.text)
     ..selection = TextSelection.collapsed(
       offset: (widget.caret ?? widget.text.length).clamp(0, widget.text.length),
     );
@@ -72,6 +83,11 @@ class _NoteWriterState extends State<NoteWriter> {
     super.initState();
     _keeper;
     _text.addListener(_look);
+    if (widget.startsLink) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _linkNote();
+      });
+    }
   }
 
   @override
@@ -104,6 +120,9 @@ class _NoteWriterState extends State<NoteWriter> {
           (note: note, label: note.name),
         if (typed.isNotEmpty && !widget.hasTitle(typed))
           (note: null, label: 'new note “$typed”'),
+        // The first note of all has nothing to offer yet.
+        if (typed.isEmpty && widget.suggest('').isEmpty)
+          (note: null, label: 'type the title of a new note'),
       ];
     });
     // The caret's place is known once the new letters are laid out.
@@ -113,6 +132,11 @@ class _NoteWriterState extends State<NoteWriter> {
       setState(() {});
     });
   }
+
+  bool get _isApple => switch (Theme.of(context).platform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => true,
+    _ => false,
+  };
 
   bool get _isOffering => _suggestions.isNotEmpty && _overlay.isShowing;
 
@@ -134,6 +158,7 @@ class _NoteWriterState extends State<NoteWriter> {
       (id, title) = (note.id, note.title);
     } else {
       title = open.words.trim();
+      if (title.isEmpty) return;
       id = widget.onNewNote(title);
     }
     if (id == null) return;
@@ -155,7 +180,65 @@ class _NoteWriterState extends State<NoteWriter> {
     widget.onDone();
   }
 
+  /// Begins a link, for those who do not know `[[`. Selected words become what
+  /// to look for.
+  void _linkNote() => _format((text, start, end) {
+    final needsSpace = start > 0 && text[start - 1].trim().isNotEmpty;
+    final added = '${needsSpace ? ' ' : ''}[[${text.substring(start, end)}';
+    final at = start + added.length;
+    return (text: text.replaceRange(start, end, added), start: at, end: at);
+  });
+
+  void _around(String mark) =>
+      _format((text, start, end) => toggleAround(text, start, end, mark));
+
+  void _line(LineKind kind) =>
+      _format((text, start, end) => toggleLines(text, start, end, kind));
+
+  void _format(Edited Function(String text, int start, int end) edit) {
+    _text.change(edit);
+    _keeper.typed();
+    widget.focusNode.requestFocus();
+  }
+
+  /// The words below the text, for those who do not know the marks.
+  Widget _formats(AppColors colors) {
+    Widget word(String word, VoidCallback onPressed) => WordButton(
+      word,
+      onPressed: onPressed,
+      minHeight: Targets.action,
+      style: AppType.hint,
+      color: colors.inkSoft,
+    );
+    return TextFieldTapRegion(
+      // The keys stay with the text.
+      child: ExcludeFocus(
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: 'Format',
+          child: Wrap(
+            spacing: NoteMetrics.formatGap,
+            children: [
+              word('bold', () => _around('**')),
+              word('italic', () => _around('*')),
+              for (final kind in LineKind.values)
+                word(kind.name, () => _line(kind)),
+              word('link a note', _linkNote),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+    for (final (key, mark) in const [
+      (LogicalKeyboardKey.keyB, '**'),
+      (LogicalKeyboardKey.keyI, '*'),
+    ])
+      SingleActivator(key, control: !_isApple, meta: _isApple): () =>
+          _around(mark),
     if (_isOffering) ...{
       const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
       const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
@@ -184,40 +267,53 @@ class _NoteWriterState extends State<NoteWriter> {
         child: OverlayPortal(
           controller: _overlay,
           overlayChildBuilder: _offer,
-          child: CompositedTransformTarget(
-            link: _anchor,
-            child: Semantics(
-              label: 'Text',
-              child: TextField(
-                key: _field,
-                controller: _text,
-                focusNode: widget.focusNode,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => _keeper.typed(),
-                // A finger outside may only want to scroll.
-                onTapOutside: (_) {},
-                onTapUpOutside: (event) {
-                  if (event.kind != PointerDeviceKind.touch) _done();
-                },
-                style: AppType.noteBody.copyWith(color: colors.ink),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  isCollapsed: true,
-                  hintText: 'write, and link with [[',
-                  hintStyle: AppType.noteBody.copyWith(
-                    color: colors.inkFaint,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CompositedTransformTarget(
+                link: _anchor,
+                child: Semantics(label: 'Text', child: _editor(colors)),
               ),
-            ),
+              // Below, so that the text stays where it was being read.
+              _formats(colors),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _editor(AppColors colors) => TextField(
+    key: _field,
+    controller: _text,
+    focusNode: widget.focusNode,
+    minLines: widget.minLines,
+    maxLines: null,
+    keyboardType: TextInputType.multiline,
+    textCapitalization: TextCapitalization.sentences,
+    inputFormatters: [ContinueLines()],
+    // Headings are higher than the other lines.
+    strutStyle: StrutStyle.disabled,
+    onChanged: (_) => _keeper.typed(),
+    // A finger outside may only want to scroll.
+    onTapOutside: (_) {},
+    onTapUpOutside: (event) {
+      if (event.kind != PointerDeviceKind.touch) _done();
+    },
+    style: AppType.noteBody.copyWith(color: colors.ink),
+    decoration: InputDecoration(
+      border: InputBorder.none,
+      isCollapsed: true,
+      hintText:
+          'Your own thoughts. To link another note, press “link a note” '
+          'below or type [[',
+      hintMaxLines: NoteMetrics.emptyLines,
+      hintStyle: AppType.noteBody.copyWith(
+        color: colors.inkFaint,
+        fontStyle: FontStyle.italic,
+      ),
+    ),
+  );
 
   static EditableTextState? _editable(Element root) {
     EditableTextState? found;
@@ -330,49 +426,4 @@ class _NoteWriterState extends State<NoteWriter> {
       ),
     ),
   );
-}
-
-/// Shows links underlined between faint brackets.
-class _LinkTextController extends TextEditingController {
-  _LinkTextController(String text) : super(text: text);
-
-  @override
-  TextSpan buildTextSpan({
-    required BuildContext context,
-    TextStyle? style,
-    required bool withComposing,
-  }) {
-    final composing = value.composing;
-    if (withComposing &&
-        value.isComposingRangeValid &&
-        !composing.isCollapsed) {
-      return super.buildTextSpan(
-        context: context,
-        style: style,
-        withComposing: withComposing,
-      );
-    }
-    final colors = AppColors.of(context);
-    final faint = TextStyle(color: colors.inkFaint);
-    final spans = <TextSpan>[];
-    var at = 0;
-    for (final link in noteLinkPattern.allMatches(text)) {
-      spans
-        ..add(TextSpan(text: text.substring(at, link.start)))
-        ..add(TextSpan(text: '[[', style: faint))
-        ..add(
-          TextSpan(
-            text: text.substring(link.start + 2, link.end - 2),
-            style: TextStyle(
-              decoration: TextDecoration.underline,
-              decorationColor: colors.lineStrong,
-            ),
-          ),
-        )
-        ..add(TextSpan(text: ']]', style: faint));
-      at = link.end;
-    }
-    spans.add(TextSpan(text: text.substring(at)));
-    return TextSpan(style: style, children: spans);
-  }
 }

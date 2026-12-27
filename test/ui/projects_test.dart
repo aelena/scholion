@@ -162,6 +162,36 @@ void main() {
     await press(tester, 'done');
     expect(find.text('Substance'), findsOneWidget);
     expect(library.notes.projects.single.books, hasLength(1));
+
+    // Even when it is the beginning of another name, but not when it was only
+    // typed to find that one.
+    Future<void> type(String name, {required bool isSearch}) async {
+      await press(tester, 'more');
+      await press(tester, 'projects');
+      await tester.enterText(find.byType(TextField).last, name);
+      await tester.pumpAndSettle();
+      if (isSearch) await tester.tap(choice('Substance').last);
+      await tester.pumpAndSettle();
+      await press(tester, 'done');
+    }
+
+    await type('Sub', isSearch: true);
+    expect(library.notes.projects, hasLength(1));
+    await type('Sub', isSearch: false);
+    expect(library.notes.projects.map((it) => it.title), ['Sub', 'Substance']);
+  }, variant: onWindows);
+
+  testWidgets('a quote on a project does not make it a notepad', (
+    tester,
+  ) async {
+    await show(tester);
+    final id = library.notes.addProject('Substance', bookId: 'bk_1')!.id;
+    final session = library.read(
+      library.books.firstWhere((book) => book.id == 'bk_1'),
+    )!;
+    final mark = session.annotations.all.single;
+    expect(library.notes.cite(id, mark), isTrue);
+    expect(library.notes.notepadOf(mark), isNull);
   }, variant: onWindows);
 
   testWidgets('projects are there after a restart', (tester) async {
@@ -223,7 +253,7 @@ void main() {
     await press(tester, 'open page');
     expect(find.text('The Principles of Psychology'), findsOneWidget);
     expect(find.text('one highlight'), findsOneWidget);
-    await press(tester, 'delete');
+    await press(tester, 'delete note');
     expect(find.text('Note deleted.'), findsOneWidget);
     await press(tester, 'library');
     // All books again, because the chosen project is gone.

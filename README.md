@@ -19,13 +19,13 @@ What works today on the `main` branch:
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
-- **Pen ink** on PDF pages, with pressure and an eraser.
-- **Linked notes.** Type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
+- **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
-- **Markdown export** of your linked notes, with links that lead back to the highlight.
+- **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
-Still to come: sync through your own OneDrive, PDF copies with your annotations, and optional AI help. See [what is coming next](#coming-next).
+Still to come: sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="test/ui/goldens/library_wide_dark.png">
@@ -60,18 +60,19 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
-- **In progress:** exporting PDF copies with annotations, and deleting books
-- **In progress:** pen colours and widths
-- **In progress:** richer notes on highlights
-- **Planned:** sync through OneDrive, then AI help
+- **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
 
 ### 27 December 2026
 
 **Added**
 
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
+- A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
+- Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
+- Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
 - Reading EPUB, MOBI and AZW3 books, with highlights, notes and text settings ([#20](https://github.com/aelena/scholion/pull/20))
 - A graph of ideas, which joins quotes from different books by theme, with named links between notes ([#17](https://github.com/aelena/scholion/pull/17))
+- Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
 - Linked notes with `[[` links and backlinks, notes beside their book, Markdown export and `scholion://` links ([#12](https://github.com/aelena/scholion/pull/12))
 - Highlights in PDFs, notes on them, undo, and a list of notes ([#10](https://github.com/aelena/scholion/pull/10))

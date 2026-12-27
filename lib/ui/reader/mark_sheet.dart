@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../notes/note_markdown.dart';
 import '../widgets/word_button.dart';
 import 'mark_words.dart';
 import 'note_editor.dart';
@@ -15,12 +16,15 @@ class MarkSheet extends StatefulWidget {
     required this.onEdit,
     required this.onChanged,
     required this.onDone,
-    required this.onColor,
+    required this.dotsFor,
     required this.onDelete,
+    required this.onDeleteNote,
+    required this.onNotepad,
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
     this.pages = const {},
+    required this.onOpenAddress,
   });
 
   final Annotation mark;
@@ -28,11 +32,20 @@ class MarkSheet extends StatefulWidget {
   final VoidCallback onEdit;
   final bool Function(String note) onChanged;
   final VoidCallback onDone;
-  final ValueChanged<HighlightColor> onColor;
+
+  /// The colours to choose from. They call back when one was chosen.
+  final Widget? Function(VoidCallback onChosen) dotsFor;
   final VoidCallback onDelete;
+
+  /// Deletes only what was written on it.
+  final VoidCallback onDeleteNote;
+
+  /// Opens the page for longer thoughts on it.
+  final VoidCallback onNotepad;
   final VoidCallback onLink;
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
+  final ValueChanged<Uri> onOpenAddress;
 
   /// Where the marks of an e-book are.
   final Map<String, int?> pages;
@@ -90,15 +103,22 @@ class _MarkSheetState extends State<MarkSheet> {
                 ),
               )
             else ...[
-              if (mark.note case final note?)
+              if (mark.note case final note?) ...[
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Text(
-                      note,
-                      style: AppType.body.copyWith(color: colors.ink),
+                    child: NoteMarkdown(
+                      body: note,
+                      style: AppType.body,
+                      onOpenAddress: widget.onOpenAddress,
                     ),
                   ),
                 ),
+                if (hasNoteOnIt(mark))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: word('delete note', widget.onDeleteNote),
+                  ),
+              ],
               if (widget.citing.isNotEmpty)
                 CitingWords(notes: widget.citing, onOpened: widget.onOpenNote),
               Container(
@@ -110,18 +130,15 @@ class _MarkSheetState extends State<MarkSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     if (_isColoring) ...[
-                      ColorDots(
-                        current: mark.color,
-                        onChosen: (color) {
-                          setState(() => _isColoring = false);
-                          widget.onColor(color);
-                        },
+                      ?widget.dotsFor(
+                        () => setState(() => _isColoring = false),
                       ),
                       word('back', () => setState(() => _isColoring = false)),
                     ] else ...[
                       word(mark.note == null ? 'note' : 'edit', widget.onEdit),
+                      word('notepad', widget.onNotepad),
                       word('link', widget.onLink),
-                      if (mark.kind == AnnotationKind.highlight)
+                      if (mark.kind != AnnotationKind.note)
                         word(
                           'colour',
                           () => setState(() => _isColoring = true),

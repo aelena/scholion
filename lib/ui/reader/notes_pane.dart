@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../notes/note_markdown.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 import 'ink_preview.dart';
@@ -21,8 +22,11 @@ class NotesPane extends StatefulWidget {
     required this.onChanged,
     required this.onDone,
     required this.onDelete,
+    required this.onDeleteNote,
+    required this.onOpenAddress,
     this.citing = const {},
     this.onOpenNote,
+    required this.onNotepad,
     this.pages = const {},
     required this.inkPageAt,
   });
@@ -39,8 +43,15 @@ class NotesPane extends StatefulWidget {
   final bool Function(String id, String note) onChanged;
   final VoidCallback onDone;
   final ValueChanged<Annotation> onDelete;
+
+  /// Deletes only what was written on it.
+  final ValueChanged<Annotation> onDeleteNote;
+  final ValueChanged<Uri> onOpenAddress;
   final CitingNotes citing;
   final ValueChanged<String>? onOpenNote;
+
+  /// Opens the page for longer thoughts on it.
+  final ValueChanged<Annotation> onNotepad;
 
   /// Where the marks of an e-book are.
   final Map<String, int?> pages;
@@ -178,7 +189,11 @@ class _NotesPaneState extends State<NotesPane> {
               if ((mark.ink, _pageOf(mark)) case (final ink?, final page?))
                 InkPreview(ink: ink, page: page),
               if (mark.note case final note? when !isEditing)
-                Text(note, style: AppType.body.copyWith(color: colors.ink)),
+                NoteMarkdown(
+                  body: note,
+                  style: AppType.body,
+                  onOpenAddress: widget.onOpenAddress,
+                ),
               if (!isEditing)
                 Text(
                   placeLabel(mark, widget.pages),
@@ -209,7 +224,18 @@ class _NotesPaneState extends State<NotesPane> {
                 minHeight: Targets.action,
               ),
               WordButton(
-                'delete',
+                'notepad',
+                onPressed: () => widget.onNotepad(mark),
+                minHeight: Targets.action,
+              ),
+              if (hasNoteOnIt(mark))
+                WordButton(
+                  'delete note',
+                  onPressed: () => widget.onDeleteNote(mark),
+                  minHeight: Targets.action,
+                ),
+              WordButton(
+                deleteWord(mark),
                 onPressed: () => widget.onDelete(mark),
                 minHeight: Targets.action,
               ),

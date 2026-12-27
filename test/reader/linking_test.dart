@@ -60,6 +60,74 @@ void main() {
     await it.close();
   }, variant: onWindows);
 
+  testWidgets('what is typed after `note` goes into the note', (tester) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    await select(it);
+    await it.press('note');
+    // As a keyboard does it: into what has the cursor, without a press first.
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText('Weigh, see https://example.org/a now');
+    await it.press('done');
+    final mark = it.annotations.all.single;
+    expect(mark.note, 'Weigh, see https://example.org/a now');
+
+    // The address opens, and the linked note shows the same words.
+    await tester.tapOnText(find.textRange.ofSubstring('https://example.org/a'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(it.opened, [Uri.parse('https://example.org/a')]);
+    it.notes.addFrom(mark, title: 'On studies');
+    await tester.pump();
+    await it.press('On studies');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(NoteBeside),
+        matching: find.textContaining('Weigh, see'),
+      ),
+      findsOneWidget,
+    );
+
+    // Going on with the note starts at its end.
+    await it.press('close note');
+    await it.press('notes');
+    if (find.text('edit').evaluate().isEmpty) await it.press('“${mark.text}”');
+    await it.press('edit');
+    final field = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(field.controller.selection.baseOffset, mark.note!.length);
+    await it.close();
+  }, variant: onWindows);
+
+  testWidgets('a highlight has a notepad of its own', (tester) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    await select(it);
+    await it.press('notepad');
+    final id = it.notes.all.single.id;
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText('A **long** thought');
+    // It moves over the page and back while it is being written.
+    await it.press('fill the window');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(find.text('A **long** thought'), findsOneWidget);
+    expect(tester.getSize(find.byType(NoteBeside)).width, greaterThan(1000));
+    await it.press('beside the book');
+    expect(tester.getSize(find.byType(NoteBeside)).width, lessThan(700));
+    await it.press('close note');
+    expect(it.notes.byId(id)!.body, 'A **long** thought');
+
+    // The same one opens again, ready to go on at its end.
+    await it.pressPage(7, 80, 156);
+    await it.press('notepad');
+    expect(it.notes.all, hasLength(1));
+    final field = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(field.controller.text, 'A **long** thought');
+    expect(field.controller.selection.baseOffset, 18);
+    await it.close();
+  }, variant: onWindows);
+
   testWidgets('a selection starts a theme without leaving the page', (
     tester,
   ) async {
@@ -169,11 +237,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('linked from'), findsOneWidget);
     await it.press('back');
-    await it.press('delete');
+    await it.press('delete note');
     expect(find.text('Note deleted.'), findsOneWidget);
     await it.press('undo');
     expect(find.text('linked notes'), findsOneWidget);
-    await it.press('delete');
+    await it.press('delete note');
     await tester.pump(const Duration(seconds: 11));
     await tester.pump();
     expect(find.byType(NoteBeside), findsNothing);

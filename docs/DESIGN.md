@@ -34,7 +34,7 @@ The owner approved these on 2026-12-27. Match them; where they differ from the t
 | `lineStrong` | `#8a867e` | `#7e7d7b` | Input borders |
 | `accent` | `#8a4b2f` | `#d09a78` | Focus, selection |
 
-All text tokens reach at least 4.5:1 on `paper`. For flat washes in the interface the screens use ochre `#ecd9a3` (dark `#5e4c20`), selection `#ead2c5` (dark `#5a3a2b`), and pen ink `#2f4560` (dark `#a9bdd6`).
+All text tokens reach at least 4.5:1 on `paper`. For flat washes in the interface the screens use ochre `#ecd9a3` (dark `#5e4c20`), selection `#ead2c5` (dark `#5a3a2b`).
 
 Follow the system theme, with a manual override. An optional very faint paper grain is allowed in the library, never behind reading text.
 
@@ -46,6 +46,16 @@ Follow the system theme, with a manual override. An optional very faint paper gr
 | `sage` | `#b5c4a1` | `#45543a` |
 | `slate` | `#aebccb` | `#3b4a5a` |
 | `rose` | `#dcb3aa` | `#633f38` |
+
+Pen colours. Deeper than the highlights of the same name, so that thin lines can be read on the page:
+
+| Name | Light | Dark |
+|---|---|---|
+| `ink` (default) | `#2f4560` | `#a9bdd6` |
+| `slate` | `#2c6fb0` | `#6fb1f2` |
+| `sage` | `#47713a` | `#9cc688` |
+| `ochre` | `#96610a` | `#e0b354` |
+| `rose` | `#b03a3a` | `#f08f86` |
 
 Verify by eye on a scanned and a born-digital PDF in M2. Colour is never the only signal: the side list also shows each colour's name.
 

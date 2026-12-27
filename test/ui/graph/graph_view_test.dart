@@ -216,7 +216,7 @@ void main() {
     await it.show();
     await it.press('habit');
     await it.press('open note');
-    await it.press('delete');
+    await it.press('delete note');
     expect(find.textContaining('three themes, 17 quotes'), findsOneWidget);
     expect(find.text('Note deleted.'), findsOneWidget);
   }, variant: onWindows);

@@ -8,6 +8,7 @@ import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/book_repository.dart';
 import '../../data/formats/book_inspection.dart';
+import '../../data/ink.dart';
 import '../../data/library_database.dart';
 import '../../data/zettel_repository.dart';
 import '../annotations/annotations_controller.dart';
@@ -115,6 +116,10 @@ class LibraryController extends ChangeNotifier {
       annotations: annotations,
       notes: notes,
       annotationId: annotationId,
+      pen: Pen.parse(_database.setting('pen')),
+      onPen: (pen) {
+        if (!_isDisposed) _database.keepSetting('pen', pen.toJson());
+      },
       start: _repository.position(book.id),
       text: _repository.text,
       onText: (text) {
@@ -132,6 +137,8 @@ class LibraryController extends ChangeNotifier {
   /// returns the book as it is now.
   Book? refresh(String id) {
     if (_isDisposed) return null;
+    // They show what was written on the highlights they cite.
+    notes.refresh();
     final book = _repository.byId(id);
     if (book == null) return null;
     _put(book);

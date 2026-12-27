@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/annotation.dart';
 import '../../data/book.dart';
 import '../../data/book_text.dart';
+import '../../data/ink.dart';
 import '../../data/reading_position.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
@@ -29,6 +30,7 @@ import 'mark_sheet.dart';
 import 'mark_words.dart';
 import 'notes_pane.dart';
 import 'pdf/pdf_reader_engine.dart';
+import 'pen_tools.dart';
 import 'reader_engine.dart';
 import 'reader_scroll_bar.dart';
 import 'text_panel.dart';
@@ -84,6 +86,8 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
+typedef _NoteOpened = ({GlobalKey key, String id, bool startsWriting});
+
 class _ReaderScreenState extends State<ReaderScreen> {
   late ReaderEngine _engine;
   late final AppLifecycleListener _lifecycle;
@@ -92,6 +96,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _hasContents = false;
   bool _hasNotes = false;
   bool _isPenOut = false;
+  late Pen _pen = widget.session.pen;
+  bool _isErasing = false;
 
   /// The words that change the text of an e-book are shown.
   bool _hasTextWords = false;
@@ -102,18 +108,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// What was deleted last, while the line that says so is shown.
   Annotation? _deleted;
 
+  /// Only what was written on it, not all of [_deleted].
+  bool _isOnlyNoteDeleted = false;
+
   /// The notes that were made from it and that nothing holds any more.
   List<String> _leftOver = const [];
 
   /// The note that something was just linked to, while a line says so.
   ({String id, String name})? _linked;
 
-  /// The linked note beside the page. The number tells one opening from the
-  /// next.
-  late ({int number, String id})? _beside = switch (widget.noteId) {
-    final id? => (number: 0, id: id),
+  /// The linked note beside the page. Each opening has its own key, which also
+  /// keeps the writing when the note moves over the page and back.
+  late _NoteOpened? _beside = switch (widget.noteId) {
+    final id? => (key: GlobalKey(), id: id, startsWriting: false),
     null => null,
   };
+
+  /// Whether that note fills the window.
+  bool _isNoteLarge = false;
   bool _isInNote = false;
 
   /// A passage was pressed whose book is not on this device.
@@ -184,18 +196,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _openBook(ReadingPosition? start) {
     _passwordTries = 0;
     _engine = switch (widget.session.book.format) {
-      BookFormat.pdf => PdfReaderEngine(
-        file: widget.session.file,
-        start: switch (start) {
-          final PdfPosition start => start,
-          _ => null,
-        },
-        askPassword: _askPassword,
-        onOpenLink: _openAddress,
-        onStroke: (page, stroke, start, end) =>
-            _marks.addStroke(page, stroke, start: start, end: end),
-        onErase: _marks.keepStrokes,
-      )..isPenOut = _isPenOut,
+      BookFormat.pdf =>
+        PdfReaderEngine(
+            file: widget.session.file,
+            start: switch (start) {
+              final PdfPosition start => start,
+              _ => null,
+            },
+            askPassword: _askPassword,
+            onOpenLink: _openAddress,
+            onStroke: (page, stroke, start, end) =>
+                _marks.addStroke(page, stroke, start: start, end: end),
+            onErase: _marks.keepStrokes,
+          )
+          ..pen = _pen
+          ..isErasing = _isErasing
+          ..isPenOut = _isPenOut,
       BookFormat.epub ||
       BookFormat.mobi ||
       BookFormat.azw3 => EbookReaderEngine(
@@ -349,11 +365,54 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _togglePen() {
     if (!_engine.canDraw) return;
+    if (_isErasing) _setErasing(false);
     setState(() => _isPenOut = !_isPenOut);
     _engine
       ..isPenOut = _isPenOut
       ..focus();
   }
+
+  void _setErasing(bool value) {
+    setState(() => _isErasing = value);
+    _engine.isErasing = value;
+  }
+
+  void _setPen(Pen pen) {
+    // Whoever chooses a colour wants to write.
+    if (_isErasing) _setErasing(false);
+    setState(() => _pen = pen);
+    _engine.pen = pen;
+    // While the slider moves, it changes with every frame.
+    if (!_isBarHeld) widget.session.onPen?.call(pen);
+  }
+
+  /// The colour of all of its strokes, or null when they differ.
+  static PenColor? _penColorOf(Annotation mark) {
+    final ink = mark.ink;
+    final strokes = ink == null ? null : decodeInk(ink);
+    final colors = {...?strokes?.map((stroke) => stroke.penColor)};
+    return colors.length == 1 ? colors.single : null;
+  }
+
+  /// The colours for the pressed mark. A bare note has none.
+  Widget? _dotsFor(Annotation mark, {VoidCallback? onChosen}) =>
+      switch (mark.kind) {
+        AnnotationKind.highlight => ColorDots.marks(
+          current: mark.color,
+          onChosen: (color) {
+            onChosen?.call();
+            _color(color);
+          },
+        ),
+        AnnotationKind.ink => ColorDots.pens(
+          current: _penColorOf(mark),
+          onChosen: (color) {
+            onChosen?.call();
+            _marks.setInkColor(mark.id, color);
+          },
+        ),
+        _ => null,
+      };
 
   void _color(HighlightColor color) {
     if (_pressed case final mark?) {
@@ -389,7 +448,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _engine.focus();
     setState(() {
       _deleted = mark;
+      _isOnlyNoteDeleted = false;
       _leftOver = _notes.leftOver(_marks.lastUncited);
+    });
+    _restNotice();
+  }
+
+  /// Deletes what was written on [mark], which itself stays.
+  void _deleteNote(Annotation mark) {
+    // A step of its own to undo, not the end of the writing.
+    _marks.endNote();
+    if (!_marks.setNote(mark.id, '')) return;
+    _marks.endNote();
+    _engine.focus();
+    setState(() {
+      _deleted = mark;
+      _isOnlyNoteDeleted = true;
     });
     _restNotice();
   }
@@ -421,45 +495,65 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final chosen = await chooseNote(context, _notes);
     // Rotating or closing may have changed what is there.
     if (chosen == null || !mounted) return _engine.focus();
-    final marks = switch (target) {
-      PressedMark(:final id) => [?_marks.byId(id)],
-      SelectedWords(:final passages) => _marks.highlight(
-        passages,
-        _marks.lastColor,
-      ),
-      null => const <Annotation>[],
-    };
-    if (marks.isEmpty) return;
-    var id = chosen.id;
-    if (target is SelectedWords) _engine.clearTarget();
-    final isNew = id == null;
-    for (final mark in marks) {
-      // A selection over two pages is two highlights, for the same note.
-      if (id == null) {
-        id = _notes
-            .addFrom(mark, title: chosen.title, isTheme: chosen.isTheme)
-            ?.id;
-        if (id == null) return;
-      } else {
-        _notes.cite(id, mark);
-      }
-    }
+    final id = _linkTo(chosen, _marksOf(target));
+    if (id == null) return;
     // A new theme needs no words yet, so the user stays in the book.
-    if (isNew && !chosen.isTheme && _canOpenNotes) return _openNote(id!);
+    if (chosen.id == null && !chosen.isTheme && _canOpenNotes) {
+      return _openNote(id);
+    }
     _engine.focus();
     setState(
-      () => _linked = (id: id!, name: _notes.entry(id)?.name ?? chosen.title),
+      () => _linked = (id: id, name: _notes.entry(id)?.name ?? chosen.title),
     );
     _restNotice();
   }
 
+  /// What is pressed, or the words that are selected, highlighted first.
+  List<Annotation> _marksOf(ReaderTarget? target) {
+    switch (target) {
+      case PressedMark(:final id):
+        return [?_marks.byId(id)];
+      case SelectedWords(:final passages):
+        final marks = _marks.highlight(passages, _marks.lastColor);
+        if (marks.isNotEmpty) _engine.clearTarget();
+        return marks;
+      case null:
+        return const [];
+    }
+  }
+
+  /// Puts [marks] into the note, which is made if it is new. A selection over
+  /// two pages is two highlights, for the same note.
+  String? _linkTo(ChosenNote note, List<Annotation> marks) {
+    var id = note.id;
+    for (final mark in marks) {
+      if (id != null) {
+        _notes.cite(id, mark);
+      } else {
+        id = _notes.addFrom(mark, title: note.title, isTheme: note.isTheme)?.id;
+        if (id == null) return null;
+      }
+    }
+    return marks.isEmpty ? null : id;
+  }
+
+  /// Opens the page for longer thoughts on what is pressed or selected.
+  void _notepad([Annotation? pressed]) {
+    final marks = pressed == null ? _marksOf(_engine.target.value) : [pressed];
+    if (marks.isEmpty) return;
+    final id =
+        _notes.notepadOf(marks.first) ??
+        _linkTo((id: null, title: '', isTheme: false), marks);
+    if (id != null) _openNote(id, startsWriting: true);
+  }
+
   bool get _canOpenNotes => _fitsNote || widget.onOpenNote != null;
 
-  Future<void> _openNote(String id) async {
+  Future<void> _openNote(String id, {bool startsWriting = false}) async {
     if (_fitsNote) {
       return setState(() {
         _linked = null;
-        _beside = (number: (_beside?.number ?? 0) + 1, id: id);
+        _beside = (key: GlobalKey(), id: id, startsWriting: startsWriting);
         _hasContents = false;
         if (!_fitsNoteAndList) _closeNotes();
       });
@@ -472,7 +566,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _closeNote() {
-    setState(() => _beside = null);
+    setState(() {
+      _beside = null;
+      _isNoteLarge = false;
+    });
     _engine.focus();
   }
 
@@ -485,6 +582,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return _restNotice();
     }
     if (_marks.byId(passage.annotationId) case final mark?) {
+      setState(() => _isNoteLarge = false);
       _engine.goToMark(mark);
     }
   }
@@ -507,10 +605,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (!canMark && !canCopy) return null;
         return MarkMenu(
           isPhone: _isPhone,
-          onColor: canMark ? _color : null,
+          dots: canMark ? ColorDots.marks(onChosen: _color) : null,
           words: [
             if (canMark) ...[
               (word: 'note', onPressed: _note),
+              (word: 'notepad', onPressed: _notepad),
               (word: 'link', onPressed: _link),
             ],
             if (canCopy)
@@ -529,14 +628,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (mark == null || _isPhone) return null;
         if (_isWriting && _editing == id) return null;
         return MarkMenu(
-          onColor: mark.kind == AnnotationKind.highlight ? _color : null,
-          currentColor: mark.color,
+          dots: _dotsFor(mark),
           words: [
             (word: mark.note == null ? 'note' : 'edit', onPressed: _note),
+            (word: 'notepad', onPressed: _notepad),
             (word: 'link', onPressed: _link),
             if (mark.text != null && _engine.canCopy)
               (word: 'copy', onPressed: () => _copyMark(mark)),
-            (word: 'delete', onPressed: () => _delete(mark)),
+            if (hasNoteOnIt(mark))
+              (word: 'delete note', onPressed: () => _deleteNote(mark)),
+            (word: deleteWord(mark), onPressed: () => _delete(mark)),
           ],
         );
     }
@@ -552,6 +653,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _fitsNoteAndList = false;
 
   void _openNotes() {
+    _isNoteLarge = false;
     _hasNotes = true;
     if (!_fitsBoth) _hasContents = false;
     if (!_fitsNoteAndList) _beside = null;
@@ -583,8 +685,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onChanged: _marks.setNote,
           onDone: _endEdit,
           onDelete: _delete,
+          onDeleteNote: _deleteNote,
+          onOpenAddress: _openAddress,
           citing: _citing,
           onOpenNote: _openNote,
+          onNotepad: _notepad,
           inkPageAt: _engine.inkPageAt,
           pages: _engine.markPages.value,
         ),
@@ -597,7 +702,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (!isPhone) {
       return setState(() {
         _hasContents = !_hasContents;
-        if (_hasContents) _beside = null;
+        if (_hasContents) {
+          _beside = null;
+          _isNoteLarge = false;
+        }
         if (_hasContents && !_fitsBoth) _closeNotes();
       });
     }
@@ -676,6 +784,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           const SingleActivator(LogicalKeyboardKey.escape): _toggleTextWords,
         if (_engine.target.value == null && _isPenOut)
           const SingleActivator(LogicalKeyboardKey.escape): _togglePen,
+        if (_isPenOut)
+          const SingleActivator(LogicalKeyboardKey.keyE): () =>
+              _setErasing(!_isErasing),
         if (_engine.target.value != null) ...{
           const SingleActivator(LogicalKeyboardKey.escape): _engine.clearTarget,
           const SingleActivator(LogicalKeyboardKey.keyH): () =>
@@ -787,19 +898,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     Space.xl,
                     ReaderMetrics.footerHeight,
                   ),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onFocusChange: (isIn) => setState(() => _isInNote = isIn),
-                    child: NoteBeside(
-                      key: ValueKey(beside.number),
-                      notes: _notes,
-                      id: beside.id,
-                      onOpenPassage: _openPassage,
-                      onOpenAddress: _openAddress,
-                      onClose: _closeNote,
-                    ),
-                  ),
+                  child: _isNoteLarge ? null : _noteBeside(beside),
                 ),
               if (_hasContents && !isPhone)
                 SizedBox(
@@ -860,8 +959,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onChanged: _marks.setNote,
                       onDone: _endEdit,
                       onDelete: _delete,
+                      onDeleteNote: _deleteNote,
+                      onOpenAddress: _openAddress,
                       citing: _citing,
                       onOpenNote: _openNote,
+                      onNotepad: _notepad,
                       inkPageAt: _engine.inkPageAt,
                       pages: _engine.markPages.value,
                     ),
@@ -886,6 +988,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ),
+        if (beside != null && _isNoteLarge)
+          Positioned.fill(
+            child: Container(
+              color: colors.paper,
+              padding: EdgeInsets.fromLTRB(
+                side,
+                ReaderMetrics.headerHeight,
+                side,
+                ReaderMetrics.footerHeight,
+              ),
+              child: _noteBeside(beside),
+            ),
+          ),
         Positioned(
           top: 0,
           left: 0,
@@ -941,9 +1056,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onEdit: () => _edit(mark),
               onChanged: (note) => _marks.setNote(mark.id, note),
               onDone: _endEdit,
-              onColor: _color,
+              dotsFor: (onChosen) => _dotsFor(mark, onChosen: onChosen),
               onDelete: () => _delete(mark),
+              onDeleteNote: () => _deleteNote(mark),
+              onNotepad: _notepad,
               onLink: _link,
+              onOpenAddress: _openAddress,
               citing: _citing[mark.id] ?? const [],
               pages: _engine.markPages.value,
               onOpenNote: _openNote,
@@ -953,12 +1071,33 @@ class _ReaderScreenState extends State<ReaderScreen> {
           Positioned(
             left: Space.m,
             right: Space.m,
-            bottom: ReaderMetrics.footerHeight + Space.m,
+            bottom:
+                (isPhone && _isPenOut
+                    ? ReaderMetrics.penFooterPhone
+                    : ReaderMetrics.footerHeight) +
+                Space.m,
             child: Center(child: notice),
           ),
       ],
     );
   }
+
+  Widget _noteBeside(_NoteOpened note) => Focus(
+    key: note.key,
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (isIn) => setState(() => _isInNote = isIn),
+    child: NoteBeside(
+      notes: _notes,
+      id: note.id,
+      startsWriting: note.startsWriting,
+      isLarge: _isNoteLarge,
+      onResize: () => setState(() => _isNoteLarge = !_isNoteLarge),
+      onOpenPassage: _openPassage,
+      onOpenAddress: _openAddress,
+      onClose: _closeNote,
+    ),
+  );
 
   /// One line about the last change, or null.
   Widget? _notice(BuildContext context) {
@@ -991,6 +1130,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ? 'This book cannot be opened on this device yet.'
                   : deleted == null
                   ? 'Linked to “${linked!.name}”.'
+                  : _isOnlyNoteDeleted
+                  ? 'Note deleted.'
                   : switch (deleted.kind) {
                       AnnotationKind.highlight => 'Highlight deleted.',
                       AnnotationKind.note => 'Note deleted.',
@@ -1183,6 +1324,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
       minHeight: Targets.action,
       color: colors.inkSoft,
     );
+    final tools = PenTools(
+      pen: _pen,
+      onChanged: _setPen,
+      onHeld: (isHeld) {
+        _isBarHeld = isHeld;
+        if (!isHeld) widget.session.onPen?.call(_pen);
+        _wake();
+      },
+      isErasing: _isErasing,
+      onErase: () => _setErasing(!_isErasing),
+      isPhone: isPhone,
+    );
+    final isNarrow =
+        MediaQuery.sizeOf(context).width < ReaderMetrics.penAndZoomWidth;
     return ListenableBuilder(
       listenable: Listenable.merge([_engine.place, _engine.backPage]),
       builder: (context, _) {
@@ -1212,6 +1367,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
               child: place == null
                   ? null
+                  // The pen needs all of the row on a phone.
+                  : isPhone && _isPenOut
+                  ? tools
                   : Row(
                       spacing: LibraryMetrics.actionGap,
                       children: [
@@ -1239,8 +1397,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             ],
                           ),
                         ),
-                        // Fingers pinch instead.
-                        if (!isPhone) ...[
+                        if (_isPenOut) tools,
+                        // Fingers pinch instead, and beside the pen there is
+                        // not always room.
+                        if (!isPhone && !(_isPenOut && isNarrow)) ...[
                           word('smaller', _engine.zoomOut),
                           word('larger', _engine.zoomIn),
                           if (_engine.text == null)

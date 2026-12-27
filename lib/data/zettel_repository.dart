@@ -42,6 +42,7 @@ class CitedPassage {
     required this.annotationId,
     required this.bookId,
     required this.text,
+    this.note,
     required this.bookTitle,
     required this.authors,
     required this.page,
@@ -51,6 +52,9 @@ class CitedPassage {
   final String annotationId;
   final String bookId;
   final String text;
+
+  /// What the user wrote on the passage itself, or null.
+  final String? note;
   final String bookTitle;
   final List<String> authors;
 
@@ -207,6 +211,7 @@ class ZettelRepository {
     annotationId: row['id'] as String,
     bookId: row['book_id'] as String,
     text: (row['text'] ?? row['note_md'] ?? '') as String,
+    note: row['text'] == null ? null : row['note_md'] as String?,
     bookTitle: row['title'] as String,
     authors: List<String>.from(
       jsonDecode(row['authors_json'] as String) as List,
