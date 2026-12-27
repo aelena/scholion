@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/book.dart';
 import '../../data/note_text.dart';
 import '../../data/zettel.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
+import '../../features/library/library_words.dart';
 import '../../features/zettels/notes_controller.dart';
 import '../widgets/keeper.dart';
 import '../widgets/line_field.dart';
@@ -26,6 +28,9 @@ class NotePage extends StatefulWidget {
     required this.onOpenAddress,
     required this.onDeleted,
     this.onCreated,
+    this.bookWith,
+    this.onOpenBook,
+    this.onChooseBooks,
     this.isNarrow = false,
     this.startsWriting = false,
   });
@@ -39,6 +44,14 @@ class NotePage extends StatefulWidget {
   final ValueChanged<Uri> onOpenAddress;
   final VoidCallback onDeleted;
   final ValueChanged<String>? onCreated;
+
+  /// The book with an id, or null when it is not known here. Without it, the
+  /// books of a project are left out.
+  final Book? Function(String id)? bookWith;
+  final ValueChanged<Book>? onOpenBook;
+
+  /// Asks which books the project with this id holds.
+  final ValueChanged<String>? onChooseBooks;
 
   /// Draws the title smaller.
   final bool isNarrow;
@@ -173,6 +186,13 @@ class _NotePageState extends State<NotePage> {
     final cited = id == null ? const <CitedPassage>[] : _notes.cited(id);
     final links = id == null ? const <LinkedNote>[] : _notes.linkedFrom(id);
     final backlinks = id == null ? const <LinkedNote>[] : _notes.linkingTo(id);
+    final books = [
+      if (widget.bookWith case final bookWith?)
+        for (final id in note?.books ?? const <String>[]) ?bookWith(id),
+    ];
+    final onChooseBooks = note != null && note.isProject
+        ? widget.onChooseBooks
+        : null;
     return PopScope(
       // Before another screen asks what is new.
       onPopInvokedWithResult: (_, _) => _titleKeeper.now(),
@@ -208,6 +228,10 @@ class _NotePageState extends State<NotePage> {
             )
           else
             _text(context, note?.body ?? ''),
+          if (books.isNotEmpty)
+            _section(context, 'books', [
+              for (final book in books) _book(context, book),
+            ]),
           if (cited.isNotEmpty)
             _section(context, 'from the margin', [
               for (final passage in cited) _passage(context, passage),
@@ -233,6 +257,8 @@ class _NotePageState extends State<NotePage> {
                   ),
                 if (!_isWriting) _word(context, 'link a note', _linkNote),
                 if (_isWriting) _word(context, 'done', _endWriting),
+                if (onChooseBooks != null)
+                  _word(context, 'choose books', () => onChooseBooks(id!)),
                 _word(context, 'tags', _editTags),
                 _word(context, 'delete note', _delete),
               ],
@@ -382,6 +408,30 @@ class _NotePageState extends State<NotePage> {
             onOpenAddress: widget.onOpenAddress,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _book(BuildContext context, Book book) {
+    final onOpen = widget.onOpenBook;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      spacing: Space.l,
+      children: [
+        Expanded(
+          child: WordButton(
+            book.title,
+            onPressed: onOpen == null ? null : () => onOpen(book),
+            minHeight: Targets.listWord,
+            style: AppType.body,
+          ),
+        ),
+        if (book.markCount > 0)
+          Text(
+            book.marksLabel,
+            style: AppType.hint.copyWith(color: AppColors.of(context).inkFaint),
+          ),
       ],
     );
   }

@@ -6,6 +6,7 @@ import '../../data/note_text.dart';
 import '../../data/zettel.dart';
 import '../../data/zettel_repository.dart';
 import '../export/linked_notes_export.dart';
+import '../library/sort_key.dart';
 
 /// What was taken out of a note, and the note as it was.
 typedef Removal = ({String message, Zettel before});
@@ -17,6 +18,7 @@ class NotesController extends ChangeNotifier {
   final ZettelRepository _repository;
   List<ZettelEntry>? _all;
   Map<String, ZettelEntry>? _byId;
+  List<Project>? _projects;
   Zettel? _deleted;
   Removal? _removed;
   bool _hasFailed = false;
@@ -28,6 +30,17 @@ class NotesController extends ChangeNotifier {
 
   ZettelEntry? entry(String id) =>
       (_byId ??= {for (final entry in all) entry.id: entry})[id];
+
+  /// By name.
+  List<Project> get projects => _projects ??= _isClosed
+      ? const []
+      : ([for (final it in _repository.projects()) (sortKey(it.title), it)]
+              ..sort((a, b) {
+                final byName = a.$1.compareTo(b.$1);
+                return byName != 0 ? byName : a.$2.id.compareTo(b.$2.id);
+              }))
+            .map((entry) => entry.$2)
+            .toList();
 
   /// The last change could not be written, such as on a full disk.
   bool get hasFailed => _hasFailed;
@@ -72,7 +85,7 @@ class NotesController extends ChangeNotifier {
       : linkedNotesAsFiles([
           for (final note in _repository.allInFull())
             (note: note, cited: _repository.cited(note.id)),
-        ]);
+        ], bookLabel: _repository.bookLabel);
 
   /// The names to show while a note is being written.
   LinkNames names({String? except}) => LinkNames(
@@ -160,8 +173,8 @@ class NotesController extends ChangeNotifier {
   String? notepadOf(Annotation mark) {
     for (final note in citing(mark.bookId)[mark.id] ?? const []) {
       final own = byId(note.id);
-      // A theme gathers passages of others.
-      if (own == null || own.isTheme) continue;
+      // Themes and projects gather passages.
+      if (own == null || own.isTheme || own.isProject) continue;
       if (own.sources.first.annotationId == mark.id) return own.id;
     }
     return null;
@@ -172,6 +185,23 @@ class NotesController extends ChangeNotifier {
 
   Zettel? addTheme(String title) =>
       _write(() => _repository.add(title: title, tags: const [themeTag]));
+
+  /// A new project, which holds the book [bookId] if one is given.
+  Zettel? addProject(String title, {String? bookId}) => _write(
+    () => _repository.add(
+      title: title,
+      tags: const [projectTag],
+      books: [?bookId],
+    ),
+  );
+
+  /// Puts a book into the project [id], or takes it out. The book itself does
+  /// not change.
+  void setInProject(String id, String bookId, {required bool isIn}) => _write(
+    () => isIn
+        ? _repository.link(id, bookId, LinkRelation.related)
+        : _repository.unlink(id, bookId),
+  );
 
   static String _firstWords(String text) {
     const most = 8;
@@ -272,6 +302,7 @@ class NotesController extends ChangeNotifier {
   /// Something else, such as deleting a highlight, changed notes.
   void refresh() {
     _all = _byId = null;
+    _projects = null;
     notifyListeners();
   }
 

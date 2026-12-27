@@ -12,12 +12,16 @@ import '../widgets/word_button.dart';
 /// What the rare actions of a book do. Each may throw when it failed.
 class BookActions {
   const BookActions({
+    required this.chooseProjects,
     required this.exportPdf,
     required this.exportMarkdown,
     required this.exportJson,
     required this.removeFile,
     required this.delete,
   });
+
+  /// Called once the menu is closed.
+  final VoidCallback chooseProjects;
 
   /// Returns how many marks could not be placed, or null when the user did not
   /// save the copy.
@@ -30,7 +34,7 @@ class BookActions {
   final VoidCallback delete;
 }
 
-/// The actions that are not needed often: exporting and deleting.
+/// The actions that are not needed often: projects, exporting and deleting.
 Future<void> showBookMenu(
   BuildContext context, {
   required Book book,
@@ -218,6 +222,14 @@ class _BookMenuState extends State<_BookMenu> {
 
   List<Widget> _choices(AppColors colors) => [
     for (final (word, hint, onPressed) in [
+      (
+        'projects',
+        'Put the book into a project, or take it out.',
+        () {
+          Navigator.of(context).pop();
+          widget.actions.chooseProjects();
+        },
+      ),
       if (_book.markCount > 0) ...[
         if (_book.canRead && _book.format == BookFormat.pdf)
           (

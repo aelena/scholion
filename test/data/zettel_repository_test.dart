@@ -174,6 +174,40 @@ void main() {
     expect(edges(), before);
   });
 
+  test('a project holds books as links, which notes and graph leave out', () {
+    final project = notes.add(
+      title: 'An essay',
+      tags: const ['Project'],
+      books: const ['bk_1'],
+    );
+    notes.add(title: 'Other', tags: const ['projector']);
+    expect(
+      rows('SELECT links_json FROM zettels WHERE id = \'${project.id}\''),
+      [
+        ['[{"to":"bk_1","relation":"related"}]'],
+      ],
+    );
+    expect(notes.projects().single.books, ['bk_1']);
+    expect(notes.linkedFrom(project.id), isEmpty);
+    expect(notes.ideas().linksFrom(project.id), isEmpty);
+    // Writing on its page keeps them, and so does making the edges again.
+    notes
+      ..edit(project.id, body: 'A plan.')
+      ..rebuildEdges();
+    expect(edges(), [
+      [project.id, 'bk_1', 'related'],
+    ]);
+
+    database.db.execute('DELETE FROM sync_outbox');
+    BookRepository(database).delete('bk_1');
+    expect(notes.byId(project.id)!.books, isEmpty);
+    expect(edges(), isEmpty);
+    expect(
+      outbox().map((row) => row[1]),
+      contains('zettels/${project.id}.json'),
+    );
+  });
+
   test('deleting a cited highlight keeps the note, without the citation', () {
     final first = mark('one');
     final second = mark('two');

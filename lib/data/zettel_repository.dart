@@ -18,6 +18,7 @@ class ZettelEntry {
     required this.excerpt,
     required this.changedAt,
     this.isTheme = false,
+    this.isProject = false,
   });
 
   final String id;
@@ -27,6 +28,7 @@ class ZettelEntry {
   final String excerpt;
   final DateTime changedAt;
   final bool isTheme;
+  final bool isProject;
 
   String get name => title.isEmpty ? untitled : title;
 }
@@ -91,13 +93,14 @@ class ZettelRepository {
         changedAt: DateTime.parse(
           (row['updated_hlc'] as String).substring(0, 24),
         ),
-        isTheme: _hasThemeTag(row),
+        isTheme: isThemeTagged(_tagsOf(row)),
+        isProject: isProjectTagged(_tagsOf(row)),
       ),
   ];
 
-  static bool _hasThemeTag(Row row) => switch (row['tags_json'] as String) {
-    '[]' => false,
-    final tags => isThemeTagged(List<String>.from(jsonDecode(tags) as List)),
+  static List<String> _tagsOf(Row row) => switch (row['tags_json'] as String) {
+    '[]' => const [],
+    final tags => List<String>.from(jsonDecode(tags) as List),
   };
 
   Zettel? byId(String id) {
@@ -112,6 +115,28 @@ class ZettelRepository {
     ))
       _fromRow(row),
   ];
+
+  /// Every note with the tag `project`, and the books it holds.
+  List<Project> projects() => [
+    for (final row in _db.select(
+      "SELECT * FROM zettels WHERE tags_json LIKE '%$projectTag%' ORDER BY id",
+    ))
+      if (_fromRow(row) case final note when note.isProject)
+        Project(id: note.id, title: note.title, books: note.books),
+  ];
+
+  /// `Francis Bacon, The Essays`. Null when the book is not known here.
+  String? bookLabel(String bookId) {
+    final book = _db.select(
+      'SELECT title, authors_json FROM books WHERE book_id = ?',
+      [bookId],
+    ).firstOrNull;
+    if (book == null) return null;
+    return [
+      ...List<String>.from(jsonDecode(book['authors_json'] as String) as List),
+      book['title'] as String,
+    ].join(', ');
+  }
 
   String? titleOf(String id) =>
       _db.select('SELECT title FROM zettels WHERE id = ?', [
@@ -206,7 +231,7 @@ class ZettelRepository {
       for (final row in _db.select('SELECT id, title, tags_json FROM zettels'))
         row['id'] as String: (
           title: row['title'] as String,
-          isTheme: _hasThemeTag(row),
+          isTheme: isThemeTagged(_tagsOf(row)),
         ),
     };
     final cited = <String, List<String>>{};
@@ -344,12 +369,13 @@ class ZettelRepository {
     return notes;
   }
 
-  /// Adds a note and returns it.
+  /// Adds a note and returns it. A project may start with some [books].
   Zettel add({
     String title = '',
     String body = '',
     List<String> tags = const [],
     Citation? source,
+    List<String> books = const [],
     bool isAutoCreated = false,
   }) {
     final now = DateTime.now().toUtc();
@@ -360,7 +386,12 @@ class ZettelRepository {
       body: body,
       tags: tags,
       sources: [?source],
-      links: _linksAfter(const [], before: '', after: body, self: id),
+      links: _linksAfter(
+        [for (final book in books) NoteLink.of(book, LinkRelation.related)],
+        before: '',
+        after: body,
+        self: id,
+      ),
       isAutoCreated: isAutoCreated,
       createdAt: '${now.toIso8601String().substring(0, 19)}Z',
     );
@@ -422,8 +453,8 @@ class ZettelRepository {
     );
   }
 
-  /// Links the note [id] to the note [to], or changes how they are linked. The
-  /// text needs no mention of it.
+  /// Links the note [id] to the note or book [to], or changes how they are
+  /// linked. The text needs no mention of it.
   Zettel? link(String id, String to, LinkRelation relation) {
     if (id == to) return byId(id);
     return _change(
@@ -545,6 +576,26 @@ class ZettelRepository {
     return removed;
   }
 
+  /// Takes the book [bookId] out of every project. Call it inside
+  /// [LibraryDatabase.write], wherever a book is deleted.
+  void dropBookWithin(String bookId, String hlc) {
+    for (final row in _db.select(
+      'SELECT DISTINCT src_id FROM edges WHERE dst_id = ?',
+      [bookId],
+    )) {
+      final note = byId(row['src_id'] as String)!;
+      _put(
+        note.copyWith(
+          links: [
+            for (final link in note.links)
+              if (link.to != bookId) link,
+          ],
+        ),
+        hlc,
+      );
+    }
+  }
+
   /// Puts back what [unciteWithin] took out. Call it inside
   /// [LibraryDatabase.write].
   void reciteWithin(Iterable<RemovedCitation> removed, String hlc) {
@@ -641,7 +692,7 @@ class ZettelRepository {
     id: row['id'] as String,
     title: row['title'] as String,
     body: row['body_md'] as String,
-    tags: List<String>.from(jsonDecode(row['tags_json'] as String) as List),
+    tags: _tagsOf(row),
     sources: [
       for (final json in mapsIn(row['sources_json'] as String)) Citation(json),
     ],

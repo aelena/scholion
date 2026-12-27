@@ -160,7 +160,7 @@ class _NoteChooserState extends State<_NoteChooser> {
       minHeight: Targets.listWord,
       style: AppType.body,
     );
-    if (widget.onlyThemes || !note.isTheme) return name;
+    if (widget.onlyThemes || !note.isTheme && !note.isProject) return name;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -168,7 +168,7 @@ class _NoteChooserState extends State<_NoteChooser> {
       children: [
         Expanded(child: name),
         Text(
-          'theme',
+          note.isTheme ? 'theme' : 'project',
           style: AppType.hint.copyWith(color: AppColors.of(context).inkFaint),
         ),
       ],
