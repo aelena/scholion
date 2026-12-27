@@ -61,6 +61,28 @@ void main() {
     expect(find.text('one book'), findsOneWidget);
   }, variant: onWindows);
 
+  testWidgets('a search also leads to the notes it found', (tester) async {
+    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    final library = LibraryController(
+      database,
+      BookFiles(Directory.systemTemp),
+    );
+    library.notes.add(title: 'On silence');
+    library.notes.add(title: 'On speech');
+    await show(tester, () async => library);
+    await tester.enterText(find.byType(TextField), 'silen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('one note found'));
+    await tester.pumpAndSettle();
+    expect(find.text('On silence'), findsOneWidget);
+    expect(find.text('On speech'), findsNothing);
+    await tester.tap(find.text('library'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('two notes'), findsOneWidget);
+  }, variant: onWindows);
+
   testWidgets('a library that does not open can be tried again', (
     tester,
   ) async {

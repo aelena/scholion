@@ -168,13 +168,8 @@ class BookRepository {
   /// The books whose details, highlights or notes hold a word starting with
   /// each word of [query]. Null when there is nothing to search for.
   Set<String>? search(String query) {
-    // Quoted, so nothing the user types is read as search syntax.
-    final match = [
-      for (final word in query.split(RegExp(r'\s+')))
-        if (word.contains(RegExp(r'[\p{L}\p{N}]', unicode: true)))
-          '"${word.replaceAll('"', '""')}"*',
-    ].join(' AND ');
-    if (match.isEmpty) return null;
+    final match = searchTerms(query);
+    if (match == null) return null;
     final rows = _db.select(
       'SELECT DISTINCT e.book_id FROM search_fts f '
       'JOIN search_entries e ON e.id = f.rowid '

@@ -10,9 +10,11 @@ import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_repository.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/data/reading_position.dart';
+import 'package:scholion/data/zettel_repository.dart';
 import 'package:scholion/design/theme.dart';
 import 'package:scholion/features/annotations/annotations_controller.dart';
 import 'package:scholion/features/reading/reading_session.dart';
+import 'package:scholion/features/zettels/notes_controller.dart';
 import 'package:scholion/ui/reader/pdf/pdf_places.dart';
 import 'package:scholion/ui/reader/reader_screen.dart';
 
@@ -31,6 +33,10 @@ class ReaderRobot {
 
   /// What is marked. It lasts for the whole test, like a real library.
   late AnnotationsController annotations;
+  late NotesController notes;
+
+  /// Every linked note it asked to open.
+  final openedNotes = <String>[];
   LibraryDatabase? _database;
 
   Future<LibraryDatabase> get database async {
@@ -55,15 +61,18 @@ class ReaderRobot {
     Brightness brightness = Brightness.light,
     double pixelRatio = 1,
     bool waits = true,
+    String? annotationId,
   }) async {
     tester.view
       ..devicePixelRatio = pixelRatio
       ..physicalSize = size * pixelRatio;
     addTearDown(tester.view.reset);
     Pdfrx.cacheDirectoryPath = Directory.systemTemp.path;
+    notes = NotesController(ZettelRepository(await database));
     annotations = AnnotationsController(
       AnnotationRepository(await database),
       book.id,
+      onCited: notes.refresh,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -74,10 +83,16 @@ class ReaderRobot {
             book: book,
             file: file,
             annotations: annotations,
+            notes: notes,
+            annotationId: annotationId,
             start: start,
             onMoved: kept.add,
           ),
           onOpenAddress: opened.add,
+          onOpenNote: (id) async {
+            openedNotes.add(id);
+            return null;
+          },
         ),
       ),
     );

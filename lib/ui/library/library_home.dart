@@ -10,8 +10,11 @@ import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/library_database.dart';
 import '../../data/library_folder.dart';
+import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_controller.dart';
+import '../../features/library/library_words.dart';
+import '../notes/notes_screen.dart';
 import '../reader/reader_screen.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
@@ -111,12 +114,86 @@ class _LibraryHomeState extends State<LibraryHome> {
   }
 
   Future<Book> _read(Book book) async {
+    await _openBook(book);
+    return _library!.refresh(book.id) ?? book;
+  }
+
+  /// Opens [book], and then any other book that a note led to from there.
+  /// False at once when it cannot be opened, or else true once it is closed.
+  Future<bool> _openBook(
+    Book book, {
+    String? annotationId,
+    String backWord = 'library',
+  }) async {
     final library = _library!;
-    final session = library.read(book);
-    if (session == null) return book;
-    await Navigator.of(context)
-        .push(fadeRoute<void>(context, (_) => ReaderScreen(session: session)));
-    return library.refresh(book.id) ?? book;
+    final session = library.read(book, annotationId: annotationId);
+    if (session == null) return false;
+    final next = await Navigator.of(context).push(
+      fadeRoute<CitedPassage>(
+        context,
+        (_) => ReaderScreen(
+          session: session,
+          backWord: backWord,
+          onOpenNote: _openNoteFromBook,
+        ),
+      ),
+    );
+    library.refresh(book.id);
+    if (next != null && mounted) {
+      await _openPassage(next, backWord: backWord);
+    }
+    return true;
+  }
+
+  Future<bool> _openPassage(
+    CitedPassage passage, {
+    String backWord = 'back to note',
+  }) async {
+    final book = _bookOf(passage);
+    return book != null &&
+        await _openBook(
+          book,
+          annotationId: passage.annotationId,
+          backWord: backWord,
+        );
+  }
+
+  /// Null when it cannot be read on this device.
+  Book? _bookOf(CitedPassage passage) => _library!.books
+      .where((book) => book.id == passage.bookId && book.canRead)
+      .firstOrNull;
+
+  Future<void> _openNotes(String query) => Navigator.of(context).push(
+    fadeRoute<void>(
+      context,
+      (_) => NotesScreen(
+        notes: _library!.notes,
+        query: query,
+        onOpenPassage: _openPassage,
+        onOpenAddress: openInBrowser,
+      ),
+    ),
+  );
+
+  /// A note over an open book. Returns the passage the user went to from there.
+  Future<CitedPassage?> _openNoteFromBook(String id) {
+    final navigator = Navigator.of(context);
+    return navigator.push(
+      fadeRoute(
+        context,
+        (_) => NotesScreen(
+          notes: _library!.notes,
+          openId: id,
+          backWord: 'book',
+          onOpenPassage: (passage) async {
+            if (_bookOf(passage) == null) return false;
+            navigator.pop(passage);
+            return true;
+          },
+          onOpenAddress: openInBrowser,
+        ),
+      ),
+    );
   }
 
   @override
@@ -124,13 +201,15 @@ class _LibraryHomeState extends State<LibraryHome> {
     final library = _library;
     if (library == null) return _opening(context);
     return ListenableBuilder(
-      listenable: library,
+      listenable: Listenable.merge([library, library.notes]),
       builder: (context, _) => LibraryScreen(
         books: library.books,
         search: library.search,
         onImport: _import,
         onSave: library.save,
         onRead: _read,
+        countNotes: library.notes.countOf,
+        onNotes: _openNotes,
         notice: switch (library.import) {
           null => null,
           final report => ImportNotice(

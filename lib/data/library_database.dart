@@ -98,6 +98,9 @@ class LibraryDatabase {
   /// The random name of this device.
   String get deviceId => _clock.deviceId;
 
+  /// The synced file that says what was deleted on this device.
+  String get tombstonesPath => 'tombstones/$deviceId.json';
+
   /// Queues [logicalPath] for upload, not before [notBefore]. Call it inside
   /// [write]. A path already waiting moves to the end instead of being sent
   /// twice.
@@ -162,4 +165,16 @@ class LibraryDatabase {
     );
 
   void close() => db.close();
+}
+
+/// [query] as FTS5 reads it: a word starting with each word of it. Null when
+/// there is nothing to search for.
+String? searchTerms(String query) {
+  // Quoted, so nothing the user types is read as search syntax.
+  final match = [
+    for (final word in query.split(RegExp(r'\s+')))
+      if (word.contains(RegExp(r'[\p{L}\p{N}]', unicode: true)))
+        '"${word.replaceAll('"', '""')}"*',
+  ].join(' AND ');
+  return match.isEmpty ? null : match;
 }

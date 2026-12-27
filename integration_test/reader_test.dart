@@ -11,6 +11,7 @@ import 'package:scholion/data/library_database.dart';
 import 'package:scholion/design/theme.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/library_home.dart';
+import 'package:scholion/ui/notes/notes_screen.dart';
 import 'package:scholion/ui/reader/note_editor.dart';
 import 'package:scholion/ui/reader/reader_screen.dart';
 
@@ -146,6 +147,21 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Weigh and consider');
     await tester.pump(const Duration(milliseconds: 100));
 
+    // The highlight becomes a note of its own, which leads back to the page.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 400));
+    await mouse.moveTo(onEssay(80, 156));
+    await mouse.down(onEssay(80, 156));
+    await mouse.up();
+    await untilShown('link');
+    await tester.tap(find.text('link'));
+    await untilShown('new note');
+    await tester.tap(find.text('new note'));
+    await untilShown('from the margin');
+    await tester.enterText(find.byType(TextField).first, 'On weighing');
+    await tester.tap(find.text('The Essays, ${SamplePdf.pageOf(1)}'));
+    await until('back', () => find.byType(NotesScreen).evaluate().isEmpty);
+
     reached = viewer().pageNumber!;
 
     // The library shows the page, and the app starts there the next time.
@@ -153,6 +169,10 @@ void main() {
     await until('closed', () => find.byType(ReaderScreen).evaluate().isEmpty);
     final read = library.books.single;
     expect(read.currentPage, reached);
+    await press('notes');
+    await untilShown('On weighing');
+    await press('library');
+    await until('left', () => find.byType(NotesScreen).evaluate().isEmpty);
     // Leaving kept what was being written.
     expect((read.highlightCount, read.noteCount), (1, 1));
     await tester.pumpWidget(const SizedBox());

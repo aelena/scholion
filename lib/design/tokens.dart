@@ -226,6 +226,29 @@ abstract final class AppType {
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
+  static const noteTitle = TextStyle(
+    fontFamily: _display,
+    fontSize: 44,
+    height: 1.08,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
+  /// The user's own notes, which are read like a page.
+  static const noteBody = TextStyle(
+    fontFamily: _text,
+    fontSize: 19,
+    height: 1.6,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+  static const noteCode = TextStyle(
+    fontFamily: _mono,
+    fontSize: 15,
+    height: 1.6,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
   static const body = TextStyle(
     fontFamily: _text,
     fontSize: 17,
@@ -394,6 +417,27 @@ abstract final class ReaderMetrics {
 
   static const double sheetPadding = 28;
   static const double sheetGap = 14;
+}
+
+/// Measurements of the notes, from the approved notes screen.
+abstract final class NoteMetrics {
+  /// About 65 letters.
+  static const double columnWidth = 560;
+  static const double headerPadding = 16;
+  static const double top = 40;
+  static const double bottom = 48;
+  static const double gap = 28;
+  static const double sectionPadding = 24;
+  static const double sectionGap = 6;
+  static const double indent = 24;
+
+  /// The list of notes that a link can go to.
+  static const double suggestionsWidth = 320;
+  static const double suggestionsPadding = 12;
+  static const double suggestionRow = 36;
+  static double get suggestionTarget =>
+      Targets._isTouch ? Targets._touch : suggestionRow;
+  static const double chooserHeight = 320;
 }
 
 /// Heights of anything that can be pressed.

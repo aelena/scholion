@@ -17,6 +17,9 @@ class MarkSheet extends StatefulWidget {
     required this.onDone,
     required this.onColor,
     required this.onDelete,
+    required this.onLink,
+    this.citing = const [],
+    required this.onOpenNote,
   });
 
   final Annotation mark;
@@ -26,6 +29,9 @@ class MarkSheet extends StatefulWidget {
   final VoidCallback onDone;
   final ValueChanged<HighlightColor> onColor;
   final VoidCallback onDelete;
+  final VoidCallback onLink;
+  final List<({String id, String title})> citing;
+  final ValueChanged<String> onOpenNote;
 
   @override
   State<MarkSheet> createState() => _MarkSheetState();
@@ -89,6 +95,8 @@ class _MarkSheetState extends State<MarkSheet> {
                     ),
                   ),
                 ),
+              if (widget.citing.isNotEmpty)
+                CitingWords(notes: widget.citing, onOpened: widget.onOpenNote),
               Container(
                 decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: colors.line)),
@@ -108,6 +116,7 @@ class _MarkSheetState extends State<MarkSheet> {
                       word('back', () => setState(() => _isColoring = false)),
                     ] else ...[
                       word(mark.note == null ? 'note' : 'edit', widget.onEdit),
+                      word('link', widget.onLink),
                       if (mark.kind == AnnotationKind.highlight)
                         word(
                           'colour',

@@ -9,7 +9,7 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 - **`char_start` and `char_end` count in the text as pdfrx delivers it.** Another version may count differently, so drawing uses `rects`. The file of a book never changes, and neither do they.
 - **`text` and `quote` are made readable**: no line breaks, and words split between two lines are put together. Words that really have a hyphen there lose it.
 - **A note is always on a highlight.** Pressing `note` highlights first, in the colour used last. The kind `note` is read, shown in the list and never written yet.
-- **Citations** in zettels are not removed yet when a highlight is deleted, because there are no zettels before Milestone 4. It has a check for this.
+- **Citations** in linked notes are removed when a highlight is deleted, and come back when that is undone: see [m4-notes.md](m4-notes.md).
 
 **Undo**
 
@@ -20,7 +20,7 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 
 **Screen**
 
-- **`link` and `ask` are missing beside a selection.** They come with Milestones 4 and 6. A word that does nothing looked broken in the first trial.
+- **`ask` is missing beside a selection.** It comes with Milestone 6. A word that does nothing looked broken in the first trial.
 - **The header gains `notes`**, which opens the list at the right. It is closed at first, because only the page should be visible. Writing a note opens it. In a narrow window it takes the place of the contents.
 - **On a phone** a pressed highlight opens the sheet of the approved screen. The list of all notes fills the screen, like the contents, instead of a bottom sheet.
 - **Keys** for a selection or a pressed highlight: `1` to `4` for the colours, `H` for the one used last, `N` for a note, `Delete`, `Esc`. `Ctrl+M` opens the list.

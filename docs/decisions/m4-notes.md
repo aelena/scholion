@@ -1,0 +1,30 @@
+# Milestone 4: linked notes
+
+Points the spec and the design leave open. Each is easy to reverse. The fields of the synced files are unchanged. Milestone 4 was started before Milestone 3, because OneDrive sync waits for the app's registration with Microsoft.
+
+**What is stored**
+
+- **A link in `body_md` is `[[z_…|Title]]`.** The spec does not say how it is written. The id lets a link survive renaming, and lets two notes share a title. The title is what the note was called when the link was written, for other apps and for when the note is gone. `[[z_…|Title|other words]]` shows other words. While a note is edited, the user sees and types `[[Title]]`.
+- **`links` follows the text.** A new mention adds a link with the relation `related`, and removing the last mention removes the link. A link without any mention is kept.
+- **`[[A title nobody has]]`** stays as it is and is no link yet. Pressing it makes the note.
+- **`edges` is made only from `sources` and `links`.** A relation this version does not know counts as `related` there, and is kept in the note.
+- **Links to a deleted note stay** in the notes that have them and read as plain words. The other note can come back by undo or by sync.
+- **`auto_created`** is set for a note made from a highlight in one step, and cleared by any change the user makes.
+
+**Deleting**
+
+- Deleting a highlight takes its citation out of every note in the same transaction, and undo puts it back where it stood. The changed notes wait for ten seconds before they may leave the device, like the deletion itself.
+- If that leaves a note that was made from the highlight and never touched, the line that reports the deletion offers `delete its note too`. It does not interrupt with a question.
+- A deleted note can be brought back for ten seconds.
+
+**Screen**
+
+- **`linked from`** is a second list for the notes that link here. The approved screen has one list, but how a note is related reads differently in the two directions.
+- **A note is read without its markup** and written with it. Pressing the text starts writing at that place. Everything is kept as it is typed.
+- **HTML in a note is shown as text, and pictures as their description**, so a note never fetches anything.
+- **`link`** beside a selection or a highlight, or the key `L`, puts it into a note that is there or a new one. The notes that cite a highlight stand below it in the reader.
+- **Search** finds notes by title first, then by text and tags, then by the words of the highlights they cite. A search in the library says how many notes it also found.
+- **Tags** are edited behind the word `tags`. A theme in the coming graph of ideas is a note tagged `theme`.
+- **Keys**: `Ctrl+N` for a new note, `Ctrl+F` to search, `Alt+Left` to go back, `Esc` to stop writing.
+
+**Date.** 2026-12-27

@@ -3,6 +3,7 @@ import 'dart:io';
 import '../../data/book.dart';
 import '../../data/reading_position.dart';
 import '../annotations/annotations_controller.dart';
+import '../zettels/notes_controller.dart';
 
 /// One opened book: its file, what is marked in it, where to start, and where
 /// to keep the place.
@@ -12,7 +13,9 @@ class ReadingSession {
     required this.file,
     required this.start,
     required this.annotations,
+    required this.notes,
     required this.onMoved,
+    this.annotationId,
   });
 
   final Book book;
@@ -20,6 +23,12 @@ class ReadingSession {
 
   /// Its highlights and notes.
   final AnnotationsController annotations;
+
+  /// The user's linked notes, which can cite a highlight.
+  final NotesController notes;
+
+  /// The highlight to show first, instead of [start].
+  final String? annotationId;
 
   /// Null when the book has not been read on this device.
   final ReadingPosition? start;

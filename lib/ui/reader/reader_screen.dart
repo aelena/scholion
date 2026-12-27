@@ -8,10 +8,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/annotation.dart';
 import '../../data/reading_position.dart';
+import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/annotations/annotations_controller.dart';
 import '../../features/reading/contents_entry.dart';
 import '../../features/reading/reading_session.dart';
+import '../../features/zettels/notes_controller.dart';
+import '../notes/note_chooser.dart';
 import '../widgets/line_field.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
@@ -40,11 +43,20 @@ class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
     super.key,
     required this.session,
+    this.onOpenNote,
+    this.backWord = 'library',
     this.onOpenAddress = openInBrowser,
   });
 
   final ReadingSession session;
   final ValueChanged<Uri> onOpenAddress;
+
+  /// Opens a linked note, and returns the passage the user went to from it, if
+  /// any. One in another book closes this screen, which returns it in turn.
+  final Future<CitedPassage?> Function(String id)? onOpenNote;
+
+  /// Where leaving goes.
+  final String backWord;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -63,6 +75,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// What was deleted last, while the line that says so is shown.
   Annotation? _deleted;
+
+  /// The notes that were made from it and that nothing holds any more.
+  List<String> _leftOver = const [];
+
+  /// The note that something was just linked to, while a line says so.
+  ({String id, String name})? _linked;
+
+  /// The notes that cite each highlight.
+  late CitingNotes _citing;
   Timer? _deletedRest;
   bool _isPhone = false;
   bool _isFinding = false;
@@ -82,17 +103,38 @@ class _ReaderScreenState extends State<ReaderScreen> {
     super.initState();
     _openBook(widget.session.start);
     _marks.addListener(_onMarksChanged);
+    _citing = _notes.citing(_marks.bookId);
+    _notes.addListener(_onNotesChanged);
     // The window may be closed from here, without this screen being told.
     _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
     _wake();
   }
 
   AnnotationsController get _marks => widget.session.annotations;
+  NotesController get _notes => widget.session.notes;
+
+  /// Shows the highlight the book was opened for, once its pages are there.
+  void _goToFirst() {
+    final mark = _marks.byId(widget.session.annotationId);
+    if (mark == null) return;
+    final engine = _engine;
+    void go() {
+      if (engine.place.value == null) return;
+      engine.place.removeListener(go);
+      engine.goToMark(mark);
+    }
+
+    engine.place.addListener(go);
+  }
+
+  void _onNotesChanged() =>
+      setState(() => _citing = _notes.citing(_marks.bookId));
 
   @override
   void dispose() {
     _save();
     _marks.removeListener(_onMarksChanged);
+    _notes.removeListener(_onNotesChanged);
     _rest?.cancel();
     _deletedRest?.cancel();
     _lifecycle.dispose();
@@ -113,6 +155,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _engine.place.addListener(_onMoved);
     _engine.target.addListener(_onTarget);
     _engine.showMarks(_marks.all);
+    _goToFirst();
   }
 
   void _tryAgain() {
@@ -186,6 +229,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _engine.showMarks(_marks.all);
     setState(() {
       _deleted = null;
+      _leftOver = const [];
+      _linked = null;
       if (_marks.byId(_editing) == null) _editing = null;
     });
   }
@@ -243,11 +288,80 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _delete(Annotation mark) {
     if (!_marks.delete(mark.id)) return;
     _engine.focus();
-    setState(() => _deleted = mark);
+    setState(() {
+      _deleted = mark;
+      _leftOver = _notes.leftOver(_marks.lastUncited);
+    });
+    _restNotice();
+  }
+
+  void _restNotice() {
     _deletedRest?.cancel();
     _deletedRest = Timer(Motion.undoRest, () {
-      setState(() => _deleted = null);
+      setState(() {
+        _deleted = null;
+        _leftOver = const [];
+        _linked = null;
+      });
     });
+  }
+
+  /// Deletes the notes that only the deleted highlight held. Undoing brings
+  /// all of it back.
+  void _deleteLeftOver() {
+    _marks.addToLastStep([for (final id in _leftOver) ?_notes.delete(id)]);
+    _notes.forgetDeleted();
+    setState(() => _leftOver = const []);
+  }
+
+  /// Puts what is pressed or selected into a linked note, which the user
+  /// chooses. A selection is highlighted first.
+  Future<void> _link() async {
+    final target = _engine.target.value;
+    final chosen = await chooseNote(context, _notes);
+    // Rotating or closing may have changed what is there.
+    if (chosen == null || !mounted) return _engine.focus();
+    final marks = switch (target) {
+      PressedMark(:final id) => [?_marks.byId(id)],
+      SelectedWords(:final passages) => _marks.highlight(
+        passages,
+        _marks.lastColor,
+      ),
+      null => const <Annotation>[],
+    };
+    if (marks.isEmpty) return;
+    var id = chosen.id;
+    if (target is SelectedWords) _engine.clearTarget();
+    final isNew = id == null;
+    for (final mark in marks) {
+      // A selection over two pages is two highlights, for the same note.
+      if (id == null) {
+        id = _notes.addFrom(mark, title: chosen.title)?.id;
+        if (id == null) return;
+      } else {
+        _notes.cite(id, mark);
+      }
+    }
+    if (isNew && widget.onOpenNote != null) return _openNote(id!);
+    _engine.focus();
+    setState(
+      () => _linked = (id: id!, name: _notes.entry(id)?.name ?? chosen.title),
+    );
+    _restNotice();
+  }
+
+  Future<void> _openNote(String id) async {
+    setState(() => _linked = null);
+    final passage = await widget.onOpenNote?.call(id);
+    if (!mounted) return;
+    _engine.focus();
+    if (passage == null) return;
+    if (passage.bookId != _marks.bookId) {
+      return Navigator.of(context).pop(passage);
+    }
+    if (_marks.byId(passage.annotationId) case final mark?) {
+      _engine.goToMark(mark);
+    }
   }
 
   void _show(List<Annotation> changed) {
@@ -270,7 +384,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
           isPhone: _isPhone,
           onColor: canMark ? _color : null,
           words: [
-            if (canMark) (word: 'note', onPressed: _note),
+            if (canMark) ...[
+              (word: 'note', onPressed: _note),
+              (word: 'link', onPressed: _link),
+            ],
             if (canCopy)
               (
                 word: 'copy',
@@ -291,6 +408,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           currentColor: mark.color,
           words: [
             (word: mark.note == null ? 'note' : 'edit', onPressed: _note),
+            (word: 'link', onPressed: _link),
             if (mark.text != null && _engine.canCopy)
               (word: 'copy', onPressed: () => _copyMark(mark)),
             (word: 'delete', onPressed: () => _delete(mark)),
@@ -335,6 +453,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onChanged: _marks.setNote,
           onDone: _endEdit,
           onDelete: _delete,
+          citing: _citing,
+          onOpenNote: _openNote,
         ),
       ),
     );
@@ -425,6 +545,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           for (final (index, color) in HighlightColor.values.indexed)
             SingleActivator(_digits[index]): () => _color(color),
           const SingleActivator(LogicalKeyboardKey.keyN): _note,
+          const SingleActivator(LogicalKeyboardKey.keyL): _link,
         },
         if (_pressed case final mark?)
           const SingleActivator(LogicalKeyboardKey.delete): () => _delete(mark),
@@ -563,6 +684,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onChanged: _marks.setNote,
                       onDone: _endEdit,
                       onDelete: _delete,
+                      citing: _citing,
+                      onOpenNote: _openNote,
                     ),
                   ),
                 ),
@@ -631,6 +754,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onDone: _endEdit,
               onColor: _color,
               onDelete: () => _delete(mark),
+              onLink: _link,
+              citing: _citing[mark.id] ?? const [],
+              onOpenNote: _openNote,
             ),
           )
         else if (_notice(context) case final notice?)
@@ -647,7 +773,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// One line about the last change, or null.
   Widget? _notice(BuildContext context) {
     final deleted = _deleted;
-    if (deleted == null && !_marks.hasFailed) return null;
+    final linked = _linked;
+    final hasFailed = _marks.hasFailed || _notes.hasFailed;
+    if (deleted == null && linked == null && !hasFailed) return null;
     final colors = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
@@ -665,8 +793,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
           Semantics(
             liveRegion: true,
             child: Text(
-              deleted == null
+              hasFailed
                   ? 'This could not be saved. The disk may be full.'
+                  : deleted == null
+                  ? 'Linked to “${linked!.name}”.'
                   : deleted.kind == AnnotationKind.highlight
                   ? 'Highlight deleted.'
                   : 'Note deleted.',
@@ -677,6 +807,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
             WordButton(
               'undo',
               onPressed: () => _show(_marks.undo()),
+              minHeight: Targets.action,
+            ),
+          if (_leftOver.isNotEmpty)
+            WordButton(
+              'delete its note too',
+              onPressed: _deleteLeftOver,
+              minHeight: Targets.action,
+            ),
+          if (deleted == null && linked != null && widget.onOpenNote != null)
+            WordButton(
+              'open',
+              onPressed: () => _openNote(linked.id),
               minHeight: Targets.action,
             ),
         ],
@@ -720,7 +862,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       child: NavigationToolbar(
         middleSpacing: Space.m,
         leading: WordButton(
-          'library',
+          widget.backWord,
           onPressed: Navigator.of(context).pop,
           minHeight: Targets.action,
           color: colors.inkSoft,
@@ -934,7 +1076,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           minHeight: Targets.action,
         ),
         WordButton(
-          'library',
+          widget.backWord,
           onPressed: Navigator.of(context).pop,
           minHeight: Targets.action,
         ),
