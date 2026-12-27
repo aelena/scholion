@@ -4,7 +4,9 @@
 
 **Question.** Do pressure and smooth strokes work on the owner's Windows pen and on the iPad with Apple Pencil?
 
-**Tried, 2026-12-27.** A test page that draws with the pen, scrolls with a finger and records exactly what Flutter delivers: device kind, pressure, samples per second and the gap between samples. No pen has touched it yet. Only its arithmetic is tested.
+**Tried, 2026-12-27.** A test page that draws with the pen, scrolls with a finger and records exactly what Flutter delivers: device kind, pressure, samples per second and the gap between samples. Its arithmetic is tested.
+
+**Owner's Windows PC, 2026-12-27: inconclusive.** Windows 10 Home build 26300, release build. Flutter recognised the pen, with 54 hover events, but recorded no touch of any kind on the page. Either nothing was written before the result was copied, or pen contact is not getting through. It has to be repeated.
 
 **Read in the source of Flutter 3.50.4, not measured**
 

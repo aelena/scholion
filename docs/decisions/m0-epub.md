@@ -1,6 +1,6 @@
 # M0: EPUB reader
 
-**Status: pending.** The self-test passes on Windows, an Android emulator and an iPad simulator. Selecting text by hand on real devices is still to do.
+**Status: pending.** The self-test passes on the owner's Windows PC, an Android emulator and an iPad simulator. The iPad itself is still to do. Selecting text by hand is too.
 
 **Question.** Does foliate-js work inside flutter_inappwebview on Windows, Android and iPad: selection, CFI, highlights, an AZW3 file, scripts blocked?
 
@@ -13,9 +13,11 @@
 | Windows Server 2025, WebView2 158 | Pass, highlight within 1 px | 0 / 0 |
 | Android 15 emulator, WebView 124 | Pass, highlight within 1 px | 0 / 0 |
 | iPadOS 26.4 simulator, WKWebView | Pass, highlight within 1 px | 0 / 0 |
-| Owner's Windows PC and iPad, selecting by hand | Pending | Pending |
+| **Owner's Windows PC**, Windows 10 Home build 26300, WebView2 159 | Pass, highlight within 1 px | 0 / 0 |
+| Owner's iPad | Pending | Pending |
+| Selecting text by hand, on both | Pending | |
 
-The two cloud rows are plain browsers. The three below them ran the real app with flutter_inappwebview on GitHub's machines. With the policy switched off, the same book ran scripts and made 14 to 17 requests on every engine, so the traps do work. All five gave the same CFI for the same sentence, which sync depends on.
+The two cloud rows are plain browsers. The two simulators and the two Windows machines ran the real app with flutter_inappwebview. With the policy switched off, the same book ran scripts and made 14 to 17 requests on every engine, so the traps do work. All six gave the same CFI for the same sentence, which sync depends on.
 
 **Found on the way**
 

@@ -32,6 +32,8 @@ The scanned file was opened second in the same run, so its starting memory inclu
 
 On the Android emulator drawing one frame took over 2 seconds, so its times mean nothing for a tablet, and the failure is most likely the same cause. That is a guess until a real Android tablet is tried. The automatic Android run now covers the EPUB check only, which is what the milestone asks of the emulator.
 
+**Owner's Windows PC, 2026-12-27.** The owner reports that all documents seemed to load well. The measurement has not been run there yet.
+
 **What this shows**
 
 - Opening and jumping are well inside the 1 second target, even here.
