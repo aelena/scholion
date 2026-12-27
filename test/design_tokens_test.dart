@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scholion/data/annotation.dart';
 import 'package:scholion/design/tokens.dart';
 
 double _contrast(Color a, Color b) {
@@ -20,6 +21,14 @@ void main() {
       }
       expect(_contrast(c.ink, c.wash), greaterThanOrEqualTo(4.5));
       expect(_contrast(c.ink, c.selection), greaterThanOrEqualTo(4.5));
+      for (final color in HighlightColor.values) {
+        final wash = c.markWashes.of(color);
+        // Light pages are white with black letters, darkened by the wash.
+        final (letters, page) = name == 'light'
+            ? (const Color(0xFF000000), wash)
+            : (Color.alphaBlend(wash, c.ink), Color.alphaBlend(wash, c.paper));
+        expect(_contrast(letters, page), greaterThanOrEqualTo(4.5));
+      }
     });
   }
 

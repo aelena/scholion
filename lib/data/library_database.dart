@@ -95,17 +95,26 @@ class LibraryDatabase {
     }
   }
 
-  /// Queues [logicalPath] for upload. Call it inside [write]. A path already
-  /// waiting moves to the end instead of being sent twice.
-  void queueUpload(String logicalPath, String hlc) => db
+  /// The random name of this device.
+  String get deviceId => _clock.deviceId;
+
+  /// Queues [logicalPath] for upload, not before [notBefore]. Call it inside
+  /// [write]. A path already waiting moves to the end instead of being sent
+  /// twice.
+  void queueUpload(String logicalPath, String hlc, {DateTime? notBefore}) =>
+      _queue('put', logicalPath, hlc, notBefore);
+
+  /// Queues the deletion of [logicalPath], in place of anything that was
+  /// waiting for it. Call it inside [write].
+  void queueDelete(String logicalPath, String hlc, {DateTime? notBefore}) =>
+      _queue('delete', logicalPath, hlc, notBefore);
+
+  void _queue(String type, String path, String hlc, DateTime? notBefore) => db
+    ..execute('DELETE FROM sync_outbox WHERE logical_path = ?', [path])
     ..execute(
-      "DELETE FROM sync_outbox WHERE op_type = 'put' AND logical_path = ?",
-      [logicalPath],
-    )
-    ..execute(
-      'INSERT INTO sync_outbox (op_type, logical_path, created_hlc) '
-      "VALUES ('put', ?, ?)",
-      [logicalPath, hlc],
+      'INSERT INTO sync_outbox (op_type, logical_path, not_before, '
+      'created_hlc) VALUES (?, ?, ?, ?)',
+      [type, path, notBefore?.toUtc().toIso8601String(), hlc],
     );
 
   /// Makes the words of a book, annotation or zettel searchable, replacing what
@@ -139,6 +148,18 @@ class LibraryDatabase {
       body,
     ]);
   }
+
+  /// Takes something out of the search. Call it inside [write].
+  void unindex({required String entityType, required String entityId}) => db
+    ..execute(
+      'DELETE FROM search_fts WHERE rowid IN (SELECT id FROM search_entries '
+      'WHERE entity_type = ? AND entity_id = ?)',
+      [entityType, entityId],
+    )
+    ..execute(
+      'DELETE FROM search_entries WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
 
   void close() => db.close();
 }

@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/annotation.dart';
 import '../../data/reading_position.dart';
 import '../../design/tokens.dart';
+import '../../features/annotations/annotations_controller.dart';
 import '../../features/reading/contents_entry.dart';
 import '../../features/reading/reading_session.dart';
 import '../widgets/line_field.dart';
@@ -15,6 +17,9 @@ import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 import 'ask_dialog.dart';
 import 'contents_pane.dart';
+import 'mark_sheet.dart';
+import 'mark_words.dart';
+import 'notes_pane.dart';
 import 'pdf/pdf_reader_engine.dart';
 import 'reader_engine.dart';
 import 'reader_scroll_bar.dart';
@@ -51,6 +56,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   bool _isAwake = true;
   bool _hasContents = false;
+  bool _hasNotes = false;
+
+  /// The annotation whose note is being written.
+  String? _editing;
+
+  /// What was deleted last, while the line that says so is shown.
+  Annotation? _deleted;
+  Timer? _deletedRest;
+  bool _isPhone = false;
   bool _isFinding = false;
   bool _isBarHeld = false;
   bool _isOnWords = false;
@@ -67,15 +81,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void initState() {
     super.initState();
     _openBook(widget.session.start);
+    _marks.addListener(_onMarksChanged);
     // The window may be closed from here, without this screen being told.
     _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
     _wake();
   }
 
+  AnnotationsController get _marks => widget.session.annotations;
+
   @override
   void dispose() {
     _save();
+    _marks.removeListener(_onMarksChanged);
     _rest?.cancel();
+    _deletedRest?.cancel();
     _lifecycle.dispose();
     _engine.dispose();
     _find.dispose();
@@ -92,6 +111,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
       onOpenLink: _openAddress,
     );
     _engine.place.addListener(_onMoved);
+    _engine.target.addListener(_onTarget);
+    _engine.showMarks(_marks.all);
   }
 
   void _tryAgain() {
@@ -159,10 +180,174 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  // Marking.
+
+  void _onMarksChanged() {
+    _engine.showMarks(_marks.all);
+    setState(() {
+      _deleted = null;
+      if (_marks.byId(_editing) == null) _editing = null;
+    });
+  }
+
+  /// The keys that work depend on it.
+  void _onTarget() => setState(() {
+    // On a phone the note is written in the highlight's own sheet.
+    if (_isPhone && _pressed?.id != _editing) _editing = null;
+  });
+
+  /// The annotation that is pressed.
+  Annotation? get _pressed => switch (_engine.target.value) {
+    PressedMark(:final id) => _marks.byId(id),
+    _ => null,
+  };
+
+  /// Whether the note's editor is on the screen, which takes the keys.
+  bool get _isWriting =>
+      _editing != null && (_isPhone ? _pressed?.id == _editing : _hasNotes);
+
+  List<Passage> get _selected => switch (_engine.target.value) {
+    SelectedWords(:final passages) => passages,
+    _ => const [],
+  };
+
+  void _color(HighlightColor color) {
+    if (_pressed case final mark?) {
+      if (mark.kind != AnnotationKind.highlight) return;
+      _marks.setColor(mark.id, color);
+    } else if (_marks.highlight(_selected, color).isNotEmpty) {
+      _engine.clearTarget();
+    }
+  }
+
+  /// Opens the note of what is pressed or selected, which is highlighted first.
+  void _note() {
+    if (_pressed case final mark?) return _edit(mark);
+    final added = _marks.highlight(_selected, _marks.lastColor).firstOrNull;
+    if (added == null) return;
+    _engine.goToMark(added);
+    _edit(added);
+  }
+
+  void _edit(Annotation mark) => setState(() {
+    _editing = mark.id;
+    if (!_isPhone) _openNotes();
+  });
+
+  void _endEdit() {
+    _marks.endNote();
+    setState(() => _editing = null);
+    _engine.focus();
+  }
+
+  void _delete(Annotation mark) {
+    if (!_marks.delete(mark.id)) return;
+    _engine.focus();
+    setState(() => _deleted = mark);
+    _deletedRest?.cancel();
+    _deletedRest = Timer(Motion.undoRest, () {
+      setState(() => _deleted = null);
+    });
+  }
+
+  void _show(List<Annotation> changed) {
+    if (changed.firstOrNull case final mark?) {
+      _engine.goToMark(mark, isPressed: false);
+    }
+  }
+
+  Future<void> _copyMark(Annotation mark) async {
+    await Clipboard.setData(ClipboardData(text: mark.text ?? ''));
+    _engine.clearTarget();
+  }
+
+  Widget? _menuFor(BuildContext context, ReaderTarget target) {
+    switch (target) {
+      case SelectedWords(:final passages, :final canCopy):
+        final canMark = passages.isNotEmpty;
+        if (!canMark && !canCopy) return null;
+        return MarkMenu(
+          isPhone: _isPhone,
+          onColor: canMark ? _color : null,
+          words: [
+            if (canMark) (word: 'note', onPressed: _note),
+            if (canCopy)
+              (
+                word: 'copy',
+                onPressed: () async {
+                  await _engine.copySelection();
+                  _engine.clearTarget();
+                },
+              ),
+          ],
+        );
+      case PressedMark(:final id):
+        final mark = _marks.byId(id);
+        // A phone shows it in a sheet instead.
+        if (mark == null || _isPhone) return null;
+        if (_isWriting && _editing == id) return null;
+        return MarkMenu(
+          onColor: mark.kind == AnnotationKind.highlight ? _color : null,
+          currentColor: mark.color,
+          words: [
+            (word: mark.note == null ? 'note' : 'edit', onPressed: _note),
+            if (mark.text != null && _engine.canCopy)
+              (word: 'copy', onPressed: () => _copyMark(mark)),
+            (word: 'delete', onPressed: () => _delete(mark)),
+          ],
+        );
+    }
+  }
+
   // What the words do.
 
+  /// Whether contents and notes fit beside the page together.
+  bool _fitsBoth = true;
+
+  void _openNotes() {
+    _hasNotes = true;
+    if (!_fitsBoth) _hasContents = false;
+  }
+
+  void _closeNotes() {
+    _hasNotes = false;
+    if (_editing == null) return;
+    // Its editor is kept as it goes, and hands the keys back to the page.
+    _editing = null;
+    _engine.focus();
+  }
+
+  Future<void> _toggleNotes({required bool isPhone}) async {
+    if (!isPhone) {
+      return setState(_hasNotes ? _closeNotes : _openNotes);
+    }
+    final chosen = await showPage<Annotation>(
+      context,
+      label: 'Notes',
+      builder: (context) => ListenableBuilder(
+        listenable: _marks,
+        builder: (context, _) => NotesPane(
+          marks: _marks.all,
+          current: null,
+          editing: null,
+          onChosen: Navigator.of(context).pop,
+          onEdit: _edit,
+          onChanged: _marks.setNote,
+          onDone: _endEdit,
+          onDelete: _delete,
+        ),
+      ),
+    );
+    if (chosen != null && mounted) _engine.goToMark(chosen);
+  }
+
   Future<void> _toggleContents({required bool isPhone}) async {
-    if (!isPhone) return setState(() => _hasContents = !_hasContents);
+    if (!isPhone) {
+      return setState(() {
+        _hasContents = !_hasContents;
+        if (_hasContents && !_fitsBoth) _closeNotes();
+      });
+    }
     final chosen = await showPage<ContentsEntry>(
       context,
       label: 'Contents',
@@ -219,13 +404,49 @@ class _ReaderScreenState extends State<ReaderScreen> {
       command(LogicalKeyboardKey.digit0): _engine.showFullWidth,
       const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
           _engine.goBack,
+      command(LogicalKeyboardKey.keyM): () => _toggleNotes(isPhone: isPhone),
       if (_isFinding)
-        const SingleActivator(LogicalKeyboardKey.escape): _stopFinding,
+        const SingleActivator(LogicalKeyboardKey.escape): _stopFinding
+      // While something is being written, keys belong to the text.
+      else if (!_isWriting) ...{
+        command(LogicalKeyboardKey.keyZ): () => _show(_marks.undo()),
+        command(LogicalKeyboardKey.keyY): () => _show(_marks.redo()),
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !isApple,
+          meta: isApple,
+          shift: true,
+        ): () =>
+            _show(_marks.redo()),
+        if (_engine.target.value != null) ...{
+          const SingleActivator(LogicalKeyboardKey.escape): _engine.clearTarget,
+          const SingleActivator(LogicalKeyboardKey.keyH): () =>
+              _color(_marks.lastColor),
+          for (final (index, color) in HighlightColor.values.indexed)
+            SingleActivator(_digits[index]): () => _color(color),
+          const SingleActivator(LogicalKeyboardKey.keyN): _note,
+        },
+        if (_pressed case final mark?)
+          const SingleActivator(LogicalKeyboardKey.delete): () => _delete(mark),
+      },
     };
   }
 
+  static const _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+  ];
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => PopScope(
+    // Before the library asks where the user is in the book.
+    onPopInvokedWithResult: (_, _) => _save(),
+    child: _layout(),
+  );
+
+  Widget _layout() => LayoutBuilder(
     builder: (context, constraints) {
       final scale = math.max(
         1,
@@ -236,11 +457,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
       final isPhone =
           width < LibraryMetrics.mediumFrom ||
           constraints.maxHeight < LibraryMetrics.minPaneHeight;
+      _isPhone = isPhone;
       final side = isPhone
           ? Space.l
           : width >= LibraryMetrics.roomyFrom
           ? LibraryMetrics.marginRoomy
           : Space.xl;
+      _fitsBoth =
+          constraints.maxWidth >=
+          ReaderMetrics.contentsWidth +
+              ReaderMetrics.notesWidth +
+              side +
+              ReaderMetrics.minPageWidth;
       return CallbackShortcuts(
         bindings: _shortcuts(isPhone: isPhone),
         child: Scaffold(
@@ -268,6 +496,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     required double side,
   }) {
     final colors = AppColors.of(context);
+    final hasNotes = _hasNotes && !isPhone;
+    final notesWidth = Space.l + ReaderMetrics.notesWidth + side - Space.m;
     return Stack(
       children: [
         Positioned.fill(
@@ -306,16 +536,43 @@ class _ReaderScreenState extends State<ReaderScreen> {
               Expanded(
                 child: KeyedSubtree(
                   key: ObjectKey(_engine),
-                  child: _engine.buildView(context, onTap: _onTap),
+                  child: _engine.buildView(
+                    context,
+                    onTap: _onTap,
+                    menuFor: _menuFor,
+                  ),
                 ),
               ),
+              if (hasNotes)
+                SizedBox(
+                  width: notesWidth,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      Space.l,
+                      ReaderMetrics.headerHeight,
+                      // Its text ends below the last word above.
+                      side - Space.m,
+                      ReaderMetrics.footerHeight,
+                    ),
+                    child: NotesPane(
+                      marks: _marks.all,
+                      current: _pressed?.id,
+                      editing: _editing,
+                      onChosen: _engine.goToMark,
+                      onEdit: _edit,
+                      onChanged: _marks.setNote,
+                      onDone: _endEdit,
+                      onDelete: _delete,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
         Positioned(
           top: ReaderMetrics.headerHeight,
           bottom: ReaderMetrics.footerHeight,
-          right: 0,
+          right: hasNotes ? notesWidth : 0,
           width: ReaderMetrics.contentsWidth / 2,
           child: _Fading(
             isShown: _isAwake,
@@ -359,7 +616,71 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ),
+        if (_pressed case final mark? when isPhone)
+          Positioned(
+            left: 0,
+            right: 0,
+            // Above the on-screen keyboard.
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+            child: MarkSheet(
+              key: ValueKey(mark.id),
+              mark: mark,
+              isEditing: _editing == mark.id,
+              onEdit: () => _edit(mark),
+              onChanged: (note) => _marks.setNote(mark.id, note),
+              onDone: _endEdit,
+              onColor: _color,
+              onDelete: () => _delete(mark),
+            ),
+          )
+        else if (_notice(context) case final notice?)
+          Positioned(
+            left: Space.m,
+            right: Space.m,
+            bottom: ReaderMetrics.footerHeight + Space.m,
+            child: Center(child: notice),
+          ),
       ],
+    );
+  }
+
+  /// One line about the last change, or null.
+  Widget? _notice(BuildContext context) {
+    final deleted = _deleted;
+    if (deleted == null && !_marks.hasFailed) return null;
+    final colors = AppColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.paper,
+        border: Border.all(color: colors.lineStrong),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: ReaderMetrics.menuPaddingWide,
+        vertical: ReaderMetrics.menuPaddingVertical,
+      ),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: ReaderMetrics.menuGap,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              deleted == null
+                  ? 'This could not be saved. The disk may be full.'
+                  : deleted.kind == AnnotationKind.highlight
+                  ? 'Highlight deleted.'
+                  : 'Note deleted.',
+              style: AppType.hint.copyWith(color: colors.inkSoft),
+            ),
+          ),
+          if (deleted != null)
+            WordButton(
+              'undo',
+              onPressed: () => _show(_marks.undo()),
+              minHeight: Targets.action,
+            ),
+        ],
+      ),
     );
   }
 
@@ -386,6 +707,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final colors = AppColors.of(context);
     final book = widget.session.book;
     final hasContents = _hasContents && !isPhone;
+    final hasNotes = _hasNotes && !isPhone;
     final title = Text(
       [book.title, if (book.authors.isNotEmpty) book.authorLine].join(', '),
       maxLines: 1,
@@ -420,8 +742,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'find',
               onPressed: _startFinding,
               minHeight: Targets.action,
-              alignment: Alignment.centerRight,
+              alignment: Alignment.center,
               color: colors.inkSoft,
+            ),
+            WordButton(
+              'notes',
+              onPressed: () => _toggleNotes(isPhone: isPhone),
+              minHeight: Targets.action,
+              alignment: Alignment.centerRight,
+              color: hasNotes ? colors.ink : colors.inkSoft,
+              isUnderlined: hasNotes,
+              isSelected: isPhone ? null : hasNotes,
             ),
           ],
         ),

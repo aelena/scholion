@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/annotation.dart' show HighlightColor;
+
 /// Every colour, type size and spacing in the app. Widgets use no literals.
 ///
 /// Values come from docs/DESIGN.md and, where the two differ, from the
@@ -22,6 +24,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.pageSelection,
     required this.found,
     required this.foundCurrent,
+    required this.marks,
+    required this.markWashes,
   });
 
   final Color paper;
@@ -56,6 +60,14 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color found;
   final Color foundCurrent;
 
+  /// The highlight colours as circles to choose from.
+  final MarkColors marks;
+
+  /// The same as a wash over the words of a page, a little fainter, as on the
+  /// approved screens. Light pages are darkened with [BlendMode.modulate]. In the dark it is translucent, so that it also shows
+  /// on scanned pages, which stay light: see docs/decisions/m2-annotations.md.
+  final MarkColors markWashes;
+
   static const light = AppColors(
     paper: Color(0xFFF7F6F3),
     ink: Color(0xFF1C1B19),
@@ -71,6 +83,18 @@ class AppColors extends ThemeExtension<AppColors> {
     pageSelection: Color(0x408A4B2F),
     found: Color(0xFFE3C77A),
     foundCurrent: Color(0xFFDCB3AA),
+    marks: MarkColors(
+      ochre: Color(0xFFE3C77A),
+      sage: Color(0xFFB5C4A1),
+      slate: Color(0xFFAEBCCB),
+      rose: Color(0xFFDCB3AA),
+    ),
+    markWashes: MarkColors(
+      ochre: Color(0xFFECD9A3),
+      sage: Color(0xFFCCD6BE),
+      slate: Color(0xFFC7D1DB),
+      rose: Color(0xFFE7CAC4),
+    ),
   );
 
   static const dark = AppColors(
@@ -88,6 +112,18 @@ class AppColors extends ThemeExtension<AppColors> {
     pageSelection: Color(0x4DD09A78),
     found: Color(0xFF6B5522),
     foundCurrent: Color(0xFF633F38),
+    marks: MarkColors(
+      ochre: Color(0xFF6B5522),
+      sage: Color(0xFF45543A),
+      slate: Color(0xFF3B4A5A),
+      rose: Color(0xFF633F38),
+    ),
+    markWashes: MarkColors(
+      ochre: Color(0x56E4AF33),
+      sage: Color(0x5686AC6F),
+      slate: Color(0x566D94BF),
+      rose: Color(0x56D07869),
+    ),
   );
 
   static AppColors of(BuildContext context) =>
@@ -115,8 +151,40 @@ class AppColors extends ThemeExtension<AppColors> {
       pageSelection: mix(pageSelection, other.pageSelection),
       found: mix(found, other.found),
       foundCurrent: mix(foundCurrent, other.foundCurrent),
+      marks: marks._mix(other.marks, t),
+      markWashes: markWashes._mix(other.markWashes, t),
     );
   }
+}
+
+/// One colour for each name a highlight can have.
+@immutable
+class MarkColors {
+  const MarkColors({
+    required this.ochre,
+    required this.sage,
+    required this.slate,
+    required this.rose,
+  });
+
+  final Color ochre;
+  final Color sage;
+  final Color slate;
+  final Color rose;
+
+  Color of(HighlightColor color) => switch (color) {
+    HighlightColor.ochre => ochre,
+    HighlightColor.sage => sage,
+    HighlightColor.slate => slate,
+    HighlightColor.rose => rose,
+  };
+
+  MarkColors _mix(MarkColors other, double t) => MarkColors(
+    ochre: Color.lerp(ochre, other.ochre, t)!,
+    sage: Color.lerp(sage, other.sage, t)!,
+    slate: Color.lerp(slate, other.slate, t)!,
+    rose: Color.lerp(rose, other.rose, t)!,
+  );
 }
 
 /// Type styles without colour. Add one with `copyWith(color: ...)`.
@@ -184,6 +252,15 @@ abstract final class AppType {
   static const hint = TextStyle(
     fontFamily: _text,
     fontStyle: FontStyle.italic,
+    fontSize: 15,
+    height: 1.5,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
+  /// Where a quoted passage is, below it.
+  static const place = TextStyle(
+    fontFamily: _text,
     fontSize: 15,
     height: 1.5,
     letterSpacing: 0,
@@ -288,6 +365,35 @@ abstract final class ReaderMetrics {
       Targets._isTouch ? Targets._touch : _scrollBarGrab;
 
   static const double findWidth = 280;
+
+  static const double notesWidth = 300;
+
+  /// Kept free for the page when contents and notes are both open.
+  static const double minPageWidth = 520;
+
+  /// How far a highlight reaches beyond the letters, in line heights.
+  static const double markRoom = 0.1;
+  static const double notesGap = 28;
+  static const double notesLineGap = 6;
+
+  /// Lines of a quoted passage in the list of notes.
+  static const int quoteLines = 3;
+
+  /// The row of words beside a selection.
+  static const double menuPaddingWide = 20;
+  static const double menuPadding = 12;
+  static const double menuPaddingVertical = 5;
+  static const double menuGap = 22;
+
+  /// Fingers need room for the handles of the selection.
+  static double get menuDistance => Targets._isTouch ? Space.l : Space.s;
+  static const double swatch = 16;
+  static double get swatchTarget => Targets._isTouch ? Targets._touch : 32;
+  static const double swatchRing = 3;
+  static const double handleTarget = 40;
+
+  static const double sheetPadding = 28;
+  static const double sheetGap = 14;
 }
 
 /// Heights of anything that can be pressed.
@@ -317,6 +423,9 @@ abstract final class Motion {
 
   /// How long the reader waits before it keeps the place it moved to.
   static const saveRest = Duration(seconds: 1);
+
+  /// How long a deletion can be undone from the line that reports it.
+  static const undoRest = Duration(seconds: 10);
 
   /// [fade], or nothing when the system asks for reduced motion.
   static Duration fadeOf(BuildContext context) =>

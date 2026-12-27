@@ -8,11 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../../data/annotation.dart';
 import '../../../data/reading_position.dart';
 import '../../../design/tokens.dart';
 import '../../../features/reading/contents_entry.dart';
+import '../beside_target.dart';
 import '../reader_engine.dart';
 import 'pdf_column_layout.dart';
+import 'pdf_places.dart';
 
 /// Shows a PDF with pdfrx. The file is only ever read.
 class PdfReaderEngine implements ReaderEngine {
@@ -54,6 +57,15 @@ class PdfReaderEngine implements ReaderEngine {
   final ValueNotifier<int?> backPage = ValueNotifier(null);
   @override
   final ValueNotifier<FindState> findState = ValueNotifier(const FindState());
+  @override
+  final ValueNotifier<ReaderTarget?> target = ValueNotifier(null);
+
+  /// What is drawn, by page.
+  Map<int, List<Annotation>> _marks = const {};
+
+  /// The selection that [target] holds.
+  (PdfTextSelectionPoint, PdfTextSelectionPoint)? _targetRange;
+  bool _isPointerDown = false;
 
   /// The entries that lead somewhere, by page.
   List<ContentsEntry> _targets = const [];
@@ -73,7 +85,12 @@ class PdfReaderEngine implements ReaderEngine {
   ReadingPosition? get position => _position;
 
   @override
-  Widget buildView(BuildContext context, {required VoidCallback onTap}) {
+  Widget buildView(
+    BuildContext context, {
+    required VoidCallback onTap,
+    required Widget? Function(BuildContext context, ReaderTarget target)
+    menuFor,
+  }) {
     final colors = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final border = Paint()
@@ -95,8 +112,9 @@ class PdfReaderEngine implements ReaderEngine {
           // In the dark a page is the paper itself.
           if (!isDark) (canvas, rect, _) => canvas.drawRect(rect, border),
         ],
-        // Milestone 2 draws highlights and ink here, as measured in M0.
         pagePaintCallbacks: [
+          (canvas, rect, page) =>
+              _paintMarks(canvas, rect, page, colors: colors, isDark: isDark),
           (canvas, rect, page) => _paintFound(
             canvas,
             rect,
@@ -115,18 +133,43 @@ class PdfReaderEngine implements ReaderEngine {
           // read the text of every page scrolled past.
           enableAutoLinkDetection: false,
         ),
-        // Selecting by touch waits for the row of words in Milestone 2. Until
-        // then nothing could be done with the selection there.
         textSelectionParams: PdfTextSelectionParams(
-          enabled: switch (defaultTargetPlatform) {
-            TargetPlatform.android || TargetPlatform.iOS => false,
-            _ => true,
-          },
+          onTextSelectionChange: _onSelected,
+          buildSelectionHandle: _handle,
         ),
+        // The words beside the selection take its place.
+        buildContextMenu: (_, _) => null,
+        viewerOverlayBuilder: (context, size, _) => [
+          Positioned.fill(
+            child: ValueListenableBuilder(
+              valueListenable: target,
+              builder: (context, target, _) {
+                final place = target == null ? null : _placeOf(target);
+                final menu = place == null ? null : menuFor(context, target!);
+                return menu == null
+                    ? const SizedBox.shrink()
+                    : BesideTarget(target: place!, child: menu);
+              },
+            ),
+          ),
+        ],
         onGeneralTap: (_, _, details) {
-          if (details.type == PdfViewerGeneralTapType.tap) onTap();
-          // Everything but a tap would open pdfrx's own menu.
-          return details.type != PdfViewerGeneralTapType.tap;
+          switch (details.type) {
+            case PdfViewerGeneralTapType.tap:
+              if (_press(details.documentPosition)) return true;
+              if (target.value == null) onTap();
+              clearTarget();
+              return false;
+            case PdfViewerGeneralTapType.secondaryTap:
+              _press(details.documentPosition);
+              return true;
+            case PdfViewerGeneralTapType.longPress:
+              // Selects the word under the finger.
+              return details.tapOn != PdfViewerPart.nonSelectedText;
+            case PdfViewerGeneralTapType.doubleTap:
+              unawaited(_selectWord(details.documentPosition));
+              return true;
+          }
         },
         onKey: _onKey,
         keyHandlerParams: PdfViewerKeyHandlerParams(
@@ -147,7 +190,13 @@ class PdfReaderEngine implements ReaderEngine {
           selectionColor: colors.pageSelection,
         ),
       ),
-      child: viewer,
+      child: Listener(
+        onPointerDown: (_) => _isPointerDown = true,
+        onPointerMove: (_) => _onDragged(),
+        onPointerUp: _onReleased,
+        onPointerCancel: _onReleased,
+        child: viewer,
+      ),
     );
   }
 
@@ -559,6 +608,249 @@ class PdfReaderEngine implements ReaderEngine {
     }
   }
 
+  // Selecting and marking.
+
+  PdfTextSelectionDelegate get _selection => _controller.textSelectionDelegate;
+
+  (PdfTextSelectionPoint, PdfTextSelectionPoint)? get _selectedRange =>
+      switch (_selection.textSelectionPointRange) {
+        final range? => (range.start, range.end),
+        null => null,
+      };
+
+  /// The words beside a selection go while another one is being made.
+  void _onDragged() {
+    if (target.value is SelectedWords &&
+        _isReady &&
+        _selectedRange != _targetRange) {
+      target.value = null;
+    }
+  }
+
+  void _onReleased(PointerEvent _) {
+    _isPointerDown = false;
+    // The viewer hears of it a moment later.
+    scheduleMicrotask(_readSelection);
+  }
+
+  void _onSelected(PdfTextSelection _) {
+    if (!_isPointerDown) unawaited(_readSelection());
+  }
+
+  Future<void> _selectWord(Offset position) async {
+    await _selection.selectWord(position);
+    await _readSelection();
+  }
+
+  /// More than this can be copied, but not marked.
+  static const _maxPages = 20;
+
+  Future<void> _readSelection() async {
+    if (_isDisposed || !_isReady || !_controller.isReady) return;
+    final range = _selectedRange;
+    if (range == null) {
+      if (target.value is SelectedWords) target.value = null;
+      _targetRange = null;
+      return;
+    }
+    if (range == _targetRange && target.value is SelectedWords) return;
+    _targetRange = range;
+    final first = range.$1.text.pageNumber;
+    final last = range.$2.text.pageNumber;
+    final passages = <Passage>[];
+    if (last - first < _maxPages) {
+      for (final part in await _selection.getSelectedTextRanges()) {
+        final page = _controller.pages[part.pageNumber - 1];
+        if (passageOf(part, page) case final passage?) passages.add(passage);
+      }
+      // It may have changed in the meantime.
+      if (_isDisposed || range != _targetRange) return;
+      if (passages.isEmpty) return;
+    }
+    target.value = SelectedWords(passages, canCopy: canCopy);
+  }
+
+  @override
+  bool get canCopy => _isReady && _selection.isCopyAllowed;
+
+  @override
+  Future<void> copySelection() async {
+    if (_isReady) await _selection.copyTextSelection();
+  }
+
+  @override
+  void clearTarget() {
+    _targetRange = null;
+    if (_isReady && _controller.isReady && _selection.hasSelectedText) {
+      unawaited(_selection.clearTextSelection());
+    }
+    if (target.value == null) return;
+    target.value = null;
+    _repaint();
+  }
+
+  /// Makes the annotation at [position] the target. The smallest one, because
+  /// it may lie inside another.
+  bool _press(Offset position) {
+    if (!_isReady) return false;
+    final (index, _) = _pageAt(position.dy);
+    final on = _controller.layout.pageLayouts[index];
+    final page = _controller.pages[index];
+    Annotation? found;
+    var size = double.infinity;
+    for (final mark in _marks[index] ?? const <Annotation>[]) {
+      final rects = mark.anchor!.rects;
+      if (!rects.any((rect) => page.show(rect, on).contains(position))) {
+        continue;
+      }
+      final area = rects.fold(
+        0.0,
+        (sum, rect) => sum + rect.width * rect.height,
+      );
+      if (area < size) (found, size) = (mark, area);
+    }
+    if (found == null) return false;
+    _aimAt(found);
+    return true;
+  }
+
+  void _aimAt(Annotation mark) {
+    clearTarget();
+    target.value = PressedMark(mark.id);
+    _repaint();
+  }
+
+  @override
+  void showMarks(List<Annotation> marks) {
+    final byPage = <int, List<Annotation>>{};
+    for (final mark in marks) {
+      if (mark.anchor case final anchor?) {
+        (byPage[anchor.pageIndex] ??= []).add(mark);
+      }
+    }
+    _marks = byPage;
+    if (target.value case PressedMark(:final id)
+        when !marks.any((mark) => mark.id == id)) {
+      target.value = null;
+    }
+    _repaint();
+  }
+
+  void _repaint() {
+    if (_isReady && !_isDisposed && _controller.isReady) {
+      _controller.invalidate();
+    }
+  }
+
+  @override
+  Future<void> goToMark(Annotation mark, {bool isPressed = true}) async {
+    final anchor = mark.anchor;
+    if (!_isReady ||
+        anchor == null ||
+        anchor.pageIndex >= _controller.pageCount) {
+      return;
+    }
+    final page = await _controller.pages[anchor.pageIndex].ensureLoaded();
+    if (_isDisposed || !_controller.isReady) return;
+    final on = _controller.layout.pageLayouts[anchor.pageIndex];
+    if (anchor.rects.isNotEmpty) {
+      final place = page.show(anchor.rects.first, on);
+      final seen = _controller.visibleRect;
+      final isInSight =
+          place.top > seen.top + ReaderMetrics.headerHeight / _zoom &&
+          place.bottom < seen.bottom - ReaderMetrics.footerHeight / _zoom;
+      if (!isInSight) {
+        _remember();
+        _show(
+          anchor.pageIndex,
+          (place.top - on.top) / on.height,
+          below: _controller.viewSize.height / 3,
+        );
+      }
+    }
+    if (isPressed) _aimAt(mark);
+  }
+
+  /// Where [target] is in the window, or null when it is out of sight.
+  Rect? _placeOf(ReaderTarget target) {
+    if (!_controller.isReady) return null;
+    final anchors = switch (target) {
+      SelectedWords(:final passages) => [
+        for (final passage in passages) passage.anchor,
+      ],
+      PressedMark(:final id) => [
+        for (final marks in _marks.values)
+          for (final mark in marks)
+            if (mark.id == id) mark.anchor!,
+      ],
+    };
+    Rect? all;
+    for (final anchor in anchors) {
+      if (anchor.pageIndex >= _controller.pageCount) continue;
+      final page = _controller.pages[anchor.pageIndex];
+      final on = _controller.layout.pageLayouts[anchor.pageIndex];
+      for (final rect in anchor.rects) {
+        final place = page.show(rect, on);
+        all = all?.expandToInclude(place) ?? place;
+      }
+    }
+    if (all == null) {
+      // Everything is selected, so the words stand in the middle.
+      return target is SelectedWords
+          ? (Offset.zero & _controller.viewSize).deflate(
+              _controller.viewSize.height / 3,
+            )
+          : null;
+    }
+    final window = Rect.fromPoints(
+      _controller.documentToLocal(all.topLeft),
+      _controller.documentToLocal(all.bottomRight),
+    );
+    return window.overlaps(Offset.zero & _controller.viewSize) ? window : null;
+  }
+
+  void _paintMarks(
+    Canvas canvas,
+    Rect on,
+    PdfPage page, {
+    required AppColors colors,
+    required bool isDark,
+  }) {
+    final marks = _marks[page.pageNumber - 1];
+    if (marks == null) return;
+    final pressed = switch (target.value) {
+      PressedMark(:final id) => id,
+      _ => null,
+    };
+    for (final mark in marks) {
+      if (mark.kind != AnnotationKind.highlight) continue;
+      final wash = Paint()
+        ..blendMode = isDark ? BlendMode.srcOver : BlendMode.modulate
+        ..color = colors.markWashes.of(mark.color ?? HighlightColor.ochre);
+      for (final rect in mark.anchor!.rects) {
+        final place = page.show(rect, on);
+        // Boxes around letters are tight, which looks mean.
+        final room = place.shortestSide * ReaderMetrics.markRoom;
+        canvas.drawRect(place.inflate(room), wash);
+      }
+      if (mark.id != pressed) continue;
+      final line = Paint()
+        ..color = colors.accent
+        ..strokeWidth = LibraryMetrics.hairline / _zoom;
+      for (final rect in mark.anchor!.rects) {
+        final place = page.show(rect, on);
+        canvas.drawLine(place.bottomLeft, place.bottomRight, line);
+      }
+    }
+  }
+
+  /// A drop, instead of the blue triangles of pdfrx.
+  Widget _handle(
+    BuildContext context,
+    PdfTextSelectionAnchor anchor,
+    PdfViewerTextSelectionAnchorHandleState _,
+  ) => SelectionHandle(isStart: anchor.type == PdfTextSelectionAnchorType.a);
+
   void _onFound() {
     if (_isDisposed || _search.pattern == null) return;
     findState.value = FindState(
@@ -586,6 +878,7 @@ class PdfReaderEngine implements ReaderEngine {
       currentEntry,
       backPage,
       findState,
+      target,
     ]) {
       notifier.dispose();
     }

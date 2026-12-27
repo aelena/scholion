@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'annotation.dart';
 import 'book.dart';
 import 'library_database.dart';
 import 'reading_position.dart';
@@ -19,12 +20,49 @@ class BookRepository {
       'l.position_json FROM books b '
       'LEFT JOIN book_local l USING (book_id)';
 
-  List<Book> all() => [for (final row in _db.select(_select)) _fromRow(row)];
+  List<Book> all() {
+    final marks = _marks();
+    return [for (final row in _db.select(_select)) _fromRow(row, marks)];
+  }
 
   Book? byId(String id) {
     final rows = _db.select('$_select WHERE b.book_id = ?', [id]);
-    return rows.isEmpty ? null : _fromRow(rows.first);
+    return rows.isEmpty ? null : _fromRow(rows.first, _marks(id));
   }
+
+  /// What is marked in each book, or only in the book [id].
+  Map<String, _Marks> _marks([String? id]) {
+    final where = id == null ? '' : 'AND book_id = ?';
+    final only = [?id];
+    final recent = <String, List<Mark>>{};
+    for (final row in _db.select(
+      'SELECT book_id, text, anchor_json FROM (SELECT *, row_number() OVER '
+      '(PARTITION BY book_id ORDER BY id DESC) AS age FROM annotations '
+      "WHERE kind = 'highlight' AND text IS NOT NULL $where) "
+      'WHERE age <= $_recentMarks ORDER BY age',
+      only,
+    )) {
+      final page = PdfAnchor.tryParse(row['anchor_json'] as String)?.pageIndex;
+      (recent[row['book_id'] as String] ??= []).add(
+        Mark(row['text'] as String, page == null ? '' : 'p. ${page + 1}'),
+      );
+    }
+    return {
+      for (final row in _db.select(
+        "SELECT book_id, count(*) FILTER (WHERE kind = 'highlight') AS marked, "
+        'count(note_md) AS noted FROM annotations WHERE true $where '
+        'GROUP BY book_id',
+        only,
+      ))
+        row['book_id'] as String: (
+          highlights: row['marked'] as int,
+          notes: row['noted'] as int,
+          recent: recent[row['book_id']] ?? const [],
+        ),
+    };
+  }
+
+  static const _recentMarks = 3;
 
   /// Adds a book whose file is at [localPath], relative to the library folder.
   void add(Book book, {required String sha256, required String localPath}) =>
@@ -146,7 +184,8 @@ class BookRepository {
     return {for (final row in rows) row['book_id'] as String};
   }
 
-  static Book _fromRow(Row row) {
+  static Book _fromRow(Row row, Map<String, _Marks> marks) {
+    final marked = marks[row['book_id']];
     List<String> list(String column) =>
         List<String>.from(jsonDecode(row[column] as String) as List);
     return Book(
@@ -162,6 +201,11 @@ class BookRepository {
       currentPage: ReadingPosition.tryParse(row['position_json'] as String?)
           ?.pageNumber,
       isOnDevice: row['local_path'] != null,
+      highlightCount: marked?.highlights ?? 0,
+      noteCount: marked?.notes ?? 0,
+      recentMarks: marked?.recent ?? const [],
     );
   }
 }
+
+typedef _Marks = ({int highlights, int notes, List<Mark> recent});
