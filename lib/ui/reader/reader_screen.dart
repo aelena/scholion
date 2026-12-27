@@ -361,13 +361,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
     for (final mark in marks) {
       // A selection over two pages is two highlights, for the same note.
       if (id == null) {
-        id = _notes.addFrom(mark, title: chosen.title)?.id;
+        id = _notes
+            .addFrom(mark, title: chosen.title, isTheme: chosen.isTheme)
+            ?.id;
         if (id == null) return;
       } else {
         _notes.cite(id, mark);
       }
     }
-    if (isNew && _canOpenNotes) return _openNote(id!);
+    // A new theme needs no words yet, so the user stays in the book.
+    if (isNew && !chosen.isTheme && _canOpenNotes) return _openNote(id!);
     _engine.focus();
     setState(
       () => _linked = (id: id!, name: _notes.entry(id)?.name ?? chosen.title),

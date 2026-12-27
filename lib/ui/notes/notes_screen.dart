@@ -8,10 +8,13 @@ import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_words.dart';
 import '../../features/zettels/notes_controller.dart';
+import '../graph/graph_place.dart';
+import '../graph/graph_view.dart';
 import '../library/book_list.dart';
 import '../widgets/line_field.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
+import 'note_chooser.dart';
 import 'note_page.dart';
 
 /// All notes, and one of them at a time.
@@ -68,11 +71,16 @@ class _NotesScreenState extends State<NotesScreen> {
   String? _message;
   Timer? _rest;
 
+  /// Whether the notes are shown as a graph while none is open.
+  bool _isGraph = false;
+  final _graph = GraphPlace();
+
   NotesController get _notes => widget.notes;
 
   @override
   void dispose() {
     _rest?.cancel();
+    _graph.dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -88,13 +96,35 @@ class _NotesScreenState extends State<NotesScreen> {
 
   void _back() => setState(() {
     _message = null;
-    if (_path.isNotEmpty) _path.removeLast();
+    if (_path.isNotEmpty) {
+      _path.removeLast();
+    } else if (_graph.theme != null) {
+      _graph.showAll();
+    } else {
+      _isGraph = false;
+    }
   });
 
   void _showAll() => setState(() {
     _message = null;
     _path.clear();
+    _isGraph = false;
   });
+
+  void _showGraph({required bool isList}) => setState(() {
+    _message = null;
+    _path.clear();
+    _isGraph = true;
+    _graph.showList(isList);
+  });
+
+  /// Opens the theme the user names, which is made if there is none yet.
+  Future<void> _newTheme() async {
+    final chosen = await chooseTheme(context, _notes);
+    if (chosen == null || !mounted) return;
+    final id = chosen.id ?? _notes.addTheme(chosen.title)?.id;
+    if (id != null) _graph.openTheme(id);
+  }
 
   void _find() {
     _showAll();
@@ -105,11 +135,16 @@ class _NotesScreenState extends State<NotesScreen> {
 
   void _onDeleted() {
     _back();
+    _onRemoved();
+  }
+
+  void _onRemoved() {
     _rest?.cancel();
     _rest = Timer(Motion.undoRest, _notes.forgetDeleted);
   }
 
   void _undo() {
+    if (_notes.removed != null) return _notes.undoRemoval();
     final id = _notes.deleted?.id;
     _notes.undoDelete();
     if (id != null && _notes.entry(id) != null) _open(id);
@@ -123,8 +158,8 @@ class _NotesScreenState extends State<NotesScreen> {
     if (message != null && mounted) setState(() => _message = message);
   }
 
-  Future<void> _openPassage(CitedPassage passage) async {
-    final isOpen = await widget.onOpenPassage(passage, _path.last.id!);
+  Future<void> _openPassage(CitedPassage passage, String noteId) async {
+    final isOpen = await widget.onOpenPassage(passage, noteId);
     if (isOpen || !mounted) return;
     setState(() => _message = 'This book cannot be opened on this device yet.');
   }
@@ -138,7 +173,9 @@ class _NotesScreenState extends State<NotesScreen> {
     SingleActivator command(LogicalKeyboardKey key) =>
         SingleActivator(key, control: !isApple, meta: isApple);
     return PopScope(
-      canPop: _path.isEmpty || widget.openId != null && _path.length == 1,
+      canPop:
+          _path.isEmpty && !_isGraph ||
+          widget.openId != null && _path.length == 1,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -196,7 +233,16 @@ class _NotesScreenState extends State<NotesScreen> {
             child: open == null
                 ? Padding(
                     padding: EdgeInsets.symmetric(horizontal: side),
-                    child: _list(context, isNarrow: isNarrow),
+                    child: _isGraph
+                        ? GraphView(
+                            notes: _notes,
+                            place: _graph,
+                            onNewTheme: _newTheme,
+                            onOpenNote: _open,
+                            onOpenPassage: _openPassage,
+                            onRemoved: _onRemoved,
+                          )
+                        : _list(context, isNarrow: isNarrow),
                   )
                 : SingleChildScrollView(
                     key: ObjectKey(open),
@@ -215,7 +261,8 @@ class _NotesScreenState extends State<NotesScreen> {
                           notes: _notes,
                           id: open.id,
                           onOpenNote: _open,
-                          onOpenPassage: _openPassage,
+                          onOpenPassage: (passage) =>
+                              _openPassage(passage, open.id!),
                           onOpenAddress: widget.onOpenAddress,
                           onDeleted: _onDeleted,
                           onCreated: (id) => open.id = id,
@@ -254,7 +301,8 @@ class _NotesScreenState extends State<NotesScreen> {
       hint: 'search notes',
       onChanged: (_) => setState(() {}),
     );
-    final isList = _path.isEmpty;
+    final isGraph = _path.isEmpty && _isGraph;
+    final isList = _path.isEmpty && !_isGraph;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -277,7 +325,30 @@ class _NotesScreenState extends State<NotesScreen> {
               children: [
                 if (isList && !isNarrow)
                   SizedBox(width: LibraryMetrics.searchWidth, child: field),
-                word('new note', () => _open(null)),
+                if (isGraph) ...[
+                  ListenableBuilder(
+                    listenable: _graph,
+                    builder: (context, _) => Wrap(
+                      spacing: LibraryMetrics.actionGap,
+                      children: [
+                        word(
+                          'list',
+                          () => _showGraph(isList: true),
+                          isCurrent: _graph.isList,
+                        ),
+                        word(
+                          'graph',
+                          () => _showGraph(isList: false),
+                          isCurrent: !_graph.isList,
+                        ),
+                      ],
+                    ),
+                  ),
+                  word('new theme', _newTheme),
+                ] else ...[
+                  if (isList) word('graph', () => _showGraph(isList: false)),
+                  word('new note', () => _open(null)),
+                ],
                 if (widget.onExport != null && isList && _notes.all.isNotEmpty)
                   word('export', _export),
               ],
@@ -342,7 +413,7 @@ class _NotesScreenState extends State<NotesScreen> {
         ? 'This could not be saved. The disk may be full.'
         : isDeleted
         ? 'Note deleted.'
-        : _message;
+        : _notes.removed?.message ?? _message;
     if (text == null) return null;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -355,7 +426,7 @@ class _NotesScreenState extends State<NotesScreen> {
             style: AppType.hint.copyWith(color: AppColors.of(context).inkSoft),
           ),
         ),
-        if (isDeleted && !_notes.hasFailed)
+        if ((isDeleted || _notes.removed != null) && !_notes.hasFailed)
           WordButton('undo', onPressed: _undo, minHeight: Targets.action),
       ],
     );
