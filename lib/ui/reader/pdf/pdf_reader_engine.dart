@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../data/annotation.dart';
+import '../../../data/book_text.dart';
 import '../../../data/ink.dart';
 import '../../../data/reading_position.dart';
 import '../../../design/tokens.dart';
@@ -39,7 +40,7 @@ class PdfReaderEngine implements ReaderEngine {
     _search.addListener(_onFound);
   }
 
-  final ReadingPosition? start;
+  final PdfPosition? start;
 
   /// Opens a web address from the book, which the user pressed.
   final void Function(Uri address) onOpenLink;
@@ -88,8 +89,8 @@ class PdfReaderEngine implements ReaderEngine {
 
   /// The entries that lead somewhere, by page.
   List<ContentsEntry> _targets = const [];
-  final _back = <ReadingPosition>[];
-  ReadingPosition? _position;
+  final _back = <PdfPosition>[];
+  PdfPosition? _position;
 
   /// The entry last pressed, and how far the book was scrolled then. Near the
   /// end of a book an entry cannot reach the top of the window, so its place
@@ -99,6 +100,18 @@ class PdfReaderEngine implements ReaderEngine {
   bool _isReady = false;
   bool _isUpdating = false;
   bool _isDisposed = false;
+
+  /// The anchors of a PDF name their page themselves.
+  @override
+  final ValueNotifier<Map<String, int?>> markPages = ValueNotifier(const {});
+
+  @override
+  ValueListenable<BookText>? get text => null;
+  @override
+  void setText(BookText _) {}
+
+  @override
+  bool get canDraw => true;
 
   @override
   ReadingPosition? get position => _position;
@@ -346,7 +359,7 @@ class PdfReaderEngine implements ReaderEngine {
     if (!_controller.isReady) return;
     final (index, y) = _pageAt(_top + _windowHeight / 2);
     final isNormal = (_zoom - 1).abs() < 0.01;
-    _position = ReadingPosition(
+    _position = PdfPosition(
       pageIndex: index,
       y: y,
       zoom: isNormal ? null : _zoom,
@@ -418,7 +431,7 @@ class PdfReaderEngine implements ReaderEngine {
     );
   }
 
-  void _restore(ReadingPosition position) {
+  void _restore(PdfPosition position) {
     final index = math.min(position.pageIndex, _controller.pageCount - 1);
     _zoomTo(position.zoom ?? 1);
     _show(index, position.y, below: _controller.viewSize.height / 2);
@@ -729,7 +742,7 @@ class PdfReaderEngine implements ReaderEngine {
     Annotation? found;
     var size = double.infinity;
     for (final mark in _marks[index] ?? const <Annotation>[]) {
-      final rects = mark.anchor!.rects;
+      final rects = mark.pdfAnchor!.rects;
       final isHit = mark.kind == AnnotationKind.ink
           ? _inkPlace(mark, page, on).contains(position)
           : rects.any((rect) => page.show(rect, on).contains(position));
@@ -757,7 +770,7 @@ class PdfReaderEngine implements ReaderEngine {
   void showMarks(List<Annotation> marks) {
     final byPage = <int, List<Annotation>>{};
     for (final mark in marks) {
-      if (mark.anchor case final anchor?) {
+      if (mark.pdfAnchor case final anchor?) {
         (byPage[anchor.pageIndex] ??= []).add(mark);
       }
     }
@@ -777,7 +790,7 @@ class PdfReaderEngine implements ReaderEngine {
 
   @override
   Future<void> goToMark(Annotation mark, {bool isPressed = true}) async {
-    final anchor = mark.anchor;
+    final anchor = mark.pdfAnchor;
     if (!_isReady ||
         anchor == null ||
         anchor.pageIndex >= _controller.pageCount) {
@@ -809,12 +822,13 @@ class PdfReaderEngine implements ReaderEngine {
     if (!_controller.isReady) return null;
     final anchors = switch (target) {
       SelectedWords(:final passages) => [
-        for (final passage in passages) passage.anchor,
+        for (final passage in passages)
+          if (passage.anchor case final PdfAnchor anchor) anchor,
       ],
       PressedMark(:final id) => [
         for (final marks in _marks.values)
           for (final mark in marks)
-            if (mark.id == id) mark.anchor!,
+            if (mark.id == id) mark.pdfAnchor!,
       ],
     };
     Rect? all;
@@ -873,7 +887,7 @@ class PdfReaderEngine implements ReaderEngine {
       final wash = Paint()
         ..blendMode = isDark ? BlendMode.srcOver : BlendMode.modulate
         ..color = colors.markWashes.of(mark.color ?? HighlightColor.ochre);
-      for (final rect in mark.anchor!.rects) {
+      for (final rect in mark.pdfAnchor!.rects) {
         final place = page.show(rect, on);
         // Boxes around letters are tight, which looks mean.
         final room = place.shortestSide * ReaderMetrics.markRoom;
@@ -883,7 +897,7 @@ class PdfReaderEngine implements ReaderEngine {
       final line = Paint()
         ..color = colors.accent
         ..strokeWidth = LibraryMetrics.hairline / _zoom;
-      for (final rect in mark.anchor!.rects) {
+      for (final rect in mark.pdfAnchor!.rects) {
         final place = page.show(rect, on);
         canvas.drawLine(place.bottomLeft, place.bottomRight, line);
       }
@@ -1058,7 +1072,7 @@ class PdfReaderEngine implements ReaderEngine {
 
   /// A dot or a flat line needs room to be pressed.
   Rect _inkPlace(Annotation mark, PdfPage page, Rect on) => page
-      .show(mark.anchor!.rects.firstOrNull ?? Rect.zero, on)
+      .show(mark.pdfAnchor!.rects.firstOrNull ?? Rect.zero, on)
       .inflate(Space.xs);
 
   void _paintLive(Canvas canvas, AppColors colors) {
@@ -1121,6 +1135,7 @@ class PdfReaderEngine implements ReaderEngine {
       backPage,
       findState,
       target,
+      markPages,
     ]) {
       notifier.dispose();
     }

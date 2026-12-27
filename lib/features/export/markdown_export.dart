@@ -3,6 +3,9 @@ import '../../data/book.dart';
 import 'linked_notes_export.dart';
 
 /// Everything marked in [book] as Markdown, in the order of its pages.
+///
+/// The marks of an e-book stand in the order of its words, without pages: only
+/// the open book can count them.
 String notesAsMarkdown(Book book, List<Annotation> marks) {
   final placed = [
     for (final mark in marks)
@@ -17,9 +20,9 @@ String notesAsMarkdown(Book book, List<Annotation> marks) {
   if (facts.isNotEmpty) out.write('\n${_plain(facts)}\n');
   int? page;
   for (final mark in placed) {
-    if (mark.anchor!.pageIndex != page) {
-      page = mark.anchor!.pageIndex;
-      out.write('\n## Page ${page + 1}\n');
+    if (mark.anchor case PdfAnchor(:final pageIndex) when pageIndex != page) {
+      page = pageIndex;
+      out.write('\n## Page ${pageIndex + 1}\n');
     }
     _write(out, mark);
   }
@@ -31,11 +34,18 @@ String notesAsMarkdown(Book book, List<Annotation> marks) {
 }
 
 int _byPlace(Annotation a, Annotation b) {
-  final byPage = a.anchor!.pageIndex.compareTo(b.anchor!.pageIndex);
-  if (byPage != 0) return byPage;
-  double top(Annotation mark) => mark.anchor!.rects.firstOrNull?.top ?? 0;
-  final byTop = top(a).compareTo(top(b));
-  return byTop != 0 ? byTop : a.id.compareTo(b.id);
+  double top(PdfAnchor anchor) => anchor.rects.firstOrNull?.top ?? 0;
+  final order = switch ((a.anchor, b.anchor)) {
+    (final PdfAnchor a, final PdfAnchor b) when a.pageIndex != b.pageIndex =>
+      a.pageIndex.compareTo(b.pageIndex),
+    (final PdfAnchor a, final PdfAnchor b) => top(a).compareTo(top(b)),
+    (EpubAnchor(cfi: final a), EpubAnchor(cfi: final b)) => EpubAnchor.compare(
+      a,
+      b,
+    ),
+    _ => 0,
+  };
+  return order != 0 ? order : a.id.compareTo(b.id);
 }
 
 void _write(StringBuffer out, Annotation mark) {

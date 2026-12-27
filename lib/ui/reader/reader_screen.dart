@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/annotation.dart';
+import '../../data/book.dart';
+import '../../data/book_text.dart';
 import '../../data/reading_position.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
@@ -21,12 +23,15 @@ import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 import 'ask_dialog.dart';
 import 'contents_pane.dart';
+import 'ebook/book_page.dart';
+import 'ebook/ebook_reader_engine.dart';
 import 'mark_sheet.dart';
 import 'mark_words.dart';
 import 'notes_pane.dart';
 import 'pdf/pdf_reader_engine.dart';
 import 'reader_engine.dart';
 import 'reader_scroll_bar.dart';
+import 'text_panel.dart';
 
 /// Opens an address in the system browser.
 Future<void> openInBrowser(Uri address) async {
@@ -52,10 +57,14 @@ class ReaderScreen extends StatefulWidget {
     this.noteId,
     this.backWord = 'library',
     this.onOpenAddress = openInBrowser,
+    this.openPage = WebBookPage.new,
   });
 
   final ReadingSession session;
   final ValueChanged<Uri> onOpenAddress;
+
+  /// Makes the page that shows an e-book.
+  final BookPage Function() openPage;
 
   /// Opens a linked note where there is no room beside the page, and returns
   /// the passage the user went to from it, if any. One in another book closes
@@ -83,6 +92,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _hasContents = false;
   bool _hasNotes = false;
   bool _isPenOut = false;
+
+  /// The words that change the text of an e-book are shown.
+  bool _hasTextWords = false;
 
   /// The annotation whose note is being written.
   String? _editing;
@@ -171,19 +183,63 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _openBook(ReadingPosition? start) {
     _passwordTries = 0;
-    _engine = PdfReaderEngine(
-      file: widget.session.file,
-      start: start,
-      askPassword: _askPassword,
-      onOpenLink: _openAddress,
-      onStroke: (page, stroke, start, end) =>
-          _marks.addStroke(page, stroke, start: start, end: end),
-      onErase: _marks.keepStrokes,
-    )..isPenOut = _isPenOut;
+    _engine = switch (widget.session.book.format) {
+      BookFormat.pdf => PdfReaderEngine(
+        file: widget.session.file,
+        start: switch (start) {
+          final PdfPosition start => start,
+          _ => null,
+        },
+        askPassword: _askPassword,
+        onOpenLink: _openAddress,
+        onStroke: (page, stroke, start, end) =>
+            _marks.addStroke(page, stroke, start: start, end: end),
+        onErase: _marks.keepStrokes,
+      )..isPenOut = _isPenOut,
+      BookFormat.epub ||
+      BookFormat.mobi ||
+      BookFormat.azw3 => EbookReaderEngine(
+        file: widget.session.file,
+        start: start,
+        text: _text,
+        onOpenLink: _openAddress,
+        onKey: _onPageKey,
+        onText: (text) {
+          _text = text;
+          _keepText(text);
+        },
+        page: widget.openPage(),
+      ),
+    };
+    _engine.markPages.addListener(_onPlaced);
     _engine.place.addListener(_onMoved);
     _engine.target.addListener(_onTarget);
     _engine.showMarks(_marks.all);
     _goToFirst();
+  }
+
+  late BookText _text = widget.session.text;
+
+  void _keepText(BookText text) {
+    try {
+      widget.session.onText?.call(text);
+    } on Exception {
+      // Such as a full disk. The book on the screen has the change anyway.
+    }
+  }
+
+  void _onPlaced() => setState(() {});
+
+  /// A key pressed in an e-book, whose page keeps them from the app.
+  bool _onPageKey(KeyPress press) {
+    for (final MapEntry(key: keys, value: act) in _shortcuts(
+      isPhone: _isPhone,
+    ).entries) {
+      if (!press.matches(keys)) continue;
+      act();
+      return true;
+    }
+    return false;
   }
 
   void _tryAgain() {
@@ -233,6 +289,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _onRested() {
     final isNeeded =
         _isFinding ||
+        _hasTextWords ||
         _isBarHeld ||
         _isOnWords ||
         _hasWordFocus ||
@@ -243,6 +300,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _onTap() {
+    if (_hasTextWords) return _toggleTextWords();
     if (_isAwake && !_isFinding) {
       _rest?.cancel();
       setState(() => _isAwake = false);
@@ -284,7 +342,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _ => const [],
   };
 
+  void _toggleTextWords() {
+    setState(() => _hasTextWords = !_hasTextWords);
+    _wake();
+  }
+
   void _togglePen() {
+    if (!_engine.canDraw) return;
     setState(() => _isPenOut = !_isPenOut);
     _engine
       ..isPenOut = _isPenOut
@@ -509,7 +573,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       context,
       label: 'Notes',
       builder: (context) => ListenableBuilder(
-        listenable: _marks,
+        listenable: Listenable.merge([_marks, _engine.markPages]),
         builder: (context, _) => NotesPane(
           marks: _marks.all,
           current: null,
@@ -522,6 +586,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           citing: _citing,
           onOpenNote: _openNote,
           inkPageAt: _engine.inkPageAt,
+          pages: _engine.markPages.value,
         ),
       ),
     );
@@ -607,6 +672,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
           shift: true,
         ): () =>
             _show(_marks.redo()),
+        if (_engine.target.value == null && _hasTextWords)
+          const SingleActivator(LogicalKeyboardKey.escape): _toggleTextWords,
         if (_engine.target.value == null && _isPenOut)
           const SingleActivator(LogicalKeyboardKey.escape): _togglePen,
         if (_engine.target.value != null) ...{
@@ -796,6 +863,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       citing: _citing,
                       onOpenNote: _openNote,
                       inkPageAt: _engine.inkPageAt,
+                      pages: _engine.markPages.value,
                     ),
                   ),
                 ),
@@ -849,6 +917,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ),
+        if (_engine.text case final text? when _hasTextWords)
+          Positioned(
+            left: isPhone ? 0 : null,
+            right: isPhone ? 0 : side + (hasNotes ? notesWidth : 0),
+            bottom: ReaderMetrics.footerHeight,
+            child: ValueListenableBuilder(
+              valueListenable: text,
+              builder: (context, text, _) =>
+                  TextPanel(text: text, onChanged: _engine.setText),
+            ),
+          ),
         if (_pressed case final mark? when isPhone)
           Positioned(
             left: 0,
@@ -866,6 +945,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onDelete: () => _delete(mark),
               onLink: _link,
               citing: _citing[mark.id] ?? const [],
+              pages: _engine.markPages.value,
               onOpenNote: _openNote,
             ),
           )
@@ -1007,20 +1087,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'notes',
               onPressed: () => _toggleNotes(isPhone: isPhone),
               minHeight: Targets.action,
-              alignment: Alignment.center,
+              alignment: _engine.canDraw
+                  ? Alignment.center
+                  : Alignment.centerRight,
               color: hasNotes ? colors.ink : colors.inkSoft,
               isUnderlined: hasNotes,
               isSelected: isPhone ? null : hasNotes,
             ),
-            WordButton(
-              'pen',
-              onPressed: _togglePen,
-              minHeight: Targets.action,
-              alignment: Alignment.centerRight,
-              color: _isPenOut ? colors.ink : colors.inkSoft,
-              isUnderlined: _isPenOut,
-              isSelected: _isPenOut,
-            ),
+            if (_engine.canDraw)
+              WordButton(
+                'pen',
+                onPressed: _togglePen,
+                minHeight: Targets.action,
+                alignment: Alignment.centerRight,
+                color: _isPenOut ? colors.ink : colors.inkSoft,
+                isUnderlined: _isPenOut,
+                isSelected: _isPenOut,
+              ),
           ],
         ),
       ),
@@ -1160,11 +1243,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         if (!isPhone) ...[
                           word('smaller', _engine.zoomOut),
                           word('larger', _engine.zoomIn),
-                          if (place.isWholePage)
-                            word('full width', _engine.showFullWidth)
-                          else
-                            word('whole page', _engine.showWholePage),
+                          if (_engine.text == null)
+                            place.isWholePage
+                                ? word('full width', _engine.showFullWidth)
+                                : word('whole page', _engine.showWholePage),
                         ],
+                        if (_engine.text != null)
+                          WordButton(
+                            'text',
+                            onPressed: _toggleTextWords,
+                            minHeight: Targets.action,
+                            color: _hasTextWords ? colors.ink : colors.inkSoft,
+                            isUnderlined: _hasTextWords,
+                            isSelected: _hasTextWords,
+                          ),
                         Text('${(part * 100).round()}%', style: mono),
                       ],
                     ),

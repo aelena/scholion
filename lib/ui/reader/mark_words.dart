@@ -36,18 +36,24 @@ class CitingWords extends StatelessWidget {
   );
 }
 
-/// `ochre, p. 204`
-String placeLabel(Annotation mark) => [
+/// `ochre, p. 204`. The page of a mark in an e-book comes from [pages], and is
+/// left out until it is known.
+String placeLabel(Annotation mark, Map<String, int?> pages) => [
   switch (mark.kind) {
     AnnotationKind.highlight => mark.colorName ?? HighlightColor.ochre.name,
     AnnotationKind.note => 'note',
     AnnotationKind.ink => 'pen',
   },
   switch (mark.anchor) {
-    final anchor? => 'p. ${anchor.pageIndex + 1}',
+    PdfAnchor(:final pageIndex) => 'p. ${pageIndex + 1}',
+    EpubAnchor() when !pages.containsKey(mark.id) => null,
+    EpubAnchor() => switch (pages[mark.id]) {
+      final page? => 'p. $page',
+      null => 'unplaced',
+    },
     null => 'unplaced',
   },
-].join(', ');
+].nonNulls.join(', ');
 
 /// The four highlight colours, as small circles.
 class ColorDots extends StatelessWidget {
