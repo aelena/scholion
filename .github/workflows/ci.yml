@@ -71,7 +71,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       # File names, locks and SQLite behave differently here than on Linux.
-      - run: flutter test test/data test/features
+      # One file at a time: some of them measure time, which the others, such as
+      # the large graph, would take from them.
+      - run: flutter test --concurrency=1 test/data test/features
       # On its own: drawing pages would slow the import that is timed above.
       - run: flutter test test/reader/reader_screen_test.dart
       # The running app: import a PDF, read it, leave and come back.
