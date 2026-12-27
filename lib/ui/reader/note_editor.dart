@@ -29,7 +29,9 @@ class NoteEditor extends StatefulWidget {
 }
 
 class _NoteEditorState extends State<NoteEditor> {
-  late final _text = TextEditingController(text: widget.note);
+  late final _text = TextEditingController(text: widget.note)
+    ..selection = TextSelection.collapsed(offset: widget.note.length);
+  final _focus = FocusNode();
   late final AppLifecycleListener _lifecycle;
   late String _kept = widget.note;
   Timer? _pause;
@@ -37,6 +39,8 @@ class _NoteEditorState extends State<NoteEditor> {
   @override
   void initState() {
     super.initState();
+    // Autofocus would leave it with the page, which has it already.
+    _focus.requestFocus();
     // The window may be closed from here, without this widget being told.
     _lifecycle = AppLifecycleListener(onInactive: _keep, onHide: _keep);
   }
@@ -51,6 +55,7 @@ class _NoteEditorState extends State<NoteEditor> {
       scheduleMicrotask(() => onChanged(last));
     }
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -86,8 +91,8 @@ class _NoteEditorState extends State<NoteEditor> {
         children: [
           LineField(
             controller: _text,
-            hint: 'write a note',
-            autofocus: true,
+            hint: 'your own thoughts, or a link',
+            focusNode: _focus,
             isMultiline: true,
             onChanged: _onTyped,
           ),

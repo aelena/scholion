@@ -19,7 +19,13 @@ const _colors = (
     HighlightColor.slate: Color(0xFFAEBCCB),
     HighlightColor.rose: Color(0xFFDCB3AA),
   },
-  ink: Color(0xFF2F4560),
+  pens: {
+    PenColor.ink: Color(0xFF2F4560),
+    PenColor.slate: Color(0xFF2C6FB0),
+    PenColor.sage: Color(0xFF47713A),
+    PenColor.ochre: Color(0xFF96610A),
+    PenColor.rose: Color(0xFFB03A3A),
+  },
 );
 
 void main() {
@@ -128,9 +134,9 @@ void main() {
       );
       final seen = await look(target);
       expectColor(seen(90, 260), _colors.marks[HighlightColor.ochre]!);
-      expectColor(seen(250, 300), _colors.ink);
-      expectColor(seen(202, 300), _colors.ink);
-      expectColor(seen(100, 400), _colors.ink);
+      expectColor(seen(250, 300), _colors.pens[PenColor.ink]!);
+      expectColor(seen(202, 300), _colors.pens[PenColor.ink]!);
+      expectColor(seen(100, 400), _colors.pens[PenColor.ink]!);
       for (final (x, y) in [(90.0, 240.0), (250.0, 310.0), (320.0, 300.0)]) {
         expectColor(seen(x, y), const Color(0xFFFFFFFF));
       }
@@ -140,6 +146,44 @@ void main() {
       }
     });
   }
+
+  test('each stroke keeps its colour and width', () async {
+    final source = write('book.pdf', const PlacedPdf().build());
+    final target = File('${folder.path}/copy.pdf');
+    Offset place(double x, double y) {
+      final (across, down) = const PlacedPdf().stored(x, y);
+      return Offset(across, down);
+    }
+
+    InkStroke stroke(double y, PenColor color, double width) => InkStroke(
+      points: [
+        for (final x in [200.0, 250.0, 300.0])
+          (x: place(x, y).dx, y: place(x, y).dy, pressure: 0.5, millis: 0),
+      ],
+      color: color.name,
+      width: width,
+    );
+    final drawn = Annotation.ink(
+      bookId: 'bk_1',
+      pageIndex: 0,
+      strokes: [
+        stroke(300, PenColor.rose, Pen.thickest),
+        stroke(330, PenColor.slate, InkStroke.normalWidth),
+      ],
+      now: now,
+    );
+    await exportPdf(
+      source: source,
+      target: target,
+      marks: [drawn],
+      colors: _colors,
+    );
+    final seen = await look(target);
+    expectColor(seen(250, 300), _colors.pens[PenColor.rose]!);
+    expectColor(seen(250, 302), _colors.pens[PenColor.rose]!);
+    expectColor(seen(250, 330), _colors.pens[PenColor.slate]!);
+    expectColor(seen(250, 332.5), const Color(0xFFFFFFFF));
+  });
 
   test('what cannot be placed is counted', () async {
     final source = write('book.pdf', const PlacedPdf().build());

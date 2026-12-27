@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
+import '../../data/ink.dart';
 import '../../design/tokens.dart';
 import '../../data/note_text.dart';
 import '../widgets/pressable.dart';
@@ -36,6 +37,14 @@ class CitingWords extends StatelessWidget {
   );
 }
 
+/// Whether something is written on [mark] that can go without it.
+bool hasNoteOnIt(Annotation mark) =>
+    mark.note != null && mark.kind != AnnotationKind.note;
+
+/// What deletes all of [mark]. Beside `delete note` it has to say more.
+String deleteWord(Annotation mark) =>
+    hasNoteOnIt(mark) ? 'delete ${mark.kind.name}' : 'delete';
+
 /// `ochre, p. 204`
 String placeLabel(Annotation mark) => [
   switch (mark.kind) {
@@ -49,14 +58,56 @@ String placeLabel(Annotation mark) => [
   },
 ].join(', ');
 
-/// The four highlight colours, as small circles.
-class ColorDots extends StatelessWidget {
-  const ColorDots({super.key, required this.onChosen, this.current});
+/// The colours to choose from, as small circles.
+class ColorDots<T extends Enum> extends StatelessWidget {
+  const ColorDots({
+    super.key,
+    required this.values,
+    required this.colorOf,
+    required this.onChosen,
+    this.current,
+    required this.label,
+    this.width,
+  });
 
-  final ValueChanged<HighlightColor> onChosen;
+  /// The colours of a highlight.
+  static Widget marks({
+    required ValueChanged<HighlightColor> onChosen,
+    HighlightColor? current,
+  }) => ColorDots(
+    values: HighlightColor.values,
+    colorOf: (colors, color) => colors.marks.of(color),
+    onChosen: onChosen,
+    current: current,
+    label: current == null ? 'Highlight in' : 'Change to',
+  );
 
-  /// The colour a highlight has now, which gets a ring.
-  final HighlightColor? current;
+  /// The colours of the pen.
+  static Widget pens({
+    required ValueChanged<PenColor> onChosen,
+    PenColor? current,
+    double? width,
+  }) => ColorDots(
+    values: PenColor.values,
+    colorOf: (colors, color) => colors.pens.of(color),
+    onChosen: onChosen,
+    current: current,
+    label: 'Write in',
+    width: width,
+  );
+
+  final List<T> values;
+  final Color Function(AppColors colors, T color) colorOf;
+  final ValueChanged<T> onChosen;
+
+  /// The colour in use now, which gets a ring.
+  final T? current;
+
+  /// What a screen reader says before the name of the colour.
+  final String label;
+
+  /// The room for each. Null for the usual.
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
@@ -64,16 +115,14 @@ class ColorDots extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final color in HighlightColor.values)
+        for (final color in values)
           Semantics(
-            label: current == null
-                ? 'Highlight in ${color.name}'
-                : 'Change to ${color.name}',
+            label: '$label ${color.name}',
             child: Pressable(
               onPressed: () => onChosen(color),
               isSelected: current == null ? null : color == current,
               builder: (context, isHovered) => SizedBox(
-                width: ReaderMetrics.swatchTarget,
+                width: width ?? ReaderMetrics.swatchTarget,
                 height: Targets.action,
                 child: Center(
                   child: Container(
@@ -92,7 +141,7 @@ class ColorDots extends StatelessWidget {
                       height: ReaderMetrics.swatch,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: colors.marks.of(color),
+                        color: colorOf(colors, color),
                       ),
                     ),
                   ),
@@ -110,16 +159,14 @@ class MarkMenu extends StatelessWidget {
   const MarkMenu({
     super.key,
     required this.words,
-    this.onColor,
-    this.currentColor,
+    this.dots,
     this.isPhone = false,
   });
 
   final List<MarkWord> words;
 
   /// Null when there is nothing to colour.
-  final ValueChanged<HighlightColor>? onColor;
-  final HighlightColor? currentColor;
+  final Widget? dots;
   final bool isPhone;
 
   @override
@@ -146,8 +193,7 @@ class MarkMenu extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: isPhone ? Space.m : ReaderMetrics.menuGap,
             children: [
-              if (onColor case final onColor?)
-                ColorDots(onChosen: onColor, current: currentColor),
+              ?dots,
               // Together, so that a phone never moves only the last one down.
               Wrap(
                 spacing: isPhone ? Space.m : ReaderMetrics.menuGap,

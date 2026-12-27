@@ -13,7 +13,10 @@ import '../../data/ink.dart';
 import '../../data/ink_line.dart';
 
 /// The colours of an exported PDF, whatever theme the app has.
-typedef ExportColors = ({Map<HighlightColor, Color> marks, Color ink});
+typedef ExportColors = ({
+  Map<HighlightColor, Color> marks,
+  Map<PenColor, Color> pens,
+});
 
 /// The user closed the question for the password.
 class ExportCancelled implements Exception {
@@ -54,6 +57,9 @@ Future<int> exportPdf({
   try {
     final runner = PdfrxEntryFunctions.instance as PdfrxCooperativeTaskRunner;
     final unread = marks.where((mark) => mark.anchor == null).length;
+    final pens = [
+      for (final pen in PenColor.values) colors.pens[pen]!.toARGB32(),
+    ];
     final leftOut = await runner.computeCooperativeTask(_Draw.new, <_Mark>[
       for (final mark in marks)
         if (mark.anchor case final anchor?)
@@ -63,11 +69,8 @@ Future<int> exportPdf({
             lines: mark.kind == AnnotationKind.ink ? const [] : anchor.rects,
             ink: mark.ink,
             note: mark.note,
-            color:
-                (mark.kind == AnnotationKind.ink
-                        ? colors.ink
-                        : colors.marks[mark.color ?? HighlightColor.ochre]!)
-                    .toARGB32(),
+            color: colors.marks[mark.color ?? HighlightColor.ochre]!.toARGB32(),
+            pens: pens,
           ),
     ], document: document);
     final output = await target.open(mode: FileMode.writeOnly);
@@ -92,6 +95,9 @@ typedef _Mark = ({
   Uint8List? ink,
   String? note,
   int color,
+
+  /// By the index of [PenColor].
+  List<int> pens,
 });
 
 /// Runs where all of the app's PDF work happens, one page at a time, so that an
@@ -170,13 +176,13 @@ class _PageWriter {
       _pdf.FPDFAnnot_SetFlags(annotation, FPDF_ANNOT_FLAG_PRINT);
       _setText(annotation, 'NM', mark.id);
       if (mark.note case final note?) _setText(annotation, 'Contents', note);
-      final color = Color(mark.color);
       if (strokes == null) {
-        _setColor(annotation, color);
+        _setColor(annotation, Color(mark.color));
         _highlight(annotation, mark.lines);
       } else {
-        _setColor(annotation, color);
-        _draw(annotation, strokes, color);
+        // An annotation has one colour, for programs that draw it themselves.
+        _setColor(annotation, Color(mark.pens[strokes.first.penColor.index]));
+        _draw(annotation, strokes, mark.pens);
       }
       return true;
     } finally {
@@ -257,10 +263,14 @@ class _PageWriter {
     _setRect(annotation, all!);
   }
 
-  /// A PDF line has one width. Pieces of nearly the same width are drawn
+  /// A PDF line has one colour and one width. Pieces of nearly the same width are drawn
   /// together, and their round ends hide where the width changes.
-  void _draw(FPDF_ANNOTATION annotation, List<InkStroke> strokes, Color color) {
-    final pieces = <int, List<List<Offset>>>{};
+  void _draw(
+    FPDF_ANNOTATION annotation,
+    List<InkStroke> strokes,
+    List<int> pens,
+  ) {
+    final pieces = <(PenColor, int), List<List<Offset>>>{};
     Rect? all;
     for (final stroke in strokes) {
       final line = [
@@ -269,6 +279,7 @@ class _PageWriter {
       ];
       if (line.isEmpty) continue;
       _addPoints(annotation, line);
+      final color = stroke.penColor;
       int? last;
       for (var i = 0; i < line.length; i++) {
         final (at, radius) = line[i];
@@ -277,17 +288,17 @@ class _PageWriter {
         final step = (math.log(math.max(radius, _thinnest)) / _widthStep)
             .round();
         if (step == last) {
-          pieces[step]!.last.add(at);
+          pieces[(color, step)]!.last.add(at);
         } else {
-          (pieces[step] ??= []).add([if (i > 0) line[i - 1].$1, at]);
+          (pieces[(color, step)] ??= []).add([if (i > 0) line[i - 1].$1, at]);
           last = step;
         }
       }
     }
     if (all == null) return;
     _setRect(annotation, all);
-    final (r, g, b) = _bytes(color);
-    for (final MapEntry(key: step, value: lines) in pieces.entries) {
+    for (final MapEntry(key: (color, step), value: lines) in pieces.entries) {
+      final (r, g, b) = _bytes(Color(pens[color.index]));
       final path = _pdf.FPDFPageObj_CreateNewPath(
         lines.first.first.dx,
         lines.first.first.dy,

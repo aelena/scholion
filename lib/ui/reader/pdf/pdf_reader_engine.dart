@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show Vertices;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -893,6 +892,9 @@ class PdfReaderEngine implements ReaderEngine {
   // The pen.
 
   @override
+  Pen pen = const Pen();
+
+  @override
   bool get isPenOut => _isPenOut;
   bool _isPenOut = false;
 
@@ -937,7 +939,7 @@ class PdfReaderEngine implements ReaderEngine {
       _erase(event);
       return;
     }
-    _drawing = StrokeInProgress(place.$1, event.timeStamp);
+    _drawing = StrokeInProgress(place.$1, event.timeStamp, pen);
     _addPoint(event);
   }
 
@@ -1027,7 +1029,7 @@ class PdfReaderEngine implements ReaderEngine {
     return _inks[mark.id] = (
       payload: payload,
       strokes: strokes,
-      mesh: strokes == null ? null : inkMesh(strokes, page.aspect),
+      mesh: strokes == null ? null : InkMesh(strokes, page.aspect),
     );
   }
 
@@ -1051,9 +1053,8 @@ class PdfReaderEngine implements ReaderEngine {
     if (mesh == null) return;
     canvas.save();
     page.turnCanvas(canvas, on);
-    canvas
-      ..drawVertices(mesh, BlendMode.dst, Paint()..color = colors.penInk)
-      ..restore();
+    mesh.paint(canvas, colors.pens);
+    canvas.restore();
   }
 
   /// A dot or a flat line needs room to be pressed.
@@ -1066,8 +1067,7 @@ class PdfReaderEngine implements ReaderEngine {
     if (drawing == null || !_controller.isReady) return;
     final page = _controller.pages[drawing.pageIndex];
     final on = _controller.layout.pageLayouts[drawing.pageIndex];
-    final mesh = inkMesh([drawing.stroke], page.aspect);
-    if (mesh == null) return;
+    final mesh = InkMesh([drawing.stroke], page.aspect);
     canvas.save();
     page.turnCanvas(
       canvas,
@@ -1076,9 +1076,8 @@ class PdfReaderEngine implements ReaderEngine {
         _controller.documentToLocal(on.bottomRight),
       ),
     );
-    canvas
-      ..drawVertices(mesh, BlendMode.dst, Paint()..color = colors.penInk)
-      ..restore();
+    mesh.paint(canvas, colors.pens);
+    canvas.restore();
     mesh.dispose();
   }
 
@@ -1127,7 +1126,7 @@ class PdfReaderEngine implements ReaderEngine {
   }
 }
 
-typedef _Ink = ({Uint8List payload, List<InkStroke>? strokes, Vertices? mesh});
+typedef _Ink = ({Uint8List payload, List<InkStroke>? strokes, InkMesh? mesh});
 
 class _Live extends ChangeNotifier {
   void changed() => notifyListeners();

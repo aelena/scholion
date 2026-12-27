@@ -10,6 +10,7 @@ import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/reading_position.dart';
 import 'package:scholion/ui/reader/ink_preview.dart';
 import 'package:scholion/ui/reader/mark_words.dart';
+import 'package:scholion/ui/reader/pen_tools.dart';
 
 import '../ui/library_harness.dart';
 import 'placed_pdf.dart';
@@ -242,6 +243,74 @@ void main() {
     expect(strokesOf(reader.annotations.all.single), hasLength(1));
   });
 
+  Finder dot(PenColor color) => find.byWidgetPredicate(
+    (widget) =>
+        widget is Semantics &&
+        widget.properties.label == 'Write in ${color.name}',
+  );
+
+  test('writes in the colour and width that were chosen', (reader) async {
+    await draw(reader, line);
+    await reader.wake();
+    await reader.tester.tap(dot(PenColor.rose));
+    await reader.settle();
+    expect(reader.keptPen!.color, PenColor.rose);
+    final slider = find.byType(PenWidthSlider);
+    await reader.tester.timedDrag(
+      slider,
+      const Offset(200, 0),
+      const Duration(milliseconds: 200),
+    );
+    await reader.settle();
+    expect(reader.keptPen!.width, closeTo(Pen.thickest, 1e-9));
+    await draw(reader, [for (final at in line) at + const Offset(0, 40)]);
+    final [first, second] = strokesOf(reader.annotations.all.single);
+    expect((first.color, first.width), ('ink', InkStroke.normalWidth));
+    expect(second.color, 'rose');
+    expect(second.width, closeTo(Pen.thickest, 1e-6));
+
+    await reader.tester.tapAt(
+      reader.tester.getTopLeft(slider) + const Offset(1, 20),
+    );
+    await reader.settle();
+    expect(reader.keptPen!.width, closeTo(Pen.thinnest, 1e-9));
+    await reader.press('pen');
+    expect(slider, findsNothing);
+  });
+
+  test('the slider listens to the keyboard', (reader) async {
+    Focus.of(
+      reader.tester.element(
+        find.descendant(
+          of: find.byType(PenWidthSlider),
+          matching: find.byType(GestureDetector),
+        ),
+      ),
+    ).requestFocus();
+    await reader.settle();
+    await reader.tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await reader.settle();
+    final thicker = reader.keptPen!.width;
+    expect(thicker, greaterThan(InkStroke.normalWidth));
+    await reader.tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await reader.settle();
+    expect(reader.keptPen!.width, closeTo(InkStroke.normalWidth, 1e-9));
+  });
+
+  test('pressed ink takes another colour, in one step', (reader) async {
+    await draw(reader, line);
+    await draw(reader, [for (final at in line) at + const Offset(0, 40)]);
+    await reader.press('pen');
+    await reader.pressPage(7, 150, 303);
+    await reader.tester.tap(dot(PenColor.sage));
+    await reader.settle();
+    Iterable<String> colors() =>
+        strokesOf(reader.annotations.all.single).map((stroke) => stroke.color);
+    expect(colors(), ['sage', 'sage']);
+    reader.annotations.undo();
+    expect(colors(), ['ink', 'ink']);
+  });
+
   test('leaving in the middle of a stroke keeps it', (reader) async {
     final pen = TestPointer(9, PointerDeviceKind.stylus);
     reader.tester.binding
@@ -296,6 +365,55 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
+    for (final (name, size) in [
+      ('pen_colours', const Size(1360, 900)),
+      ('pen_colours_phone', const Size(360, 780)),
+    ]) {
+      testWidgets('$name, ${brightness.name}', (tester) async {
+        final reader = ReaderRobot(tester, book);
+        await reader.open(
+          start: ReadingPosition(
+            pageIndex: 6,
+            y: size.width > 1000 ? 0.4 : 0.1,
+          ),
+          size: size,
+          brightness: brightness,
+          pixelRatio: 2,
+          pen: const Pen(color: PenColor.sage, width: 0.006),
+        );
+        // Each colour once, from the thinnest pen to the thickest.
+        for (final color in PenColor.values) {
+          final y = 280.0 + 22 * color.index;
+          reader.annotations.addStroke(
+            6,
+            InkStroke(
+              points: [
+                for (var i = 0; i < 60; i++)
+                  (
+                    x: (120 + i * 3) / SamplePdf.width,
+                    y: (y + 5 * math.sin(i / 3)) / SamplePdf.height,
+                    pressure: 0.4,
+                    millis: i * 4,
+                  ),
+              ],
+              color: color.name,
+              width:
+                  Pen.thinnest *
+                  math.pow(Pen.thickest / Pen.thinnest, color.index / 4),
+            ),
+            start: tick(),
+            end: tick(),
+          );
+        }
+        await reader.press('pen');
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/${name}_${brightness.name}.png'),
+        );
+        await reader.close();
+      }, variant: onWindows);
+    }
+
     final theme = brightness.name;
     testWidgets('writing, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);

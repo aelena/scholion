@@ -153,6 +153,17 @@ class AnnotationsController extends ChangeNotifier {
     );
   }
 
+  /// Gives a piece of ink another colour.
+  void setInkColor(String id, PenColor color) {
+    final strokes = switch (_byId[id]?.ink) {
+      final ink? => decodeInk(ink),
+      null => null,
+    };
+    if (strokes == null) return;
+    if (strokes.every((stroke) => stroke.color == color.name)) return;
+    keepStrokes(id, [for (final stroke in strokes) stroke.withColor(color)]);
+  }
+
   void endNote() => _done.lastOrNull?.notedId = null;
 
   bool delete(String id) {
