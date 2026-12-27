@@ -17,6 +17,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accent,
     required this.wash,
     required this.selection,
+    required this.dim,
   });
 
   final Color paper;
@@ -37,6 +38,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Behind selected text.
   final Color selection;
 
+  /// Laid over the page behind a dialog.
+  final Color dim;
+
   static const light = AppColors(
     paper: Color(0xFFF7F6F3),
     ink: Color(0xFF1C1B19),
@@ -47,6 +51,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accent: Color(0xFF8A4B2F),
     wash: Color(0xFFECD9A3),
     selection: Color(0xFFEAD2C5),
+    dim: Color(0x661C1B19),
   );
 
   static const dark = AppColors(
@@ -59,6 +64,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accent: Color(0xFFD09A78),
     wash: Color(0xFF5E4C20),
     selection: Color(0xFF5A3A2B),
+    dim: Color(0x990D0C0B),
   );
 
   static AppColors of(BuildContext context) =>
@@ -81,6 +87,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accent: mix(accent, other.accent),
       wash: mix(wash, other.wash),
       selection: mix(selection, other.selection),
+      dim: mix(dim, other.dim),
     );
   }
 }
@@ -219,6 +226,11 @@ abstract final class LibraryMetrics {
   static const double phoneRowGap = 2;
 
   static const double focusOffset = 4;
+
+  static const double dialogWidth = 480;
+
+  /// How many words a group of filters shows before `more`.
+  static const int filterWords = 12;
 }
 
 /// Heights of anything that can be pressed.

@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scholion/data/book.dart';
 import 'package:scholion/ui/library/book_details.dart';
 import 'package:scholion/ui/library/book_list.dart';
 
 import 'library_harness.dart';
+import 'sample_library.dart';
 
 void main() {
   Finder inList(String text) =>
@@ -51,8 +53,8 @@ void main() {
 
   testWidgets('works by keyboard alone', (tester) async {
     await showLibrary(tester, size: desktop);
-    // search, all, reading
-    for (var i = 0; i < 3; i++) {
+    // search, import, all, reading
+    for (var i = 0; i < 4; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
@@ -80,6 +82,109 @@ void main() {
     expect(find.text('Ethica'), findsOneWidget);
   }, variant: onAndroid);
 
+  Finder field(String label) => find.descendant(
+    of: find.bySemanticsLabel(label),
+    matching: find.byType(TextField),
+  );
+
+  testWidgets('editing hands over every corrected detail', (tester) async {
+    Book? saved;
+    await showLibrary(tester, size: desktop, onSave: (book) => saved = book);
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field('title'), ' ');
+    await tester.enterText(field('year'), '16th century');
+    await tester.tap(find.text('save'));
+    await tester.pumpAndSettle();
+    expect(find.text('A book needs a title.'), findsOneWidget);
+    expect(find.textContaining('Write the year'), findsOneWidget);
+    expect(saved, isNull);
+
+    await tester.enterText(field('title'), ' Essays ');
+    await tester.enterText(
+      field('authors, one on each line'),
+      'Bacon, F.\nB\n',
+    );
+    await tester.enterText(field('year'), '1597');
+    await tester.enterText(field('tags, with commas between'), 'a, b,, a');
+    await tester.tap(find.text('save'));
+    await tester.pumpAndSettle();
+    expect(find.text('save'), findsNothing);
+    expect(saved!.id, sampleLibrary.first.id);
+    expect((saved!.title, saved!.year), ('Essays', 1597));
+    expect(saved!.authors, ['Bacon, F.', 'B']);
+    expect(saved!.tags, ['a', 'b']);
+    expect(saved!.topics, sampleLibrary.first.topics);
+  }, variant: onWindows);
+
+  testWidgets('a failed save keeps what was typed', (tester) async {
+    await showLibrary(
+      tester,
+      size: desktop,
+      onSave: (_) => throw Exception('full'),
+    );
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('title'), 'Kept');
+    await tester.tap(find.text('save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kept'), findsOneWidget);
+    expect(find.textContaining('could not be saved'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('the phone shows, edits and searches books', (tester) async {
+    await showLibrary(tester, size: phone);
+    await tester.tap(find.text('Ethica'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deus sive Natura'), findsOneWidget);
+    await tester.tap(find.text('edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('title'), 'Ethics');
+    await tester.tap(find.text('save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ethics'), findsOneWidget);
+    await tester.tap(find.text('close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'spinoza');
+    await tester.pumpAndSettle();
+    expect(find.text('Ethica'), findsOneWidget);
+    expect(find.text('The Essays'), findsNothing);
+    await tester.tap(find.text('search'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Essays'), findsOneWidget);
+  }, variant: onAndroid);
+
+  testWidgets('authors are chosen from a list of their own', (tester) async {
+    await showLibrary(tester, size: desktop);
+    await tester.tap(find.text('choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Isaac Newton'));
+    await tester.pumpAndSettle();
+    expect(find.text('one book'), findsOneWidget);
+    // In the list, in the details and as the chosen filter.
+    expect(find.text('Isaac Newton'), findsNWidgets(3));
+  }, variant: onWindows);
+
+  testWidgets('files left out are listed with the reason', (tester) async {
+    await showLibrary(tester, size: phone, notice: sampleNotice);
+    expect(
+      find.text(
+        'Twelve books added, one book already here, one file left out.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('see why'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('is damaged', findRichText: true),
+      findsOneWidget,
+    );
+  }, variant: onAndroid);
+
   testWidgets('an empty library says so', (tester) async {
     await showLibrary(tester, size: phone, books: const []);
     expect(find.text('Nothing here yet.'), findsOneWidget);
@@ -98,9 +203,26 @@ void main() {
     for (final textScale in [1.0, 2.0]) {
       testWidgets(
         'holds together at ${size.width}x${size.height}, text x$textScale',
-        (tester) => showLibrary(tester, size: size, textScale: textScale),
+        (tester) => showLibrary(
+          tester,
+          size: size,
+          textScale: textScale,
+          notice: sampleNotice,
+        ),
         variant: onAndroid,
       );
+      testWidgets('editor holds together at ${size.width}x${size.height}, '
+          'text x$textScale', (tester) async {
+        await showLibrary(tester, size: size, textScale: textScale);
+        if (find.text('edit').evaluate().isEmpty) {
+          await tester.tap(find.text('The Essays'));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text('edit'));
+        await tester.tap(find.text('edit'));
+        await tester.pumpAndSettle();
+        expect(find.text('save'), findsOneWidget);
+      }, variant: onAndroid);
     }
   }
 

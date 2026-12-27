@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_name.dart';
 import '../../design/tokens.dart';
-import '../../features/library/book.dart';
+import '../../data/book.dart';
 import '../../features/library/library_filter.dart';
 import '../../features/library/library_words.dart';
+import '../widgets/line_field.dart';
+import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
 import 'book_details.dart';
+import 'book_editor.dart';
 import 'book_list.dart';
 import 'filter_words.dart';
 
@@ -19,12 +22,31 @@ import 'filter_words.dart';
 ///   behind a word;
 /// - phone: the list alone, with a row of words at the bottom.
 ///
-/// Importing, opening and editing arrive in Milestone 1, notes in Milestone 4.
-/// Until then those words are drawn but announced as unavailable.
+/// Opening a book waits for the reader, `more` for Milestone 2 and `notes` for
+/// Milestone 4. Until then those words are drawn but announced as unavailable.
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, required this.books, this.syncStatus = ''});
+  const LibraryScreen({
+    super.key,
+    required this.books,
+    required this.search,
+    required this.onImport,
+    required this.onSave,
+    this.notice,
+    this.syncStatus = '',
+  });
 
+  /// In the order shown. Pass a new list when anything in it changed.
   final List<Book> books;
+
+  /// The IDs of the books matching a query, or null when it asks for nothing.
+  final Set<String>? Function(String query) search;
+  final VoidCallback onImport;
+
+  /// Keeps an edited book. Throws when that failed.
+  final ValueChanged<Book> onSave;
+
+  /// A line about something under way, such as an import.
+  final Widget? notice;
   final String syncStatus;
 
   @override
@@ -33,9 +55,24 @@ class LibraryScreen extends StatefulWidget {
 
 class _LibraryScreenState extends State<LibraryScreen> {
   LibraryFilter _filter = ShelfFilter.all;
-  String _query = '';
-  Book? _selected;
+  Set<String>? _matches;
+  String? _selectedId;
+  bool _isPhoneSearching = false;
   final _search = TextEditingController();
+  late var _details = detailFiltersOf(widget.books);
+
+  @override
+  void didUpdateWidget(LibraryScreen old) {
+    super.didUpdateWidget(old);
+    if (identical(old.books, widget.books)) return;
+    _details = detailFiltersOf(widget.books);
+    _matches = widget.search(_search.text);
+    // An edit can remove the last book of the chosen filter.
+    if (_filter case final DetailFilter filter
+        when !widget.books.any(filter.matches)) {
+      _filter = ShelfFilter.all;
+    }
+  }
 
   @override
   void dispose() {
@@ -43,28 +80,54 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  List<Book> get _visible {
-    final query = _query.trim().toLowerCase();
-    return [
-      for (final book in widget.books)
-        if (_filter.matches(book) &&
-            '${book.title}\n${book.authorLine}'.toLowerCase().contains(query))
-          book,
-    ];
+  List<Book> get _visible => [
+    for (final book in widget.books)
+      if (_filter.matches(book) && (_matches?.contains(book.id) ?? true)) book,
+  ];
+
+  void _find(String query) => setState(() => _matches = widget.search(query));
+
+  void _togglePhoneSearch() => setState(() {
+    _isPhoneSearching = !_isPhoneSearching;
+    _search.clear();
+    _matches = null;
+  });
+
+  Future<Book?> _edit(Book book) =>
+      showBookEditor(context, book: book, onSave: widget.onSave);
+
+  /// A phone has no room for details beside the list.
+  Future<void> _openDetails(Book book) {
+    var shown = book;
+    return showPage(
+      context,
+      label: 'Selected book',
+      builder: (_) => StatefulBuilder(
+        builder: (_, setState) => BookDetails(
+          book: shown,
+          isPhone: true,
+          onEdit: () async {
+            final edited = await _edit(shown);
+            if (edited != null) setState(() => shown = edited);
+          },
+        ),
+      ),
+    );
   }
 
   void _setFilter(LibraryFilter filter) => setState(() => _filter = filter);
 
   void _showAll() => setState(() {
     _filter = ShelfFilter.all;
-    _query = '';
+    _matches = null;
+    _isPhoneSearching = false;
     _search.clear();
   });
 
   Future<void> _chooseFilter() async {
     final chosen = await showFilterSheet(
       context,
-      topics: topicsOf(widget.books),
+      details: _details,
       current: _filter,
     );
     if (chosen != null && mounted) _setFilter(chosen);
@@ -101,9 +164,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }) {
     final colors = AppColors.of(context);
     final visible = _visible;
-    final selected = visible.contains(_selected)
-        ? _selected
-        : visible.firstOrNull;
+    final selected =
+        visible.where((book) => book.id == _selectedId).firstOrNull ??
+        visible.firstOrNull;
     final safe = MediaQuery.paddingOf(context);
     final side = isRoomy ? LibraryMetrics.marginRoomy : Space.xl;
     final gap = isRoomy ? Space.xxl : Space.xl;
@@ -132,12 +195,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 spacing: LibraryMetrics.headerGap,
                 runSpacing: Space.s,
                 children: [
-                  _SearchField(
-                    controller: _search,
+                  SizedBox(
                     width: isWide
                         ? LibraryMetrics.searchWidth
                         : LibraryMetrics.searchWidthMedium,
-                    onChanged: (text) => setState(() => _query = text),
+                    child: _searchField(),
                   ),
                   if (!isWide) ...[
                     WordButton(
@@ -154,7 +216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ],
                   WordButton(
                     'import',
-                    onPressed: null,
+                    onPressed: widget.onImport,
                     minHeight: Targets.action,
                   ),
                 ],
@@ -177,7 +239,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             FilterWords(
-                              topics: topicsOf(widget.books),
+                              details: _details,
                               current: _filter,
                               onChosen: _setFilter,
                             ),
@@ -202,7 +264,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     visible,
                     isPhone: false,
                     selected: selected,
-                    onSelected: (book) => setState(() => _selected = book),
+                    onSelected: (book) => setState(() => _selectedId = book.id),
                   ),
                 ),
                 if (selected != null) ...[
@@ -215,8 +277,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                       child: BookDetails(
                         // Start each book at the top of its details.
-                        key: ObjectKey(selected),
+                        key: ValueKey(selected.id),
                         book: selected,
+                        onEdit: () => _edit(selected),
                       ),
                     ),
                   ),
@@ -224,11 +287,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ],
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.xl,
             children: [
               Text(countOf(visible.length, 'book'), style: hint),
-              Text(widget.syncStatus, style: hint),
+              widget.notice ?? Text(widget.syncStatus, style: hint),
             ],
           ),
         ],
@@ -256,18 +321,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
             spacing: Space.m,
             children: [
               _title(AppType.screenTitlePhone),
-              WordButton('import', onPressed: null, minHeight: Targets.action),
+              WordButton(
+                'import',
+                onPressed: widget.onImport,
+                minHeight: Targets.action,
+              ),
             ],
           ),
+          if (_isPhoneSearching) _searchField(autofocus: true),
           const SizedBox(height: Space.l),
           Expanded(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: colors.line)),
               ),
-              child: _list(_visible, isPhone: true),
+              child: _list(_visible, isPhone: true, onSelected: _openDetails),
             ),
           ),
+          ?widget.notice,
           Semantics(
             container: true,
             explicitChildNodes: true,
@@ -294,9 +365,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 WordButton(
                   'search',
-                  onPressed: null,
+                  onPressed: _togglePhoneSearch,
                   minHeight: Targets.action,
-                  color: colors.inkSoft,
+                  color: _isPhoneSearching ? colors.ink : colors.inkSoft,
+                  isUnderlined: _isPhoneSearching,
+                  isSelected: _isPhoneSearching,
                 ),
                 WordButton(
                   'notes',
@@ -328,6 +401,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ),
   );
 
+  Widget _searchField({bool autofocus = false}) => LineField(
+    controller: _search,
+    hint: 'search books and notes',
+    onChanged: _find,
+    autofocus: autofocus,
+  );
+
   Widget _list(
     List<Book> visible, {
     required bool isPhone,
@@ -335,10 +415,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ValueChanged<Book>? onSelected,
   }) {
     if (widget.books.isEmpty) {
-      return const EmptyLibrary(
+      return EmptyLibrary(
         sentence: 'Nothing here yet.',
         action: 'import',
-        onPressed: null,
+        onPressed: widget.onImport,
       );
     }
     if (visible.isEmpty) {
@@ -353,66 +433,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
       isPhone: isPhone,
       selected: selected,
       onSelected: onSelected,
-    );
-  }
-}
-
-class _SearchField extends StatefulWidget {
-  const _SearchField({
-    required this.controller,
-    required this.width,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final double width;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_SearchField> createState() => _SearchFieldState();
-}
-
-class _SearchFieldState extends State<_SearchField> {
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final verticalPadding =
-        (Targets.action - AppType.body.fontSize! * AppType.body.height!) / 2;
-    return ListenableBuilder(
-      listenable: _focus,
-      builder: (context, field) => Container(
-        width: widget.width,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: _focus.hasFocus ? colors.accent : colors.lineStrong,
-            ),
-          ),
-        ),
-        child: field,
-      ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: _focus,
-        onChanged: widget.onChanged,
-        style: AppType.body.copyWith(color: colors.ink),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          // Fills the height, so all of it can be tapped.
-          contentPadding: EdgeInsets.symmetric(vertical: verticalPadding),
-          hintText: 'search books and notes',
-          hintStyle: AppType.bodyItalic.copyWith(color: colors.inkFaint),
-        ),
-      ),
     );
   }
 }

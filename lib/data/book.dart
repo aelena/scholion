@@ -13,11 +13,14 @@ class Mark {
 /// A book as the library shows it. Field names follow docs/schema.
 class Book {
   const Book({
+    required this.id,
     required this.title,
     required this.authors,
     required this.year,
     required this.format,
+    this.series,
     this.pageCount,
+    this.tags = const [],
     this.topics = const [],
     this.currentPage,
     this.isFinished = false,
@@ -27,11 +30,14 @@ class Book {
     this.recentMarks = const [],
   });
 
+  final String id;
   final String title;
   final List<String> authors;
   final int? year;
+  final String? series;
   final BookFormat format;
   final int? pageCount;
+  final List<String> tags;
   final List<String> topics;
 
   /// Null until the book has been opened.
@@ -46,4 +52,30 @@ class Book {
   bool get isUnread => currentPage == null && !isFinished;
 
   String get authorLine => authors.join(', ');
+
+  /// The same book with every detail the user can edit replaced.
+  Book withDetails({
+    required String title,
+    required List<String> authors,
+    required int? year,
+    required String? series,
+    required List<String> tags,
+    required List<String> topics,
+  }) => Book(
+    id: id,
+    title: title,
+    authors: authors,
+    year: year,
+    series: series,
+    format: format,
+    pageCount: pageCount,
+    tags: tags,
+    topics: topics,
+    currentPage: currentPage,
+    isFinished: isFinished,
+    isOnDevice: isOnDevice,
+    highlightCount: highlightCount,
+    noteCount: noteCount,
+    recentMarks: recentMarks,
+  );
 }

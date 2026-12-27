@@ -1,16 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens.dart';
-import '../../features/library/book.dart';
+import '../../data/book.dart';
 import '../../features/library/library_words.dart';
 import '../widgets/balanced_text.dart';
 import '../widgets/word_button.dart';
 
 /// The selected book, at the right of the list.
 class BookDetails extends StatelessWidget {
-  const BookDetails({super.key, required this.book});
+  const BookDetails({
+    super.key,
+    required this.book,
+    required this.onEdit,
+    this.isPhone = false,
+  });
 
   final Book book;
+  final VoidCallback onEdit;
+
+  /// Fills a page of its own, instead of standing beside the list.
+  final bool isPhone;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +30,9 @@ class BookDetails extends StatelessWidget {
       explicitChildNodes: true,
       label: 'Selected book',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(left: Space.xl),
+        padding: isPhone
+            ? EdgeInsets.zero
+            : const EdgeInsets.only(left: Space.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -39,6 +50,11 @@ class BookDetails extends StatelessWidget {
             ),
             const SizedBox(height: Space.s),
             Text(book.factsLabel, style: mono),
+            for (final line in [?book.series, book.tags.join(', ')])
+              if (line.isNotEmpty) ...[
+                const SizedBox(height: Space.s),
+                Text(line, style: AppType.hint.copyWith(color: colors.inkSoft)),
+              ],
             const SizedBox(height: Space.l),
             Wrap(
               spacing: LibraryMetrics.actionGap,
@@ -49,8 +65,12 @@ class BookDetails extends StatelessWidget {
                   minHeight: Targets.action,
                   isUnderlined: true,
                 ),
-                for (final word in const ['edit', 'more'])
-                  WordButton(word, onPressed: null, minHeight: Targets.action),
+                WordButton(
+                  'edit',
+                  onPressed: onEdit,
+                  minHeight: Targets.action,
+                ),
+                WordButton('more', onPressed: null, minHeight: Targets.action),
               ],
             ),
             const SizedBox(height: Space.l),
