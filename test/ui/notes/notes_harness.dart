@@ -108,6 +108,20 @@ class NotesRobot {
     notes = NotesController(repository);
   }
 
+  /// Adds so many notes that no list shows them all: under a theme, and each
+  /// behind the one before.
+  void crowd() {
+    final theme = notes.addTheme('Practice')!.id;
+    String? last;
+    for (var i = 1; i <= 60; i++) {
+      final title = 'Exercise $i';
+      last = last == null
+          ? notes.add(title: title)!.id
+          : notes.continueWith(last, title: title);
+      notes.link(theme, last!, LinkRelation.related);
+    }
+  }
+
   /// Adds a theme and a line of thought to the notes of [fill].
   void shelve() {
     final theme = notes.addTheme('Judgment')!.id;

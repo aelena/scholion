@@ -18,7 +18,7 @@ What works today on the `main` branch:
 - **Projects.** Gather the books you are working with, and write on the project's own page, with quotes and links.
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
-- **Highlights and notes** in four colours, with undo and a list of everything you marked.
+- **Highlights and notes** in four colours, with undo and a list of everything you marked, which you can search.
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **Browsing like a box of cards.** Go through your notes by theme, by book or in sequence, and continue a line of thought from note to note.
@@ -62,6 +62,12 @@ The main changes, newest first. There are no releases yet, so they are listed by
 Not in `main` yet.
 
 - **Planned:** sync through OneDrive, then AI help
+
+### 28 December 2026
+
+**Added**
+
+- Counts and pages in long lists of notes, and a search in a book's own highlights and notes
 
 ### 27 December 2026
 
