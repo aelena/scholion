@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -12,10 +13,18 @@ abstract final class Handwriting {
     'io.github.aelena.scholion/handwriting',
   );
 
+  /// How long the system may take before it counts as reading nothing.
+  static const patience = Duration(seconds: 20);
+
   /// The recognisers for the languages that the user has installed.
   static Future<List<String>> languages() async {
     try {
-      return await _channel.invokeListMethod<String>('languages') ?? const [];
+      return await _channel
+              .invokeListMethod<String>('languages')
+              .timeout(patience) ??
+          const [];
+    } on TimeoutException {
+      return const [];
     } on MissingPluginException {
       return const [];
     } on PlatformException {
@@ -34,9 +43,13 @@ abstract final class Handwriting {
     required int quarters,
   }) async {
     try {
-      return await _channel.invokeMethod<String>('read', [
-        for (final stroke in strokes) _upright(stroke, aspect, quarters),
-      ]);
+      return await _channel
+          .invokeMethod<String>('read', [
+            for (final stroke in strokes) _upright(stroke, aspect, quarters),
+          ])
+          .timeout(patience);
+    } on TimeoutException {
+      return null;
     } on MissingPluginException {
       return null;
     } on PlatformException {

@@ -90,6 +90,7 @@ jobs:
       # The running app: import a PDF, read it, leave and come back.
       - run: flutter test integration_test/reader_test.dart -d windows
       - run: flutter test integration_test/handwriting_test.dart -d windows
+        timeout-minutes: 8
       # E-books in the real web view, hostile ones too.
       - name: Read e-books in the running app
         shell: bash

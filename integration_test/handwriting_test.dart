@@ -56,9 +56,12 @@ void main() {
   ];
 
   testWidgets('reads what was written', (tester) async {
+    // Each answer on its own line, so that the log shows what does not answer.
+    final watch = Stopwatch()..start();
     final languages = await Handwriting.languages();
+    debugPrint('Handwriting languages: $languages (${watch.elapsed})');
     final read = await Handwriting.read(write('THE'), aspect: 2, quarters: 0);
-    debugPrint('Handwriting languages: $languages. Read: $read');
+    debugPrint('Handwriting read: $read (${watch.elapsed})');
     if (languages.isEmpty) return expect(read, isNull);
     expect(read?.toLowerCase(), 'the');
   }, skip: !Platform.isWindows);
