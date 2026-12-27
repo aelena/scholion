@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adding a theme while reading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono&display=swap">
+<style>
+body{margin:0}
+button,input{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:inherit}
+button{cursor:pointer}
+button:hover{color:var(--accent)}
+:focus-visible{outline:1px solid var(--accent);outline-offset:4px}
+@keyframes fadeA{from{opacity:0}to{opacity:1}}
+@keyframes fadeB{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none!important}}
+</style>
+</helmet>
+<div style="--paper:{{c.paper}};--ink:{{c.ink}};--soft:{{c.soft}};--faint:{{c.faint}};--line:{{c.line}};--strong:{{c.strong}};--accent:{{c.accent}};--ochre:{{c.ochre}};--sage:{{c.sage}};--slate:{{c.slate}};--rose:{{c.rose}}; width: 890px; height: 660px; box-sizing: border-box; background: var(--paper); color: var(--ink); font-family: 'EB Garamond', Garamond, serif; font-size: 17px; line-height: 1.5; padding: 24px 80px; display: flex; flex-direction: column; gap: 24px">
+  <div style="text-align: center; font-style: italic; color: var(--soft)">The Crowd, Gustave Le Bon</div>
+  <div style="position: relative; flex: 1; border: 1px solid var(--line); background: #fbfaf8; padding: 56px 80px; font-size: 20px; line-height: 30px">
+    <p style="margin: 0; text-align: justify"><span style="background: var(--rose); padding: 1px 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone">Affirmation pure and simple, kept free of all reasoning and all proof, is one of the surest means of making an idea enter the mind of crowds.</span> The conciser an affirmation is, the more destitute of every appearance of proof and demonstration, the more weight it carries. The religious books and the legal codes of all ages have always resorted to simple affirmation. Statesmen called upon to defend a political cause, and commercial men pushing the sale of their products by means of advertising are acquainted with the value of affirmation.</p>
+    <p style="margin: 0; text-align: justify; text-indent: 28px">Affirmation, however, has no real influence unless it be constantly repeated, and so far as possible in the same terms. It was Napoleon, I believe, who said that there is only one figure in rhetoric of serious importance, namely, repetition.</p>
+    <div style="position: absolute; left: 80px; top: 122px; width: 440px; box-sizing: border-box; background: var(--paper); border: 1px solid var(--strong); padding: 4px 24px 16px; font-size: 17px; line-height: 1.5; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; gap: 24px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em"><button style="min-height: 48px">note</button><button style="min-height: 48px; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">link</button><button style="min-height: 48px">ask</button><button style="min-height: 48px">copy</button></div>
+      <label for="to" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Theme or note</label>
+      <input id="to" type="text" placeholder="a theme or a note" value="{{ text }}" onChange="{{ type }}" style="height: 44px; border-bottom: 1px solid var(--strong); margin-bottom: 8px">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+        <button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 16px"><span style="{{ r.look }}">{{ r.name }}</span><span style="font-style: italic; font-size: 15px; color: var(--faint)">{{ r.hint }}</span></button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 890, "height": 660}}'>
+const PAL = { paper:'#f7f6f3', ink:'#1c1b19', soft:'#5c5a55', faint:'#6f6c66', line:'#dddcd8', strong:'#8a867e', accent:'#8a4b2f', ochre:'#ecd9a3', sage:'#cdd8bf', slate:'#c7d2dd', rose:'#ead2c5' };
+const ROWS = [['dark psychology', 'suggested, shares “mind” and “idea”'], ['manifesting', 'theme'], ['habit', 'theme'], ['attention', 'theme'], ['Saying it until it is so', 'note']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { text:'', on:{ manifesting:true }, made:[] }; }
+  renderVals() {
+    const s = this.state, t = s.text.trim(), low = t.toLowerCase();
+    const all = s.made.map(n => [n, 'new theme']).concat(ROWS);
+    const rows = all.filter(r => r[0].toLowerCase().indexOf(low) >= 0).map(r => ({ name:r[0], on:!!s.on[r[0]], hint:s.on[r[0]] ? 'linked' : r[1], look:s.on[r[0]] ? 'text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px' : '', pick:() => this.setState(o => ({ on:{ ...o.on, [r[0]]:!o.on[r[0]] } })) }));
+    if (t && !all.some(r => r[0].toLowerCase() === low)) rows.push({ name:t, on:false, look:'', hint:'new theme', pick:() => this.setState(o => ({ made:o.made.concat(t), on:{ ...o.on, [t]:true }, text:'' })) });
+    return { c:PAL, text:s.text, type:e => this.setState({ text:e.target.value }), rows };
+  }
+}
+</script>
+</body>
+</html>

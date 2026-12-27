@@ -205,6 +205,7 @@ A tombstone is always uploaded before its file is deleted. If the app dies in be
 ### 6.3 Conflicts
 - Every overwrite sends the last known etag. On a mismatch, fetch, merge and retry.
 - Compare fields with the last synced version. If only one side changed a field, take that side. If both did, the later `updated_hlc` wins.
+- Exception: a zettel's `sources`, `links` and `tags` merge item by item against the last synced version, so additions from both sides are kept.
 - Exception: `note_md` and `body_md` are never silently lost. If both sides changed, keep both texts separated by a marked line, and flag the note.
 - An edit newer than a deletion restores the item. Otherwise deletion wins.
 

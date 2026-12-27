@@ -41,6 +41,7 @@ Sign-in, outbox, pull and push, conflicts, tombstones, download on open, sync st
 
 - [ ] A simulator runs two or more devices against a fake provider with random edits, deletes, crashes and reordering. All devices end identical and no note text is lost
 - [ ] A device away for more than 180 days does not resurrect deletions
+- [ ] Two devices that each add a quote, link or tag to the same note while offline keep both
 - [ ] Throttling and expired sign-in recover without losing changes
 - [ ] By hand: annotate on the tablet offline, reconnect, see it on Windows
 
@@ -50,6 +51,14 @@ Notes, `[[` links, backlinks, notes from highlights, split view, Markdown export
 - [ ] Rebuilding `edges` from zettel files gives the same result as normal use
 - [ ] Deleting a cited highlight keeps the zettel and removes the citation
 - [ ] The Markdown export opens with working links in another notes app
+
+## M4b. Graph of ideas
+Themes as tagged notes, the graph and its list, linking a highlight to a theme, offline suggestions. See `docs/decisions/graph-of-ideas.md`. The `ask` suggestions come with M6.
+
+- [ ] The graph drawn after rebuilding `edges` is the same as before, with every quote in the same place
+- [ ] A quote in two themes joins them, and leads from one to the other
+- [ ] Everything in the graph can be reached and changed from the list with the keyboard alone
+- [ ] With 50 themes and 5,000 quotes the graph opens without visible stutter
 
 ## M5. EPUB, MOBI and AZW3
 foliate-js reader behind `ReaderEngine`, typography settings, highlights and notes.
