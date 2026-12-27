@@ -537,6 +537,9 @@ abstract final class NoteMetrics {
   static const double sectionGap = 6;
   static const double indent = 24;
 
+  /// How many steps a sequence of notes goes in, at most.
+  static const int deepestIndent = 6;
+
   /// Room to write in, before anything is written.
   static const int emptyLines = 3;
 
