@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'annotation.dart' show PdfAnchor, newUlid;
+import 'annotation.dart' show HighlightColor, PdfAnchor, newUlid;
 import 'annotation_repository.dart' show AnnotationRepository;
+import 'idea_graph.dart';
 import 'library_database.dart';
 import 'note_text.dart';
 import 'zettel.dart';
@@ -15,6 +16,7 @@ class ZettelEntry {
     required this.title,
     required this.excerpt,
     required this.changedAt,
+    this.isTheme = false,
   });
 
   final String id;
@@ -23,6 +25,7 @@ class ZettelEntry {
   final String title;
   final String excerpt;
   final DateTime changedAt;
+  final bool isTheme;
 
   String get name => title.isEmpty ? untitled : title;
 }
@@ -40,6 +43,7 @@ class CitedPassage {
     required this.bookTitle,
     required this.authors,
     required this.page,
+    this.color,
   });
 
   final String annotationId;
@@ -53,6 +57,9 @@ class CitedPassage {
 
   /// Starts at 1. Null when this version cannot place it.
   final int? page;
+
+  /// Null for one that this version does not know.
+  final HighlightColor? color;
 }
 
 /// A citation that was taken out of a note, and where it stood.
@@ -69,7 +76,7 @@ class ZettelRepository {
   /// The last changed first.
   List<ZettelEntry> all() => _entries(
     'SELECT id, title, substr(body_md, 1, $_excerptLength) AS body, '
-    'updated_hlc FROM zettels ORDER BY updated_hlc DESC',
+    'tags_json, updated_hlc FROM zettels ORDER BY updated_hlc DESC',
   );
 
   static const _excerptLength = 400;
@@ -83,8 +90,14 @@ class ZettelRepository {
         changedAt: DateTime.parse(
           (row['updated_hlc'] as String).substring(0, 24),
         ),
+        isTheme: _hasThemeTag(row),
       ),
   ];
+
+  static bool _hasThemeTag(Row row) => switch (row['tags_json'] as String) {
+    '[]' => false,
+    final tags => isThemeTagged(List<String>.from(jsonDecode(tags) as List)),
+  };
 
   Zettel? byId(String id) {
     final rows = _db.select('SELECT * FROM zettels WHERE id = ?', [id]);
@@ -122,7 +135,7 @@ class ZettelRepository {
       "JOIN edges g ON g.dst_id = f.id AND g.relation = 'cites' "
       "WHERE f.type = 'annotation') "
       'SELECT z.id, z.title, substr(z.body_md, 1, $_excerptLength) AS body, '
-      'z.updated_hlc FROM zettels z JOIN '
+      'z.tags_json, z.updated_hlc FROM zettels z JOIN '
       '(SELECT id, min(part) AS part, min(rank) AS rank FROM hits GROUP BY id) '
       'h USING (id) ORDER BY h.part, h.rank, z.updated_hlc DESC',
       [match],
@@ -158,27 +171,159 @@ class ZettelRepository {
   /// not on this device yet are left out.
   List<CitedPassage> cited(String id) => [
     for (final source in byId(id)?.sources ?? const <Citation>[])
-      for (final row in _db.select(
-        'SELECT a.id, a.book_id, a.text, a.note_md, a.anchor_json, b.title, '
-        'b.authors_json FROM annotations a JOIN books b USING (book_id) '
-        'WHERE a.id = ?',
-        [source.annotationId],
-      ))
-        CitedPassage(
-          annotationId: row['id'] as String,
-          bookId: row['book_id'] as String,
-          text: (row['text'] ?? row['note_md'] ?? '') as String,
-          note: row['text'] == null ? null : row['note_md'] as String?,
-          bookTitle: row['title'] as String,
-          authors: List<String>.from(
-            jsonDecode(row['authors_json'] as String) as List,
-          ),
-          page: switch (PdfAnchor.tryParse(row['anchor_json'] as String)) {
-            final anchor? => anchor.pageIndex + 1,
-            null => null,
-          },
-        ),
+      for (final row in _db.select('$_passages WHERE a.id = ?', [
+        source.annotationId,
+      ]))
+        _passage(row),
   ];
+
+  static const _passages =
+      'SELECT a.id, a.book_id, a.text, a.note_md, a.anchor_json, a.color, '
+      'b.title, b.authors_json FROM annotations a JOIN books b USING (book_id)';
+
+  static CitedPassage _passage(Row row) => CitedPassage(
+    annotationId: row['id'] as String,
+    bookId: row['book_id'] as String,
+    text: (row['text'] ?? row['note_md'] ?? '') as String,
+    note: row['text'] == null ? null : row['note_md'] as String?,
+    bookTitle: row['title'] as String,
+    authors: List<String>.from(
+      jsonDecode(row['authors_json'] as String) as List,
+    ),
+    page: switch (PdfAnchor.tryParse(row['anchor_json'] as String)) {
+      final anchor? => anchor.pageIndex + 1,
+      null => null,
+    },
+    color: HighlightColor.values.asNameMap()[row['color']],
+  );
+
+  /// The themes with their quotes, and the notes that touch them. Read from
+  /// the edges alone, so it is the same after they are made again.
+  IdeaGraph ideas() {
+    final notes = {
+      for (final row in _db.select('SELECT id, title, tags_json FROM zettels'))
+        row['id'] as String: (
+          title: row['title'] as String,
+          isTheme: _hasThemeTag(row),
+        ),
+    };
+    final cited = <String, List<String>>{};
+    final links = <GraphLink>[];
+    for (final row in _db.select(
+      'SELECT src_id, dst_id, relation FROM edges '
+      'ORDER BY src_id, dst_id, relation',
+    )) {
+      final from = row['src_id'] as String;
+      final to = row['dst_id'] as String;
+      if (row['relation'] == 'cites') {
+        (cited[from] ??= []).add(to);
+      } else if (notes.containsKey(from) && notes.containsKey(to)) {
+        links.add((
+          from: from,
+          to: to,
+          relation: LinkRelation.of(row['relation']),
+        ));
+      }
+    }
+    final passages = {
+      for (final row in _db.select(
+        '$_passages WHERE a.id IN '
+        "(SELECT dst_id FROM edges WHERE relation = 'cites')",
+      ))
+        row['id'] as String: _passage(row),
+    };
+    return IdeaGraph(
+      notes: [
+        for (final MapEntry(key: id, value: note) in notes.entries)
+          GraphNote(
+            id: id,
+            title: note.title,
+            isTheme: note.isTheme,
+            quotes: [
+              for (final quote in cited[id] ?? const <String>[])
+                if (passages.containsKey(quote)) quote,
+            ],
+          ),
+      ],
+      passages: passages,
+      links: links,
+    );
+  }
+
+  /// Highlights that share uncommon words with the quotes of a theme, the best
+  /// first, without those that it has or that the user dismissed for it.
+  List<Suggestion> suggestFor(String themeId, {int most = 3}) {
+    final theme = byId(themeId);
+    if (theme == null) return const [];
+    final known = {for (final source in theme.sources) source.annotationId};
+    final words = <String, String>{
+      for (final word in uncommonWords(
+        [
+          theme.title,
+          for (final passage in cited(themeId)) passage.text,
+        ].join(' '),
+      ))
+        stemOf(word): word,
+    };
+    final dismissed = {
+      for (final row in _db.select(
+        'SELECT annotation_id FROM dismissed_suggestions WHERE zettel_id = ?',
+        [themeId],
+      ))
+        row['annotation_id'] as String,
+    };
+    final find = _db.prepare(
+      'SELECT e.entity_id AS id FROM search_fts '
+      'JOIN search_entries e ON e.id = search_fts.rowid '
+      "WHERE search_fts MATCH ? AND e.entity_type = 'annotation' "
+      'LIMIT ${_commonFrom + 1}',
+    );
+    final scores = <String, double>{};
+    final shared = <String, List<String>>{};
+    try {
+      for (final MapEntry(key: stem, value: word) in words.entries) {
+        final hits = find.select(['"$stem"*']);
+        // A word that is everywhere says nothing.
+        if (hits.length > _commonFrom) continue;
+        for (final hit in hits) {
+          final id = hit['id'] as String;
+          if (known.contains(id) || dismissed.contains(id)) continue;
+          scores.update(
+            id,
+            (score) => score + 1 / hits.length,
+            ifAbsent: () => 1 / hits.length,
+          );
+          (shared[id] ??= []).add(word);
+        }
+      }
+    } finally {
+      find.close();
+    }
+    final best = scores.keys.toList()
+      ..sort((a, b) {
+        final byScore = scores[b]!.compareTo(scores[a]!);
+        return byScore != 0 ? byScore : a.compareTo(b);
+      });
+    return [
+      for (final id in best.take(most))
+        for (final row in _db.select('$_passages WHERE a.id = ?', [id]))
+          (passage: _passage(row), words: shared[id]!),
+    ];
+  }
+
+  /// In how many highlights a word may be, and still say something.
+  static const _commonFrom = 30;
+
+  /// Never suggests the highlight for this theme again. Kept on this device
+  /// only, so it does not go into the sync outbox.
+  void dismiss(String annotationId, {required String themeId}) =>
+      _database.write(
+        (_) => _db.execute(
+          'INSERT OR IGNORE INTO dismissed_suggestions '
+          '(annotation_id, zettel_id) VALUES (?, ?)',
+          [annotationId, themeId],
+        ),
+      );
 
   /// The notes that cite each highlight of a book.
   Map<String, List<({String id, String title})>> citing(String bookId) {
@@ -201,6 +346,7 @@ class ZettelRepository {
   Zettel add({
     String title = '',
     String body = '',
+    List<String> tags = const [],
     Citation? source,
     bool isAutoCreated = false,
   }) {
@@ -210,6 +356,7 @@ class ZettelRepository {
       id: id,
       title: title,
       body: body,
+      tags: tags,
       sources: [?source],
       links: _linksAfter(const [], before: '', after: body, self: id),
       isAutoCreated: isAutoCreated,
@@ -257,19 +404,60 @@ class ZettelRepository {
   }
 
   Zettel? relate(String id, String to, LinkRelation relation) =>
-      _change(id, (note) {
-        final first = note.links.where((link) => link.to == to).firstOrNull;
-        if (first == null) return note;
-        return note.copyWith(
-          links: [
-            for (final link in note.links)
-              if (identical(link, first))
-                link.withRelation(relation)
-              else if (link.to != to)
-                link,
-          ],
-        );
-      });
+      _change(id, (note) => _related(note, to, relation));
+
+  static Zettel _related(Zettel note, String to, LinkRelation relation) {
+    final first = note.links.where((link) => link.to == to).firstOrNull;
+    if (first == null) return note;
+    return note.copyWith(
+      links: [
+        for (final link in note.links)
+          if (identical(link, first))
+            link.withRelation(relation)
+          else if (link.to != to)
+            link,
+      ],
+    );
+  }
+
+  /// Links the note [id] to the note [to], or changes how they are linked. The
+  /// text needs no mention of it.
+  Zettel? link(String id, String to, LinkRelation relation) {
+    if (id == to) return byId(id);
+    return _change(
+      id,
+      (note) => note.links.any((link) => link.to == to)
+          ? _related(note, to, relation)
+          : note.copyWith(links: [...note.links, NoteLink.of(to, relation)]),
+    );
+  }
+
+  /// Takes away the link to the note [to]. Where the text mentions it, the
+  /// words stay as plain words.
+  Zettel? unlink(String id, String to) => _change(
+    id,
+    (note) => note.links.every((link) => link.to != to)
+        ? note
+        : note.copyWith(
+            body: withoutLinksTo(note.body, to, title: titleOf(to)),
+            links: [
+              for (final link in note.links)
+                if (link.to != to) link,
+            ],
+          ),
+  );
+
+  Zettel? uncite(String id, String annotationId) => _change(
+    id,
+    (note) => note.sources.every((it) => it.annotationId != annotationId)
+        ? note
+        : note.copyWith(
+            sources: [
+              for (final source in note.sources)
+                if (source.annotationId != annotationId) source,
+            ],
+          ),
+  );
 
   Zettel? cite(String id, Citation source) => _change(
     id,

@@ -345,6 +345,15 @@ abstract final class AppType {
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
+
+  /// The first words of a quote in the graph.
+  static const graphQuote = TextStyle(
+    fontFamily: _text,
+    fontSize: 16,
+    height: 1.4,
+    letterSpacing: 0,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
   static const action = TextStyle(
     fontFamily: _text,
     fontWeight: FontWeight.w500,
@@ -515,6 +524,62 @@ abstract final class NoteMetrics {
   /// than the column needs.
   static double besideWidth(double window, double side) =>
       math.min(window / 2, columnWidth + side + Space.xl);
+}
+
+/// Measurements of the graph of ideas, from its approved screens.
+abstract final class GraphMetrics {
+  static const double panelWidth = 340;
+  static const double panelPadding = 40;
+
+  /// How much of a phone the details below the graph take at most.
+  static const double sheetShare = 0.5;
+
+  /// From one theme to the next, and around each.
+  static const cell = Size(480, 370);
+  static const cellPhone = Size(180, 200);
+  static const double ring = 78;
+  static const double ringPhone = 38;
+  static const focusRing = Size(320, 215);
+  static const focusRingPhone = Size(110, 105);
+  static const double reach = 150;
+  static const double reachPhone = 62;
+  static const double gap = 12;
+  static const double gapPhone = 7;
+  static const double lineGap = 10;
+  static const double lineGapPhone = 3;
+
+  /// Between a line and the word on it.
+  static const double wordGap = 5;
+  static const double margin = 24;
+
+  /// About the shape of the space it stands in.
+  static const double aspect = 1.25;
+  static const double aspectPhone = 0.9;
+
+  static const double themeWidth = 260;
+  static const double themeWidthPhone = 150;
+  static const double quoteWidth = 172;
+  static const double noteWidth = 156;
+
+  static const double dot = 8;
+  static const double joint = 12;
+  static const double circle = 12;
+  static const double arrow = 8;
+  static const double arrowGap = 14;
+  static const double dash = 7;
+  static const double dashGap = 5;
+  static const double dotted = 1;
+  static const double dottedGap = 6;
+
+  /// How near to a dot a press still counts.
+  static double get dotTarget => Targets._isTouch ? Targets._touch / 2 : 14;
+
+  /// The smallest the graph starts at. A larger one is moved around in.
+  static const double startScale = 0.55;
+  static const double startScalePhone = 0.85;
+  static const double maxScale = 2.5;
+
+  static const double listIndent = 24;
 }
 
 /// Heights of anything that can be pressed.

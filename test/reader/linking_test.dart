@@ -99,6 +99,27 @@ void main() {
     await it.close();
   }, variant: onWindows);
 
+  testWidgets('a selection starts a theme without leaving the page', (
+    tester,
+  ) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    it.notes.add(title: 'On studies');
+    await select(it);
+    await it.press('link');
+    await tester.enterText(find.byType(TextField), 'judgment');
+    await tester.pump();
+    await it.press('new theme “judgment”');
+    await it.settle();
+    expect(find.byType(NoteBeside), findsNothing);
+    expect(find.textContaining('judgment'), findsWidgets);
+    final theme = it.notes.ideas().themes.single;
+    expect(theme.title, 'judgment');
+    expect(theme.quotes, [it.annotations.all.single.id]);
+    await tester.pump(const Duration(seconds: 11));
+    await it.close();
+  }, variant: onWindows);
+
   testWidgets('a highlight joins a note, which the list then names', (
     tester,
   ) async {

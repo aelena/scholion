@@ -433,11 +433,7 @@ Future<LinkRelation?> askRelation(BuildContext context, LinkedNote link) =>
               const SizedBox(height: Space.s),
               for (final relation in LinkRelation.values)
                 WordButton(
-                  switch (relation) {
-                    LinkRelation.related => 'is related to',
-                    LinkRelation.exampleOf => 'is an example of',
-                    _ => relation.label,
-                  },
+                  relation.verb,
                   onPressed: () => Navigator.of(context).pop(relation),
                   minHeight: Targets.listWord,
                   style: AppType.body,
