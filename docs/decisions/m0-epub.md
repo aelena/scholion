@@ -4,7 +4,7 @@
 
 **Question.** Does foliate-js work inside flutter_inappwebview on Windows, Android and iPad: selection, CFI, highlights, an AZW3 file, scripts blocked?
 
-**Tried, 2026-12-27.** foliate-js 1.0.1 inside flutter_inappwebview 6.2.0-beta.3. The app serves the reader and the book from a private address on the device, with a Content Security Policy. Two test books: an EPUB whose second chapter tries 17 ways to reach the network and 6 ways to run a script, and a plain AZW3 made with calibre. The page tests itself: it selects a sentence, takes its CFI, highlights it, enlarges the text to 180%, reopens the book, and each time checks that the highlight sits on the same words.
+**Tried, 2026-12-27.** foliate-js 1.0.1 inside flutter_inappwebview 6.2.0-beta.3. The app serves the reader and the book from a private address on the device, with a Content Security Policy. Two test books: an EPUB whose second chapter makes 19 attempts to reach the network and 7 to run a script, and a plain AZW3 made with calibre. The page tests itself: it selects a sentence, takes its CFI, highlights it, enlarges the text to 180%, reopens the book, and each time checks that the highlight sits on the same words.
 
 | Engine | Selection, CFI, highlights (EPUB and AZW3) | Scripts run / requests made |
 |---|---|---|
