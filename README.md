@@ -66,7 +66,7 @@ Not in `main` yet.
 
 **Added**
 
-- Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought
+- Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought ([#24](https://github.com/aelena/scholion/pull/24))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
 - Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
