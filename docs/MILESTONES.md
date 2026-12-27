@@ -53,10 +53,11 @@ Notes, `[[` links, backlinks, notes from highlights, split view, Markdown export
 - [ ] The Markdown export opens with working links in another notes app
 
 ## M4b. Graph of ideas
-Themes as tagged notes, the graph and its list, linking a highlight to a theme, offline suggestions. See `docs/decisions/graph-of-ideas.md`. The `ask` suggestions come with M6.
+Themes as tagged notes, the graph and its list, named links between notes, linking a highlight to a theme, offline suggestions. See `docs/decisions/graph-of-ideas.md`. The `ask` suggestions come with M6.
 
 - [ ] The graph drawn after rebuilding `edges` is the same as before, with every quote in the same place
 - [ ] A quote in two themes joins them, and leads from one to the other
+- [ ] Links between notes show their relation and direction, and changing one in the graph changes it in the note
 - [ ] Everything in the graph can be reached and changed from the list with the keyboard alone
 - [ ] With 50 themes and 5,000 quotes the graph opens without visible stutter
 
