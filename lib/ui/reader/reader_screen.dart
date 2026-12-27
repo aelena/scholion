@@ -86,6 +86,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _hasNotes = false;
   bool _isPenOut = false;
   late Pen _pen = widget.session.pen;
+  bool _isErasing = false;
 
   /// The annotation whose note is being written.
   String? _editing;
@@ -188,6 +189,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             onErase: _marks.keepStrokes,
           )
           ..pen = _pen
+          ..isErasing = _isErasing
           ..isPenOut = _isPenOut;
     _engine.place.addListener(_onMoved);
     _engine.target.addListener(_onTarget);
@@ -294,13 +296,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
   };
 
   void _togglePen() {
+    if (_isErasing) _setErasing(false);
     setState(() => _isPenOut = !_isPenOut);
     _engine
       ..isPenOut = _isPenOut
       ..focus();
   }
 
+  void _setErasing(bool value) {
+    setState(() => _isErasing = value);
+    _engine.isErasing = value;
+  }
+
   void _setPen(Pen pen) {
+    // Whoever chooses a colour wants to write.
+    if (_isErasing) _setErasing(false);
     setState(() => _pen = pen);
     _engine.pen = pen;
     // While the slider moves, it changes with every frame.
@@ -668,6 +678,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
             _show(_marks.redo()),
         if (_engine.target.value == null && _isPenOut)
           const SingleActivator(LogicalKeyboardKey.escape): _togglePen,
+        if (_isPenOut)
+          const SingleActivator(LogicalKeyboardKey.keyE): () =>
+              _setErasing(!_isErasing),
         if (_engine.target.value != null) ...{
           const SingleActivator(LogicalKeyboardKey.escape): _engine.clearTarget,
           const SingleActivator(LogicalKeyboardKey.keyH): () =>
@@ -936,7 +949,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
           Positioned(
             left: Space.m,
             right: Space.m,
-            bottom: ReaderMetrics.footerHeight + Space.m,
+            bottom:
+                (isPhone && _isPenOut
+                    ? ReaderMetrics.penFooterPhone
+                    : ReaderMetrics.footerHeight) +
+                Space.m,
             child: Center(child: notice),
           ),
       ],
@@ -1173,6 +1190,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (!isHeld) widget.session.onPen?.call(_pen);
         _wake();
       },
+      isErasing: _isErasing,
+      onErase: () => _setErasing(!_isErasing),
       isPhone: isPhone,
     );
     final isNarrow =

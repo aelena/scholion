@@ -145,6 +145,9 @@ abstract class ReaderEngine {
   /// What the pen writes with. A stroke being drawn keeps what it began with.
   abstract Pen pen;
 
+  /// Whether the pen, or the mouse, takes away the strokes it touches.
+  abstract bool isErasing;
+
   /// Whether the book lets its words be copied.
   bool get canCopy;
 

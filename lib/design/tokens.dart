@@ -479,10 +479,10 @@ abstract final class ReaderMetrics {
   static double get penSliderHeight => Targets.action;
 
   /// Below this, the pen's row has no words for the zoom.
-  static const double penAndZoomWidth = 1000;
+  static const double penAndZoomWidth = 1080;
 
-  /// Five colours and the slider have to fit beside each other on a phone.
-  static const double penSwatchPhone = 40;
+  /// The footer of a phone with the pen's two rows.
+  static double get penFooterPhone => 2 * Targets.action + 2 * Space.xs;
 
   static const double sheetPadding = 28;
   static const double sheetGap = 14;

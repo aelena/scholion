@@ -45,9 +45,9 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 - **The width goes from 0.001 to 0.012 of the page width.** Each step on the slider multiplies it, because thin pens differ most. The arrow keys work too.
 - **The pen stays as it was left**, in `local_state`, so on this device only.
 - **Pressed ink can take another colour**, all of its strokes in one step of undo. Its width stays.
-- On a phone, the pen's row takes the place of the page number. A window below 1,000 dp has no words for the zoom beside it.
+- On a phone, the pen's two rows take the place of the page number. A window below 1,080 dp has no words for the zoom beside it.
 - **While the pen is out**, the pen and the left mouse button draw and a finger scrolls. A touch while the pen writes, or within half a second after it was seen, counts as the palm and does nothing.
-- **The other end of the pen erases** whole strokes.
+- **`erase`** beside the pen's colours, or the key `E`, turns the pen or the mouse into an eraser of whole strokes. So does the other end of the pen, where it has one. Choosing a colour or putting the pen away ends it. With the pen put away, pressed ink can be deleted as a whole.
 - Ink of a newer version, or damaged ink, is kept and not drawn.
 - On scanned pages, which stay light in the dark theme, the lighter ink is pale.
 

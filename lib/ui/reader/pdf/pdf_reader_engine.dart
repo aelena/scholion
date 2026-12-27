@@ -895,6 +895,9 @@ class PdfReaderEngine implements ReaderEngine {
   Pen pen = const Pen();
 
   @override
+  bool isErasing = false;
+
+  @override
   bool get isPenOut => _isPenOut;
   bool _isPenOut = false;
 
@@ -934,7 +937,7 @@ class PdfReaderEngine implements ReaderEngine {
     final place = _placeUnder(event);
     if (place == null) return;
     if (target.value != null) clearTarget();
-    if (event.kind == PointerDeviceKind.invertedStylus) {
+    if (isErasing || event.kind == PointerDeviceKind.invertedStylus) {
       _erasing = place;
       _erase(event);
       return;

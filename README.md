@@ -17,12 +17,12 @@ What works today on the `main` branch:
 - **A library of your own books.** Import files or, on Windows, whole folders. Edit the details, and search and filter by author, topic, tag and format.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
-- **Pen ink** on PDF pages, with pressure and an eraser.
+- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
 - **Linked notes.** Type `[[` to link notes, see what links back, and cite passages that open in the book.
-- **Markdown export** of your linked notes, with links that lead back to the highlight.
+- **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
-Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, PDF copies with your annotations, and optional AI help. See [what is coming next](#coming-next).
+Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="test/ui/goldens/library_wide_dark.png">
@@ -58,9 +58,6 @@ The main changes, newest first. There are no releases yet, so they are listed by
 Not in `main` yet.
 
 - **In review:** a graph of ideas, which joins quotes from different books by theme ([#17](https://github.com/aelena/scholion/pull/17))
-- **In progress:** exporting PDF copies with annotations, and deleting books
-- **In progress:** pen colours and widths
-- **In progress:** richer notes on highlights
 - **In progress:** the reader for EPUB, MOBI and AZW3
 - **Planned:** sync through OneDrive, then AI help
 
@@ -68,6 +65,9 @@ Not in `main` yet.
 
 **Added**
 
+- Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
+- Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
+- Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
 - Linked notes with `[[` links and backlinks, notes beside their book, Markdown export and `scholion://` links ([#12](https://github.com/aelena/scholion/pull/12))
 - Highlights in PDFs, notes on them, undo, and a list of notes ([#10](https://github.com/aelena/scholion/pull/10))

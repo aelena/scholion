@@ -5,15 +5,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/ink.dart';
 import '../../design/tokens.dart';
+import '../widgets/word_button.dart';
 import 'mark_words.dart';
 
-/// The colours of the pen and the slider for its width, while it is out.
+/// The colours of the pen, the slider for its width and the eraser, while the
+/// pen is out.
 class PenTools extends StatelessWidget {
   const PenTools({
     super.key,
     required this.pen,
     required this.onChanged,
     required this.onHeld,
+    required this.isErasing,
+    required this.onErase,
     this.isPhone = false,
   });
 
@@ -23,7 +27,12 @@ class PenTools extends StatelessWidget {
   /// The slider is held, or let go.
   final ValueChanged<bool> onHeld;
 
-  /// Fills the row on a phone.
+  final bool isErasing;
+
+  /// Takes the eraser, or the pen again.
+  final VoidCallback onErase;
+
+  /// Two rows on a phone.
   final bool isPhone;
 
   @override
@@ -33,20 +42,45 @@ class PenTools extends StatelessWidget {
       onChanged: (width) => onChanged(pen.copyWith(width: width)),
       onHeld: onHeld,
     );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: isPhone ? Space.m : LibraryMetrics.actionGap,
-      children: [
-        ColorDots.pens(
-          current: pen.color,
-          onChosen: (color) => onChanged(pen.copyWith(color: color)),
-          width: isPhone ? ReaderMetrics.penSwatchPhone : null,
-        ),
-        if (isPhone)
-          Expanded(child: slider)
-        else
+    final dots = ColorDots.pens(
+      current: isErasing ? null : pen.color,
+      onChosen: (color) => onChanged(pen.copyWith(color: color)),
+    );
+    final colors = AppColors.of(context);
+    final erase = WordButton(
+      'erase',
+      onPressed: onErase,
+      minHeight: Targets.action,
+      color: isErasing ? colors.ink : colors.inkSoft,
+      isUnderlined: isErasing,
+      isSelected: isErasing,
+    );
+    if (!isPhone) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: LibraryMetrics.actionGap,
+        children: [
+          dots,
           SizedBox(width: ReaderMetrics.penSliderWidth, child: slider),
-      ],
+          erase,
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          dots,
+          Row(
+            spacing: LibraryMetrics.actionGap,
+            children: [
+              Expanded(child: slider),
+              erase,
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

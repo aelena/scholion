@@ -42,6 +42,9 @@ void main() {
 
   /// The time of the pointers' own clock.
   var clock = Duration.zero;
+
+  /// Far from the numbers that the taps of a test get.
+  var pointer = 900;
   setUp(() => clock = const Duration(minutes: 1));
   Duration tick([int millis = 8]) => clock += Duration(milliseconds: millis);
 
@@ -56,7 +59,7 @@ void main() {
     final places = [
       for (final point in points) reader.onPage(page, point.dx, point.dy),
     ];
-    final pen = TestPointer(9, kind);
+    final pen = TestPointer(++pointer, kind);
     void send(PointerEvent event) => reader.tester.binding.handlePointerEvent(
       event is PointerUpEvent
           ? event
@@ -74,6 +77,12 @@ void main() {
     send(pen.up(timeStamp: tick()));
     await reader.settle();
   }
+
+  Finder dot(PenColor color) => find.byWidgetPredicate(
+    (widget) =>
+        widget is Semantics &&
+        widget.properties.label == 'Write in ${color.name}',
+  );
 
   const line = [Offset(100, 300), Offset(150, 310), Offset(200, 300)];
   List<InkStroke> strokesOf(Annotation mark) => decodeInk(mark.ink!)!;
@@ -228,6 +237,34 @@ void main() {
     expect(reader.annotations.all, isEmpty);
   });
 
+  for (final kind in [PointerDeviceKind.stylus, PointerDeviceKind.mouse]) {
+    test('the eraser takes away what a ${kind.name} touches', (reader) async {
+      await draw(reader, line);
+      await draw(reader, [for (final at in line) at + const Offset(0, 40)]);
+      await reader.press('erase');
+      const across = [Offset(150, 290), Offset(150, 325)];
+      await draw(reader, across, kind: kind);
+      final left = strokesOf(reader.annotations.all.single).single;
+      expect(left.points.first.y, closeTo(340 / SamplePdf.height, 1e-4));
+      reader.annotations.undo();
+      expect(strokesOf(reader.annotations.all.single), hasLength(2));
+
+      // Choosing a colour takes the pen again.
+      await reader.wake();
+      await reader.tester.tap(dot(PenColor.slate));
+      await reader.settle();
+      await draw(reader, across, kind: kind);
+      expect(strokesOf(reader.annotations.all.single), hasLength(3));
+
+      // So does putting it away.
+      await reader.press('erase');
+      await reader.press('pen');
+      await reader.press('pen');
+      await draw(reader, across, kind: kind);
+      expect(strokesOf(reader.annotations.all.single), hasLength(4));
+    });
+  }
+
   test('put away, the pen selects and ink can be pressed', (reader) async {
     await draw(reader, line);
     await reader.press('pen');
@@ -242,12 +279,6 @@ void main() {
     await reader.press('undo');
     expect(strokesOf(reader.annotations.all.single), hasLength(1));
   });
-
-  Finder dot(PenColor color) => find.byWidgetPredicate(
-    (widget) =>
-        widget is Semantics &&
-        widget.properties.label == 'Write in ${color.name}',
-  );
 
   test('writes in the colour and width that were chosen', (reader) async {
     await draw(reader, line);

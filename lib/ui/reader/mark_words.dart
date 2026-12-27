@@ -67,7 +67,6 @@ class ColorDots<T extends Enum> extends StatelessWidget {
     required this.onChosen,
     this.current,
     required this.label,
-    this.width,
   });
 
   /// The colours of a highlight.
@@ -86,14 +85,12 @@ class ColorDots<T extends Enum> extends StatelessWidget {
   static Widget pens({
     required ValueChanged<PenColor> onChosen,
     PenColor? current,
-    double? width,
   }) => ColorDots(
     values: PenColor.values,
     colorOf: (colors, color) => colors.pens.of(color),
     onChosen: onChosen,
     current: current,
     label: 'Write in',
-    width: width,
   );
 
   final List<T> values;
@@ -105,9 +102,6 @@ class ColorDots<T extends Enum> extends StatelessWidget {
 
   /// What a screen reader says before the name of the colour.
   final String label;
-
-  /// The room for each. Null for the usual.
-  final double? width;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +116,7 @@ class ColorDots<T extends Enum> extends StatelessWidget {
               onPressed: () => onChosen(color),
               isSelected: current == null ? null : color == current,
               builder: (context, isHovered) => SizedBox(
-                width: width ?? ReaderMetrics.swatchTarget,
+                width: ReaderMetrics.swatchTarget,
                 height: Targets.action,
                 child: Center(
                   child: Container(
