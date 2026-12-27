@@ -22,8 +22,8 @@ import 'filter_words.dart';
 ///   behind a word;
 /// - phone: the list alone, with a row of words at the bottom.
 ///
-/// `notes` waits for Milestone 4 and books other than PDFs for Milestone 5.
-/// Until then those words are drawn but announced as unavailable.
+/// Books other than PDFs wait for Milestone 5. Until then their word is drawn
+/// but announced as unavailable.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
@@ -32,6 +32,8 @@ class LibraryScreen extends StatefulWidget {
     required this.onImport,
     required this.onSave,
     required this.onRead,
+    required this.countNotes,
+    required this.onNotes,
     this.notice,
     this.syncStatus = '',
   });
@@ -48,6 +50,12 @@ class LibraryScreen extends StatefulWidget {
 
   /// Opens a book, and returns it as it is once the reader is closed.
   final Future<Book> Function(Book book) onRead;
+
+  /// How many of the user's own notes match a query.
+  final int Function(String query) countNotes;
+
+  /// Opens the notes that match a query, or all when it is empty.
+  final ValueChanged<String> onNotes;
 
   /// A line about something under way, such as an import.
   final Widget? notice;
@@ -218,7 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                     WordButton(
                       'notes',
-                      onPressed: null,
+                      onPressed: () => widget.onNotes(''),
                       minHeight: Targets.action,
                     ),
                   ],
@@ -256,7 +264,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             ),
                             WordButton(
                               'notes',
-                              onPressed: null,
+                              onPressed: () => widget.onNotes(''),
                               minHeight: Targets.listWord,
                               style: AppType.body,
                             ),
@@ -301,7 +309,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: Space.xl,
             children: [
-              Text(countOf(visible.length, 'book'), style: hint),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.m,
+                children: [
+                  Text(countOf(visible.length, 'book'), style: hint),
+                  ?_foundNotes(),
+                ],
+              ),
               widget.notice ?? Text(widget.syncStatus, style: hint),
             ],
           ),
@@ -347,6 +362,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               child: _list(_visible, isPhone: true, onSelected: _openDetails),
             ),
           ),
+          ?_foundNotes(),
           ?widget.notice,
           Semantics(
             container: true,
@@ -382,7 +398,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 WordButton(
                   'notes',
-                  onPressed: null,
+                  onPressed: () => widget.onNotes(''),
                   minHeight: Targets.action,
                   color: colors.inkSoft,
                   alignment: Alignment.centerRight,
@@ -392,6 +408,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// The way to the notes that a search in the library also found.
+  Widget? _foundNotes() {
+    final query = _search.text;
+    final count = _matches == null ? 0 : widget.countNotes(query);
+    if (count == 0) return null;
+    return WordButton(
+      '${countOf(count, 'note')} found',
+      onPressed: () => widget.onNotes(query),
+      minHeight: Targets.listWord,
+      style: AppType.hint,
+      isUnderlined: true,
     );
   }
 

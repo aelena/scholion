@@ -19,6 +19,8 @@ class NotesPane extends StatefulWidget {
     required this.onChanged,
     required this.onDone,
     required this.onDelete,
+    this.citing = const {},
+    this.onOpenNote,
   });
 
   final List<Annotation> marks;
@@ -33,6 +35,8 @@ class NotesPane extends StatefulWidget {
   final bool Function(String id, String note) onChanged;
   final VoidCallback onDone;
   final ValueChanged<Annotation> onDelete;
+  final CitingNotes citing;
+  final ValueChanged<String>? onOpenNote;
 
   @override
   State<NotesPane> createState() => _NotesPaneState();
@@ -168,6 +172,11 @@ class _NotesPaneState extends State<NotesPane> {
             ],
           ),
         ),
+        if (widget.citing[mark.id] case final notes?)
+          CitingWords(
+            notes: notes,
+            onOpened: (id) => widget.onOpenNote?.call(id),
+          ),
         if (isEditing)
           NoteEditor(
             key: ValueKey(mark.id),

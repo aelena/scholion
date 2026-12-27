@@ -1,0 +1,461 @@
+import 'dart:convert';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import 'annotation.dart' show PdfAnchor, newUlid;
+import 'annotation_repository.dart' show AnnotationRepository;
+import 'library_database.dart';
+import 'note_text.dart';
+import 'zettel.dart';
+
+/// A note as a list shows it.
+class ZettelEntry {
+  const ZettelEntry({
+    required this.id,
+    required this.title,
+    required this.excerpt,
+    required this.changedAt,
+  });
+
+  final String id;
+
+  /// Empty when the user gave it none.
+  final String title;
+  final String excerpt;
+  final DateTime changedAt;
+
+  String get name => title.isEmpty ? untitled : title;
+}
+
+/// Another note, and how the two are linked.
+typedef LinkedNote = ({String id, String title, LinkRelation relation});
+
+/// A cited highlight with what is needed to show and open it.
+class CitedPassage {
+  const CitedPassage({
+    required this.annotationId,
+    required this.bookId,
+    required this.text,
+    required this.bookTitle,
+    required this.authors,
+    required this.page,
+  });
+
+  final String annotationId;
+  final String bookId;
+  final String text;
+  final String bookTitle;
+  final List<String> authors;
+
+  /// Starts at 1. Null when this version cannot place it.
+  final int? page;
+}
+
+/// A citation that was taken out of a note, and where it stood.
+typedef RemovedCitation = ({String zettelId, int index, Citation citation});
+
+/// Reads and writes notes. Every write updates the row, its edges, the search
+/// index and the sync outbox in one transaction.
+class ZettelRepository {
+  const ZettelRepository(this._database);
+
+  final LibraryDatabase _database;
+  Database get _db => _database.db;
+
+  /// The last changed first.
+  List<ZettelEntry> all() => _entries(
+    'SELECT id, title, substr(body_md, 1, $_excerptLength) AS body, '
+    'updated_hlc FROM zettels ORDER BY updated_hlc DESC',
+  );
+
+  static const _excerptLength = 400;
+
+  List<ZettelEntry> _entries(String sql, [List<Object?> values = const []]) => [
+    for (final row in _db.select(sql, values))
+      ZettelEntry(
+        id: row['id'] as String,
+        title: row['title'] as String,
+        excerpt: excerptOf(row['body'] as String),
+        changedAt: DateTime.parse(
+          (row['updated_hlc'] as String).substring(0, 24),
+        ),
+      ),
+  ];
+
+  Zettel? byId(String id) {
+    final rows = _db.select('SELECT * FROM zettels WHERE id = ?', [id]);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  /// Every note with all of its text, by title.
+  List<Zettel> allInFull() => [
+    for (final row in _db.select(
+      'SELECT * FROM zettels ORDER BY title COLLATE NOCASE, id',
+    ))
+      _fromRow(row),
+  ];
+
+  String? titleOf(String id) =>
+      _db.select('SELECT title FROM zettels WHERE id = ?', [
+            id,
+          ]).firstOrNull?['title']
+          as String?;
+
+  /// The notes that hold a word starting with each word of [query], the best
+  /// first, and then those that cite such a highlight. Null when there is
+  /// nothing to search for.
+  List<ZettelEntry>? search(String query) {
+    final match = searchTerms(query);
+    if (match == null) return null;
+    return _entries(
+      'WITH found AS (SELECT e.entity_type AS type, e.entity_id AS id, '
+      // A word in the title counts for more.
+      'bm25(search_fts, 5.0, 1.0) AS rank FROM search_fts '
+      'JOIN search_entries e ON e.id = search_fts.rowid '
+      "WHERE search_fts MATCH ? AND e.entity_type <> 'book'), "
+      "hits AS (SELECT id, 0 AS part, rank FROM found WHERE type = 'zettel' "
+      'UNION ALL SELECT g.src_id, 1, f.rank FROM found f '
+      "JOIN edges g ON g.dst_id = f.id AND g.relation = 'cites' "
+      "WHERE f.type = 'annotation') "
+      'SELECT z.id, z.title, substr(z.body_md, 1, $_excerptLength) AS body, '
+      'z.updated_hlc FROM zettels z JOIN '
+      '(SELECT id, min(part) AS part, min(rank) AS rank FROM hits GROUP BY id) '
+      'h USING (id) ORDER BY h.part, h.rank, z.updated_hlc DESC',
+      [match],
+    );
+  }
+
+  /// The notes that the note [id] links to. Those that are gone are left out.
+  List<LinkedNote> linkedFrom(String id) => _linked(
+    'SELECT z.id, z.title, e.relation FROM edges e '
+    'JOIN zettels z ON z.id = e.dst_id WHERE e.src_id = ? '
+    'ORDER BY z.title COLLATE NOCASE, z.id',
+    id,
+  );
+
+  /// The notes that link to the note [id].
+  List<LinkedNote> linkingTo(String id) => _linked(
+    'SELECT z.id, z.title, e.relation FROM edges e '
+    'JOIN zettels z ON z.id = e.src_id WHERE e.dst_id = ? '
+    'ORDER BY z.title COLLATE NOCASE, z.id',
+    id,
+  );
+
+  List<LinkedNote> _linked(String sql, String id) => [
+    for (final row in _db.select(sql, [id]))
+      (
+        id: row['id'] as String,
+        title: row['title'] as String,
+        relation: LinkRelation.of(row['relation']),
+      ),
+  ];
+
+  /// The highlights that the note [id] cites, in its own order. Those that are
+  /// not on this device yet are left out.
+  List<CitedPassage> cited(String id) => [
+    for (final source in byId(id)?.sources ?? const <Citation>[])
+      for (final row in _db.select(
+        'SELECT a.id, a.book_id, a.text, a.note_md, a.anchor_json, b.title, '
+        'b.authors_json FROM annotations a JOIN books b USING (book_id) '
+        'WHERE a.id = ?',
+        [source.annotationId],
+      ))
+        CitedPassage(
+          annotationId: row['id'] as String,
+          bookId: row['book_id'] as String,
+          text: (row['text'] ?? row['note_md'] ?? '') as String,
+          bookTitle: row['title'] as String,
+          authors: List<String>.from(
+            jsonDecode(row['authors_json'] as String) as List,
+          ),
+          page: switch (PdfAnchor.tryParse(row['anchor_json'] as String)) {
+            final anchor? => anchor.pageIndex + 1,
+            null => null,
+          },
+        ),
+  ];
+
+  /// The notes that cite each highlight of a book.
+  Map<String, List<({String id, String title})>> citing(String bookId) {
+    final notes = <String, List<({String id, String title})>>{};
+    for (final row in _db.select(
+      'SELECT a.id AS cited, z.id, z.title FROM annotations a '
+      "JOIN edges e ON e.dst_id = a.id AND e.relation = 'cites' "
+      'JOIN zettels z ON z.id = e.src_id WHERE a.book_id = ? ORDER BY z.id',
+      [bookId],
+    )) {
+      (notes[row['cited'] as String] ??= []).add((
+        id: row['id'] as String,
+        title: row['title'] as String,
+      ));
+    }
+    return notes;
+  }
+
+  /// Adds a note and returns it.
+  Zettel add({
+    String title = '',
+    String body = '',
+    Citation? source,
+    bool isAutoCreated = false,
+  }) {
+    final now = DateTime.now().toUtc();
+    final id = 'z_${newUlid(now)}';
+    final note = Zettel(
+      id: id,
+      title: title,
+      body: body,
+      sources: [?source],
+      links: _linksAfter(const [], before: '', after: body, self: id),
+      isAutoCreated: isAutoCreated,
+      createdAt: '${now.toIso8601String().substring(0, 19)}Z',
+    );
+    _database.write((hlc) => _put(note, hlc));
+    return note;
+  }
+
+  /// Changes the text of a note. A link that [body] newly mentions is added,
+  /// and one it no longer mentions is taken away.
+  Zettel? edit(String id, {String? title, String? body, List<String>? tags}) =>
+      _change(
+        id,
+        (note) => note.copyWith(
+          title: title,
+          body: body,
+          tags: tags,
+          links: body == null
+              ? null
+              : _linksAfter(
+                  note.links,
+                  before: note.body,
+                  after: body,
+                  self: id,
+                ),
+        ),
+      );
+
+  static List<NoteLink> _linksAfter(
+    List<NoteLink> links, {
+    required String before,
+    required String after,
+    required String self,
+  }) {
+    final mentioned = linkedIn(after)..remove(self);
+    final dropped = linkedIn(before).difference(mentioned);
+    final known = {for (final link in links) link.to};
+    return [
+      for (final link in links)
+        if (!dropped.contains(link.to)) link,
+      for (final id in mentioned)
+        if (!known.contains(id)) NoteLink.of(id, LinkRelation.related),
+    ];
+  }
+
+  Zettel? relate(String id, String to, LinkRelation relation) =>
+      _change(id, (note) {
+        final first = note.links.where((link) => link.to == to).firstOrNull;
+        if (first == null) return note;
+        return note.copyWith(
+          links: [
+            for (final link in note.links)
+              if (identical(link, first))
+                link.withRelation(relation)
+              else if (link.to != to)
+                link,
+          ],
+        );
+      });
+
+  Zettel? cite(String id, Citation source) => _change(
+    id,
+    (note) => note.sources.any((old) => old.annotationId == source.annotationId)
+        ? note
+        : note.copyWith(sources: [...note.sources, source]),
+  );
+
+  /// Every change by the user goes through here. Null when the note is gone.
+  Zettel? _change(String id, Zettel Function(Zettel note) change) =>
+      _database.write((hlc) {
+        final note = byId(id);
+        if (note == null) return null;
+        final changed = change(note);
+        if (identical(changed, note)) return note;
+        final kept = changed.copyWith(isAutoCreated: false);
+        _put(kept, hlc);
+        return kept;
+      });
+
+  /// Deletes a note and returns it as it was, for [restore]. Links to it stay
+  /// in the notes that have them, where they read as plain words.
+  Zettel? delete(String id) => _database.write((hlc) {
+    final note = byId(id);
+    if (note == null) return null;
+    final later = DateTime.now().add(AnnotationRepository.undoTime);
+    _db
+      ..execute('DELETE FROM zettels WHERE id = ?', [id])
+      ..execute(
+        'INSERT OR REPLACE INTO tombstones '
+        '(id, kind, book_id, device_id, deleted_hlc) '
+        "VALUES (?, 'zettel', NULL, ?, ?)",
+        [id, _database.deviceId, hlc],
+      );
+    _database
+      ..unindex(entityType: 'zettel', entityId: id)
+      // In this order, so that a deletion cut short still completes.
+      ..queueUpload(_database.tombstonesPath, hlc, notBefore: later)
+      ..queueDelete(_path(id), hlc, notBefore: later);
+    return note;
+  });
+
+  void restore(Zettel note) =>
+      _database.write((hlc) => restoreWithin(note, hlc));
+
+  // For use inside another repository's transaction.
+
+  void restoreWithin(Zettel note, String hlc) {
+    _put(note, hlc);
+    _db.execute('DELETE FROM tombstones WHERE id = ?', [note.id]);
+    if (_db.updatedRows > 0) {
+      _database.queueUpload(
+        _database.tombstonesPath,
+        hlc,
+        notBefore: DateTime.now().add(AnnotationRepository.undoTime),
+      );
+    }
+  }
+
+  /// Takes [annotationId] out of every note that cites it. Call it inside
+  /// [LibraryDatabase.write], wherever an annotation is deleted.
+  List<RemovedCitation> unciteWithin(
+    String annotationId,
+    String hlc, {
+    DateTime? notBefore,
+  }) {
+    final removed = <RemovedCitation>[];
+    for (final row in _db.select(
+      "SELECT src_id FROM edges WHERE dst_id = ? AND relation = 'cites'",
+      [annotationId],
+    )) {
+      final note = byId(row['src_id'] as String)!;
+      final kept = <Citation>[];
+      for (final (index, source) in note.sources.indexed) {
+        if (source.annotationId == annotationId) {
+          removed.add((zettelId: note.id, index: index, citation: source));
+        } else {
+          kept.add(source);
+        }
+      }
+      _put(note.copyWith(sources: kept), hlc, notBefore: notBefore);
+    }
+    return removed;
+  }
+
+  /// Puts back what [unciteWithin] took out. Call it inside
+  /// [LibraryDatabase.write].
+  void reciteWithin(Iterable<RemovedCitation> removed, String hlc) {
+    for (final (:zettelId, :index, :citation) in removed) {
+      final note = byId(zettelId);
+      if (note == null) continue;
+      if (note.sources.any((s) => s.annotationId == citation.annotationId)) {
+        continue;
+      }
+      final sources = [...note.sources];
+      sources.insert(index.clamp(0, sources.length), citation);
+      _put(note.copyWith(sources: sources), hlc);
+    }
+  }
+
+  /// Whether nothing holds the note [id] any more: it was made from a
+  /// highlight, the user never changed it, and it is linked to nothing.
+  bool isLeftOver(String id) {
+    final note = byId(id);
+    return note != null &&
+        note.isAutoCreated &&
+        note.sources.isEmpty &&
+        note.links.isEmpty &&
+        linkingTo(id).isEmpty;
+  }
+
+  /// Makes all edges again from what the notes hold.
+  void rebuildEdges() => _database.write((_) {
+    _db.execute('DELETE FROM edges');
+    for (final row in _db.select('SELECT * FROM zettels')) {
+      _putEdges(_fromRow(row));
+    }
+  });
+
+  void _put(Zettel it, String hlc, {DateTime? notBefore}) {
+    _db.execute(
+      'INSERT INTO zettels (id, title, body_md, tags_json, sources_json, '
+      'links_json, auto_created, needs_review, extra_json, created_at, '
+      'updated_hlc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT (id) DO UPDATE SET title = excluded.title, '
+      'body_md = excluded.body_md, tags_json = excluded.tags_json, '
+      'sources_json = excluded.sources_json, '
+      'links_json = excluded.links_json, '
+      'auto_created = excluded.auto_created, '
+      'needs_review = excluded.needs_review, '
+      'extra_json = excluded.extra_json, updated_hlc = excluded.updated_hlc',
+      [
+        it.id,
+        it.title,
+        it.body,
+        jsonEncode(it.tags),
+        jsonEncode([for (final source in it.sources) source.json]),
+        jsonEncode([for (final link in it.links) link.json]),
+        it.isAutoCreated ? 1 : 0,
+        it.needsReview ? 1 : 0,
+        it.extraJson,
+        it.createdAt,
+        hlc,
+      ],
+    );
+    _db.execute('DELETE FROM edges WHERE src_id = ?', [it.id]);
+    _putEdges(it);
+    _database
+      ..index(
+        entityType: 'zettel',
+        entityId: it.id,
+        bookId: null,
+        title: it.title,
+        // Without the ids, which nobody searches for.
+        body: [withoutLinks(it.body), ...it.tags].join('\n'),
+      )
+      ..queueUpload(_path(it.id), hlc, notBefore: notBefore);
+  }
+
+  /// The only place that makes edges, from nothing but the note itself.
+  void _putEdges(Zettel it) {
+    final edges = [
+      for (final source in it.sources) (source.annotationId, 'cites'),
+      for (final link in it.links) (link.to, link.relation.key),
+    ];
+    for (final (to, relation) in edges) {
+      if (to == null) continue;
+      _db.execute(
+        'INSERT OR IGNORE INTO edges (src_id, dst_id, relation) '
+        'VALUES (?, ?, ?)',
+        [it.id, to, relation],
+      );
+    }
+  }
+
+  static String _path(String id) => 'zettels/$id.json';
+
+  static Zettel _fromRow(Row row) => Zettel(
+    id: row['id'] as String,
+    title: row['title'] as String,
+    body: row['body_md'] as String,
+    tags: List<String>.from(jsonDecode(row['tags_json'] as String) as List),
+    sources: [
+      for (final json in mapsIn(row['sources_json'] as String)) Citation(json),
+    ],
+    links: [
+      for (final json in mapsIn(row['links_json'] as String)) NoteLink(json),
+    ],
+    isAutoCreated: row['auto_created'] == 1,
+    needsReview: row['needs_review'] == 1,
+    extraJson: row['extra_json'] as String?,
+    createdAt: row['created_at'] as String,
+  );
+}

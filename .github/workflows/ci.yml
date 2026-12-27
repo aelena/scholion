@@ -91,6 +91,13 @@ jobs:
           Start-Sleep 3
           if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
           if (-not (Test-Path $library)) { throw "The app did not create its library" }
+          # A scholion:// link goes to the window that is open already.
+          $command = (Get-ItemProperty "HKCU:/Software/Classes/scholion/shell/open/command" -ErrorAction Stop)."(default)"
+          if ($command -notlike "*scholion.exe*%1*") { throw "Links are registered as: $command" }
+          Start-Process "scholion://open?book=bk_aaaaaaaaaaaaaaaaaaaaaaaaaa"
+          Start-Sleep 5
+          $running = @(Get-Process scholion -ErrorAction SilentlyContinue)
+          if ($running.Count -ne 1 -or $running[0].Id -ne $app.Id) { throw "The link did not reach the open window: $($running.Count) running" }
           $app | Stop-Process
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

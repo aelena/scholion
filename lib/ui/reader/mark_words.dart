@@ -2,11 +2,39 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../../data/note_text.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 
 /// One word of a row, and what pressing it does.
 typedef MarkWord = ({String word, VoidCallback onPressed});
+
+/// The linked notes that cite each annotation of a book.
+typedef CitingNotes = Map<String, List<({String id, String title})>>;
+
+/// The titles of the linked notes that cite a highlight.
+class CitingWords extends StatelessWidget {
+  const CitingWords({super.key, required this.notes, required this.onOpened});
+
+  final List<({String id, String title})> notes;
+  final ValueChanged<String> onOpened;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: Space.m,
+    children: [
+      for (final (:id, :title) in notes)
+        WordButton(
+          title.isEmpty ? untitled : title,
+          onPressed: () => onOpened(id),
+          minHeight: Targets.listWord,
+          style: AppType.body,
+          color: AppColors.of(context).inkSoft,
+          isUnderlined: true,
+        ),
+    ],
+  );
+}
 
 /// `ochre, p. 204`
 String placeLabel(Annotation mark) => [
@@ -120,12 +148,18 @@ class MarkMenu extends StatelessWidget {
             children: [
               if (onColor case final onColor?)
                 ColorDots(onChosen: onColor, current: currentColor),
-              for (final (:word, :onPressed) in words)
-                WordButton(
-                  word,
-                  onPressed: onPressed,
-                  minHeight: Targets.action,
-                ),
+              // Together, so that a phone never moves only the last one down.
+              Wrap(
+                spacing: isPhone ? Space.m : ReaderMetrics.menuGap,
+                children: [
+                  for (final (:word, :onPressed) in words)
+                    WordButton(
+                      word,
+                      onPressed: onPressed,
+                      minHeight: Targets.action,
+                    ),
+                ],
+              ),
             ],
           ),
         ),

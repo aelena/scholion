@@ -2,6 +2,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'annotation.dart';
 import 'library_database.dart';
+import 'zettel.dart';
+import 'zettel_repository.dart';
 
 /// Reads and writes highlights, notes and ink. Every write updates the rows,
 /// the search index and the sync outbox in one transaction.
@@ -25,17 +27,31 @@ class AnnotationRepository {
   ];
 
   /// Writes [saved], new or changed, and deletes [deleted], all or nothing.
-  void apply({
+  /// Notes lose their citations of what is deleted, which are returned. To undo
+  /// a deletion, pass them as [cited], and as [notes] any that went with it.
+  List<RemovedCitation> apply({
     Iterable<Annotation> saved = const [],
     Iterable<Annotation> deleted = const [],
+    Iterable<RemovedCitation> cited = const [],
+    Iterable<Zettel> notes = const [],
   }) => _database.write((hlc) {
     final later = DateTime.now().add(undoTime);
+    final zettels = ZettelRepository(_database);
     for (final annotation in saved) {
       _save(annotation, hlc, later);
     }
+    for (final note in notes) {
+      zettels.restoreWithin(note, hlc);
+    }
+    zettels.reciteWithin(cited, hlc);
+    final removed = <RemovedCitation>[];
     for (final annotation in deleted) {
+      removed.addAll(
+        zettels.unciteWithin(annotation.id, hlc, notBefore: later),
+      );
       _delete(annotation, hlc, later);
     }
+    return removed;
   });
 
   void _save(Annotation it, String hlc, DateTime later) {
@@ -101,7 +117,7 @@ class AnnotationRepository {
     }
   }
 
-  String get _tombstones => 'tombstones/${_database.deviceId}.json';
+  String get _tombstones => _database.tombstonesPath;
 
   static String _path(Annotation it) =>
       'annotations/${it.bookId}/${it.id}.json';

@@ -7,8 +7,10 @@ import '../../data/book_files.dart';
 import '../../data/book_repository.dart';
 import '../../data/formats/book_inspection.dart';
 import '../../data/library_database.dart';
+import '../../data/zettel_repository.dart';
 import '../annotations/annotations_controller.dart';
 import '../reading/reading_session.dart';
+import '../zettels/notes_controller.dart';
 import 'sort_key.dart';
 
 /// A file that could not be added, and why.
@@ -49,7 +51,8 @@ class ImportReport {
 /// The user's books, and everything the library screen can do with them.
 class LibraryController extends ChangeNotifier {
   LibraryController(this._database, this._files)
-    : _repository = BookRepository(_database) {
+    : _repository = BookRepository(_database),
+      notes = NotesController(ZettelRepository(_database)) {
     final books = [
       for (final book in _repository.all()) (sortKey(book.title), book),
     ]..sort((a, b) => _compare(a, b));
@@ -60,6 +63,9 @@ class LibraryController extends ChangeNotifier {
   final LibraryDatabase _database;
   final BookRepository _repository;
   final BookFiles _files;
+
+  /// The user's own notes.
+  final NotesController notes;
 
   /// Of the book that was opened last.
   AnnotationsController? _annotations;
@@ -86,14 +92,16 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Opens [book] for reading, where the user left it. Null when its file is
-  /// not on this device. Call [refresh] once the reader is closed.
-  ReadingSession? read(Book book) {
+  /// not on this device. [annotationId] is a highlight to open it at. Call
+  /// [refresh] once the reader is closed.
+  ReadingSession? read(Book book, {String? annotationId}) {
     final path = _repository.localPath(book.id);
     if (path == null) return null;
     final openedAt = DateTime.now();
     final annotations = AnnotationsController(
       AnnotationRepository(_database),
       book.id,
+      onCited: notes.refresh,
     );
     _annotations?.close();
     _annotations = annotations;
@@ -101,6 +109,8 @@ class LibraryController extends ChangeNotifier {
       book: book,
       file: _files.fileAt(path),
       annotations: annotations,
+      notes: notes,
+      annotationId: annotationId,
       start: _repository.position(book.id),
       onMoved: (position) {
         // The window can close while a book is open.
@@ -246,6 +256,7 @@ class LibraryController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _annotations?.close();
+    notes.close();
     _database.close();
     super.dispose();
   }

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/annotation.dart';
 import '../../data/annotation_repository.dart';
+import '../../data/zettel.dart';
+import '../../data/zettel_repository.dart';
 
 /// One step that can be undone: each annotation as it was and as it became.
 class _Step {
@@ -11,11 +13,15 @@ class _Step {
 
   /// The annotation whose note is still being written, if that is what it is.
   String? notedId;
+
+  /// What the step took out of linked notes, and those deleted along with it.
+  List<RemovedCitation> cited = const [];
+  List<Zettel> notes = const [];
 }
 
 /// The annotations of one open book, and undo for everything done to them.
 class AnnotationsController extends ChangeNotifier {
-  AnnotationsController(this._repository, this.bookId) {
+  AnnotationsController(this._repository, this.bookId, {this.onCited}) {
     for (final annotation in _repository.ofBook(bookId)) {
       _byId[annotation.id] = annotation;
     }
@@ -24,6 +30,9 @@ class AnnotationsController extends ChangeNotifier {
 
   final AnnotationRepository _repository;
   final String bookId;
+
+  /// Called when a change here also changed the notes that cite something.
+  final VoidCallback? onCited;
 
   final _byId = <String, Annotation>{};
   List<Annotation> _all = const [];
@@ -80,7 +89,7 @@ class AnnotationsController extends ChangeNotifier {
     if (after.note == before.note) return true;
     final last = _done.lastOrNull;
     if (last?.notedId == id) {
-      if (!_write([(before: before, after: after)])) return false;
+      if (_write([(before: before, after: after)]) == null) return false;
       last!.changes[0] = (before: last.changes[0].before, after: after);
       notifyListeners();
       return true;
@@ -117,7 +126,15 @@ class AnnotationsController extends ChangeNotifier {
             ? (before: after, after: before)
             : (before: before, after: after),
     ];
-    if (!_write(changes)) return const [];
+    final step = from.last;
+    final cited = isUndo
+        ? _write(changes, cited: step.cited, notes: step.notes)
+        : _write(changes);
+    if (cited == null) return const [];
+    // Notes that went with a highlight are deleted by hand again, if at all.
+    step
+      ..cited = cited
+      ..notes = const [];
     to.add(from.removeLast());
     notifyListeners();
     return [for (final (:before, :after) in changes) (after ?? before)!];
@@ -126,7 +143,9 @@ class AnnotationsController extends ChangeNotifier {
   bool _do(_Step step) {
     if (step.changes.isEmpty) return false;
     endNote();
-    if (!_write(step.changes)) return false;
+    final cited = _write(step.changes);
+    if (cited == null) return false;
+    step.cited = cited;
     _done.add(step);
     if (_done.length > _maxSteps) _done.removeAt(0);
     _undone.clear();
@@ -134,11 +153,29 @@ class AnnotationsController extends ChangeNotifier {
     return true;
   }
 
+  /// The notes that lost a citation in the last deletion.
+  Set<String> get lastUncited => {
+    for (final removed in _done.lastOrNull?.cited ?? const <RemovedCitation>[])
+      removed.zettelId,
+  };
+
+  /// Makes undoing the last deletion also bring back [notes].
+  void addToLastStep(Iterable<Zettel> notes) =>
+      _done.lastOrNull?.notes = [..._done.last.notes, ...notes];
+
   /// Written before it is shown, so that the page never shows what is not kept.
-  bool _write(List<({Annotation? before, Annotation? after})> changes) {
-    if (_isClosed) return false;
+  /// Null when that failed, or else what notes no longer cite.
+  List<RemovedCitation>? _write(
+    List<({Annotation? before, Annotation? after})> changes, {
+    List<RemovedCitation> cited = const [],
+    List<Zettel> notes = const [],
+  }) {
+    if (_isClosed) return null;
+    final List<RemovedCitation> removed;
     try {
-      _repository.apply(
+      removed = _repository.apply(
+        cited: cited,
+        notes: notes,
         saved: [for (final change in changes) ?change.after],
         deleted: [
           for (final (:before, :after) in changes)
@@ -148,7 +185,7 @@ class AnnotationsController extends ChangeNotifier {
     } on Exception {
       _hasFailed = true;
       notifyListeners();
-      return false;
+      return null;
     }
     _hasFailed = false;
     for (final (:before, :after) in changes) {
@@ -159,7 +196,10 @@ class AnnotationsController extends ChangeNotifier {
       }
     }
     _sort();
-    return true;
+    if (removed.isNotEmpty || cited.isNotEmpty || notes.isNotEmpty) {
+      onCited?.call();
+    }
+    return removed;
   }
 
   /// By page, then by place in the text, which suits columns. Ink has no place
