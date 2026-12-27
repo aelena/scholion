@@ -33,11 +33,11 @@ flowchart LR
 |---|---|---|
 | Import, edit, search and filter books | Built | Milestone 1 |
 | Read PDFs, resume where you left off | Built | Milestone 1 |
-| Highlights and notes in a PDF, undo | In review | [#10](https://github.com/aelena/scholion/pull/10), Milestone 2 |
-| Linked notes, backlinks, Markdown export, `scholion://` links | In review | [#12](https://github.com/aelena/scholion/pull/12), Milestone 4 |
+| Highlights and notes in a PDF, undo | Built | Milestone 2 |
+| Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
 | Pen ink, PDF copy with annotations, deleting books | Planned | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
-| Graph of ideas | Planned | Design in review: [#11](https://github.com/aelena/scholion/pull/11) |
+| Graph of ideas | Planned | Milestone 4b. The [design](decisions/graph-of-ideas.md) is approved |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
 | AI help | Planned | Milestone 6 |
 
@@ -60,16 +60,15 @@ flowchart TB
   reader -->|uses| app
   app -->|copies in| files
   app -->|hands over web links| browser
-  app -.->|exports notes| notesapp
-  notesapp -.->|"scholion:// links"| app
+  app -->|exports notes| notesapp
+  notesapp -->|"scholion:// links"| app
   app -.->|syncs files over HTTPS| onedrive
   app -.->|asks, only when told to| ai
 
   classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class reader,app,files,browser built
-  class notesapp review
+  class reader,app,files,browser,notesapp built
   class onedrive,ai planned
 ```
 
@@ -189,16 +188,16 @@ flowchart TB
     llmprov{{"<b>LlmProvider</b><br/>[interface]<br/>cloud or Ollama"}}
   end
 
-  readscreen -.-> annctl
-  readscreen -.-> notesctl
-  notesscreen -.-> notesctl
+  readscreen --> annctl
+  readscreen --> notesctl
+  notesscreen --> notesctl
   graphview -.-> notesctl
-  annctl -.-> annrepo
-  notesctl -.-> zrepo
-  notesctl -.-> export
-  annrepo -.->|removes citations of<br/>deleted highlights| zrepo
-  annrepo -.-> database
-  zrepo -.-> database
+  annctl --> annrepo
+  notesctl --> zrepo
+  notesctl --> export
+  annrepo -->|removes citations of<br/>deleted highlights| zrepo
+  annrepo --> database
+  zrepo --> database
   sync -.-> database
   sync -.-> storage
   readscreen -.-> llm
@@ -207,8 +206,7 @@ flowchart TB
   classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class readscreen,database built
-  class notesscreen,annctl,notesctl,export,annrepo,zrepo review
+  class readscreen,notesscreen,annctl,notesctl,export,annrepo,zrepo,database built
   class graphview,sync,llm,storage,llmprov planned
   style ui fill:none,stroke:#8a867e
   style features fill:none,stroke:#8a867e
@@ -266,23 +264,22 @@ flowchart LR
     pdfcopy["<b>PDF copy</b><br/>annotations drawn in"]
   end
 
-  book -.->|is marked with| mark
+  book -->|is marked with| mark
   book -.->|is drawn on with| ink
-  note -.->|cites| mark
-  note -.->|supports, contradicts, extends,<br/>example of, related| note
+  note -->|cites| mark
+  note -->|supports, contradicts, extends,<br/>example of, related| note
   theme -.->|gathers| mark
-  note -.->|gives| edges
+  note -->|gives| edges
   edges -.->|draws| graphview
   theme -.->|is a| note
-  note -.->|export| md
+  note -->|export| md
   mark -.-> pdfcopy
   ink -.-> pdfcopy
 
   classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class book built
-  class mark,note,edges,md review
+  class book,mark,note,edges,md built
   class ink,theme,graphview,pdfcopy planned
   style lib fill:none,stroke:#8a867e
   style read fill:none,stroke:#8a867e
@@ -360,7 +357,7 @@ sequenceDiagram
 
 ### Highlight a passage and undo a deletion
 
-**In review:** [#10](https://github.com/aelena/scholion/pull/10), with the citations from [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram
@@ -394,7 +391,7 @@ sequenceDiagram
 
 ### Turn a highlight into a linked note
 
-**In review:** [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram
@@ -427,7 +424,7 @@ sequenceDiagram
 
 ### Export notes and come back by link
 
-**In review:** [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram

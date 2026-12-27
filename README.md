@@ -73,28 +73,26 @@ flowchart TB
   libui --> books
   epubui -.-> books
   readui --> books
-  readui -.-> marks
+  readui --> marks
   readui -.-> ai
-  notesui -.-> zettels
+  notesui --> zettels
   graphui -.-> zettels
   books --> repos
-  marks -.-> repos
-  zettels -.-> repos
+  marks --> repos
+  zettels --> repos
   sync -.-> repos
   repos --> db
   books --> files
   sync -.-> onedrive
   ai -.-> llm
-  zettels -.-> md
+  zettels --> md
   db ~~~ md
   db ~~~ onedrive
   db ~~~ llm
 
   classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class reader,libui,readui,books,repos,db,files built
-  class notesui,marks,zettels,md review
+  class reader,libui,readui,notesui,books,marks,zettels,repos,db,files,md built
   class epubui,graphui,sync,ai,onedrive,llm planned
   style app fill:none,stroke:#8a867e
   style ui fill:none,stroke:#8a867e
@@ -103,7 +101,7 @@ flowchart TB
   style outside fill:none,stroke:#8a867e
 ```
 
-*Light boxes with a solid border are built. Yellow boxes are written and in review. Grey boxes with a dashed border are planned.*
+*Light boxes with a solid border are built. Grey boxes with a dashed border are planned.*
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view, and the main operations step by step.
 
