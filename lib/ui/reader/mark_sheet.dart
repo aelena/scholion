@@ -1,0 +1,127 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/annotation.dart';
+import '../../design/tokens.dart';
+import '../widgets/word_button.dart';
+import 'mark_words.dart';
+import 'note_editor.dart';
+
+/// The pressed highlight at the bottom of a phone, with its note.
+class MarkSheet extends StatefulWidget {
+  const MarkSheet({
+    super.key,
+    required this.mark,
+    required this.isEditing,
+    required this.onEdit,
+    required this.onChanged,
+    required this.onDone,
+    required this.onColor,
+    required this.onDelete,
+  });
+
+  final Annotation mark;
+  final bool isEditing;
+  final VoidCallback onEdit;
+  final bool Function(String note) onChanged;
+  final VoidCallback onDone;
+  final ValueChanged<HighlightColor> onColor;
+  final VoidCallback onDelete;
+
+  @override
+  State<MarkSheet> createState() => _MarkSheetState();
+}
+
+class _MarkSheetState extends State<MarkSheet> {
+  bool _isColoring = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final mark = widget.mark;
+    Widget word(String word, VoidCallback onPressed) =>
+        WordButton(word, onPressed: onPressed, minHeight: Targets.action);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Highlight',
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height / 2,
+        ),
+        decoration: BoxDecoration(
+          color: colors.paper,
+          border: Border(top: BorderSide(color: colors.lineStrong)),
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          ReaderMetrics.sheetPadding,
+          Space.l,
+          ReaderMetrics.sheetPadding,
+          LibraryMetrics.phoneBottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: ReaderMetrics.sheetGap,
+          children: [
+            Text(
+              placeLabel(mark),
+              style: AppType.hint.copyWith(color: colors.inkFaint),
+            ),
+            if (widget.isEditing)
+              Flexible(
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: NoteEditor(
+                    key: ValueKey(mark.id),
+                    note: mark.note ?? '',
+                    onChanged: widget.onChanged,
+                    onDone: widget.onDone,
+                  ),
+                ),
+              )
+            else ...[
+              if (mark.note case final note?)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      note,
+                      style: AppType.body.copyWith(color: colors.ink),
+                    ),
+                  ),
+                ),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: colors.line)),
+                ),
+                padding: const EdgeInsets.only(top: Space.s),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (_isColoring) ...[
+                      ColorDots(
+                        current: mark.color,
+                        onChosen: (color) {
+                          setState(() => _isColoring = false);
+                          widget.onColor(color);
+                        },
+                      ),
+                      word('back', () => setState(() => _isColoring = false)),
+                    ] else ...[
+                      word(mark.note == null ? 'note' : 'edit', widget.onEdit),
+                      if (mark.kind == AnnotationKind.highlight)
+                        word(
+                          'colour',
+                          () => setState(() => _isColoring = true),
+                        ),
+                      word('delete', widget.onDelete),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

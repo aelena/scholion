@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/reading_position.dart';
 
 import '../ui/library_harness.dart';
@@ -25,8 +27,62 @@ void main() {
     matchesGoldenFile('goldens/$name.png'),
   );
 
+  /// Highlights and a note, on page 7 and the one after.
+  Future<void> mark(ReaderRobot reader) async {
+    final long = await reader.passage(7, 'Read not', 'consider.');
+    final short = await reader.passage(7, 'some books are', 'parts;');
+    final last = await reader.passage(8, 'Reading maketh', 'full man;');
+    final marks = reader.annotations;
+    final noted = marks.highlight([long], HighlightColor.ochre).single;
+    marks
+      ..setNote(noted.id, 'Close to the épojé: suspend the verdict, then look.')
+      ..highlight([short], HighlightColor.rose)
+      ..highlight([last], HighlightColor.slate);
+    await reader.settle();
+  }
+
   for (final brightness in Brightness.values) {
     final theme = brightness.name;
+
+    testWidgets('marked, wide, $theme', (tester) async {
+      final reader = ReaderRobot(tester, book);
+      await reader.open(
+        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        brightness: brightness,
+        pixelRatio: 2,
+      );
+      await mark(reader);
+      await reader.select(7, const Offset(56, 380), const Offset(250, 400));
+      await matches('reader_selection_$theme');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await reader.press('notes');
+      await tester.tap(find.textContaining('“Read not'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await reader.settle();
+      await matches('reader_notes_$theme');
+      await reader.close();
+    }, variant: onWindows);
+
+    testWidgets('marked, phone, $theme', (tester) async {
+      final reader = ReaderRobot(tester, book);
+      await reader.open(
+        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        size: phone,
+        brightness: brightness,
+        pixelRatio: 2,
+      );
+      await mark(reader);
+      await tester.longPressAt(reader.onPage(7, 100, 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await reader.settle();
+      await matches('reader_phone_selection_$theme');
+      await reader.pressPage(7, 100, 216);
+      await matches('reader_phone_mark_$theme');
+      await tester.tap(find.text('notes', skipOffstage: false).first);
+      await tester.pumpAndSettle();
+      await matches('reader_phone_notes_$theme');
+      await reader.close();
+    }, variant: onAndroid);
 
     testWidgets('wide, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);

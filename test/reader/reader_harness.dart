@@ -4,10 +4,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:scholion/data/annotation.dart';
+import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
+import 'package:scholion/data/book_repository.dart';
+import 'package:scholion/data/library_database.dart';
 import 'package:scholion/data/reading_position.dart';
 import 'package:scholion/design/theme.dart';
+import 'package:scholion/features/annotations/annotations_controller.dart';
 import 'package:scholion/features/reading/reading_session.dart';
+import 'package:scholion/ui/reader/pdf/pdf_places.dart';
 import 'package:scholion/ui/reader/reader_screen.dart';
 
 /// The reader on a real PDF, drawn by the real PDFium.
@@ -22,6 +28,18 @@ class ReaderRobot {
 
   /// Every address it asked to open.
   final opened = <Uri>[];
+
+  /// What is marked. It lasts for the whole test, like a real library.
+  late AnnotationsController annotations;
+  LibraryDatabase? _database;
+
+  Future<LibraryDatabase> get database async {
+    if (_database case final database?) return database;
+    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    addTearDown(database.close);
+    BookRepository(database).add(book, sha256: 'x', localPath: 'x');
+    return _database = database;
+  }
 
   static const book = Book(
     id: 'bk_1',
@@ -43,6 +61,10 @@ class ReaderRobot {
       ..physicalSize = size * pixelRatio;
     addTearDown(tester.view.reset);
     Pdfrx.cacheDirectoryPath = Directory.systemTemp.path;
+    annotations = AnnotationsController(
+      AnnotationRepository(await database),
+      book.id,
+    );
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -51,6 +73,7 @@ class ReaderRobot {
           session: ReadingSession(
             book: book,
             file: file,
+            annotations: annotations,
             start: start,
             onMoved: kept.add,
           ),
@@ -105,6 +128,36 @@ class ReaderRobot {
     await tester.pump(const Duration(milliseconds: 400));
     await settle();
   }
+
+  /// Selects from one point of a page to another with the mouse.
+  Future<void> select(int page, Offset from, Offset to) async {
+    final start = onPage(page, from.dx, from.dy);
+    final end = onPage(page, to.dx, to.dy);
+    final mouse = await _mouseAt(start);
+    // pdfrx reads the text of a page when the mouse is first over it.
+    await settle();
+    await mouse.down(start);
+    for (var i = 1; i <= 10; i++) {
+      await mouse.moveTo(Offset.lerp(start, end, i / 10)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await mouse.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle();
+  }
+
+  /// The words of a page from the first [start] to the [end] after it.
+  Future<Passage> passage(int page, String start, String end) async =>
+      (await tester.runAsync(() async {
+        final loaded = await controller.pages[page - 1].ensureLoaded();
+        final text = await loaded.loadStructuredText();
+        final from = text.fullText.indexOf(start);
+        final to = text.fullText.indexOf(end, from) + end.length;
+        return passageOf(
+          PdfPageTextRange(pageText: text, start: from, end: to),
+          loaded,
+        )!;
+      }))!;
 
   /// The one mouse of the test. A second one would have the same device id.
   TestGesture? _mouse;

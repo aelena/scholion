@@ -1,0 +1,198 @@
+import 'package:flutter/foundation.dart';
+
+import '../../data/annotation.dart';
+import '../../data/annotation_repository.dart';
+
+/// One step that can be undone: each annotation as it was and as it became.
+class _Step {
+  _Step(this.changes, {this.notedId});
+
+  final List<({Annotation? before, Annotation? after})> changes;
+
+  /// The annotation whose note is still being written, if that is what it is.
+  String? notedId;
+}
+
+/// The annotations of one open book, and undo for everything done to them.
+class AnnotationsController extends ChangeNotifier {
+  AnnotationsController(this._repository, this.bookId) {
+    for (final annotation in _repository.ofBook(bookId)) {
+      _byId[annotation.id] = annotation;
+    }
+    _sort();
+  }
+
+  final AnnotationRepository _repository;
+  final String bookId;
+
+  final _byId = <String, Annotation>{};
+  List<Annotation> _all = const [];
+  final _done = <_Step>[];
+  final _undone = <_Step>[];
+  bool _hasFailed = false;
+  bool _isClosed = false;
+
+  static const _maxSteps = 200;
+
+  /// In the order of the book. A new list whenever anything changed.
+  List<Annotation> get all => _all;
+  Annotation? byId(String? id) => _byId[id];
+
+  /// The last change could not be written, such as on a full disk.
+  bool get hasFailed => _hasFailed;
+
+  /// The colour used last, for highlighting by keyboard.
+  HighlightColor get lastColor => _lastColor;
+  HighlightColor _lastColor = HighlightColor.ochre;
+
+  /// Marks [passages] as one step. Empty when it could not be written.
+  List<Annotation> highlight(List<Passage> passages, HighlightColor color) {
+    final now = DateTime.now();
+    final added = [
+      for (final passage in passages)
+        Annotation.highlight(
+          bookId: bookId,
+          passage: passage,
+          color: color,
+          now: now,
+        ),
+    ];
+    _lastColor = color;
+    return _do(_Step([for (final it in added) (before: null, after: it)]))
+        ? added
+        : const [];
+  }
+
+  void setColor(String id, HighlightColor color) {
+    final before = _byId[id];
+    if (before == null) return;
+    _lastColor = color;
+    if (before.colorName == color.name) return;
+    _do(_Step([(before: before, after: before.withColor(color))]));
+  }
+
+  /// Keeps [note]. While the user goes on writing, call it as often as needed:
+  /// until [endNote] all of it counts as one step. False if it is not kept.
+  bool setNote(String id, String note) {
+    final before = _byId[id];
+    if (before == null) return false;
+    final after = before.withNote(note);
+    if (after.note == before.note) return true;
+    final last = _done.lastOrNull;
+    if (last?.notedId == id) {
+      if (!_write([(before: before, after: after)])) return false;
+      last!.changes[0] = (before: last.changes[0].before, after: after);
+      notifyListeners();
+      return true;
+    }
+    return _do(_Step([(before: before, after: after)], notedId: id));
+  }
+
+  void endNote() => _done.lastOrNull?.notedId = null;
+
+  bool delete(String id) {
+    final before = _byId[id];
+    return before != null && _do(_Step([(before: before, after: null)]));
+  }
+
+  bool get canUndo => _done.isNotEmpty;
+  bool get canRedo => _undone.isNotEmpty;
+
+  /// Takes the last step back. Returns what it touched, to show it.
+  List<Annotation> undo() => _move(_done, _undone, isUndo: true);
+
+  /// Does again what was undone last.
+  List<Annotation> redo() => _move(_undone, _done, isUndo: false);
+
+  List<Annotation> _move(
+    List<_Step> from,
+    List<_Step> to, {
+    required bool isUndo,
+  }) {
+    endNote();
+    if (from.isEmpty) return const [];
+    final changes = [
+      for (final (:before, :after) in from.last.changes)
+        isUndo
+            ? (before: after, after: before)
+            : (before: before, after: after),
+    ];
+    if (!_write(changes)) return const [];
+    to.add(from.removeLast());
+    notifyListeners();
+    return [for (final (:before, :after) in changes) (after ?? before)!];
+  }
+
+  bool _do(_Step step) {
+    if (step.changes.isEmpty) return false;
+    endNote();
+    if (!_write(step.changes)) return false;
+    _done.add(step);
+    if (_done.length > _maxSteps) _done.removeAt(0);
+    _undone.clear();
+    notifyListeners();
+    return true;
+  }
+
+  /// Written before it is shown, so that the page never shows what is not kept.
+  bool _write(List<({Annotation? before, Annotation? after})> changes) {
+    if (_isClosed) return false;
+    try {
+      _repository.apply(
+        saved: [for (final change in changes) ?change.after],
+        deleted: [
+          for (final (:before, :after) in changes)
+            if (after == null) before!,
+        ],
+      );
+    } on Exception {
+      _hasFailed = true;
+      notifyListeners();
+      return false;
+    }
+    _hasFailed = false;
+    for (final (:before, :after) in changes) {
+      if (after == null) {
+        _byId.remove(before!.id);
+      } else {
+        _byId[after.id] = after;
+      }
+    }
+    _sort();
+    return true;
+  }
+
+  /// By page, then by place in the text, which suits columns. Ink has no place
+  /// in the text and follows by height. What has no page comes last, but is
+  /// never left out.
+  void _sort() {
+    (int, int, double) place(Annotation it) => switch (it.anchor) {
+      null => (1 << 40, 0, 0),
+      PdfAnchor(:final pageIndex, :final charStart?) => (
+        pageIndex,
+        0,
+        charStart.toDouble(),
+      ),
+      PdfAnchor(:final pageIndex, :final rects) => (
+        pageIndex,
+        1,
+        rects.firstOrNull?.top ?? 0,
+      ),
+    };
+    final placed = [for (final it in _byId.values) (place(it), it)]
+      ..sort((a, b) {
+        for (final order in [
+          a.$1.$1.compareTo(b.$1.$1),
+          a.$1.$2.compareTo(b.$1.$2),
+          a.$1.$3.compareTo(b.$1.$3),
+        ]) {
+          if (order != 0) return order;
+        }
+        return a.$2.id.compareTo(b.$2.id);
+      });
+    _all = List.unmodifiable([for (final (_, it) in placed) it]);
+  }
+
+  /// Nothing can be written from now on, because the library is closing.
+  void close() => _isClosed = true;
+}

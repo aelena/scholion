@@ -11,6 +11,7 @@ import 'package:scholion/data/library_database.dart';
 import 'package:scholion/design/theme.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/library_home.dart';
+import 'package:scholion/ui/reader/note_editor.dart';
 import 'package:scholion/ui/reader/reader_screen.dart';
 
 import '../test/reader/sample_pdf.dart';
@@ -119,18 +120,51 @@ void main() {
     }
     await mouse.up();
     await tester.pump(const Duration(milliseconds: 400));
-    final reached = viewer().pageNumber!;
+    var reached = viewer().pageNumber!;
     expect(reached, inInclusiveRange(2, 11));
+
+    // A highlight with a note, made with the mouse.
+    await press('contents');
+    await press('Of Studies');
+    await untilShown('${SamplePdf.pageOf(1)} / 21');
+    await press('contents');
+    final essay = viewer().layout.pageLayouts[SamplePdf.pageOf(1) - 1];
+    Offset onEssay(double x, double top) => viewer().documentToGlobal(
+      essay.topLeft + Offset(x, top) * (essay.width / SamplePdf.width),
+    )!;
+    await mouse.moveTo(onEssay(56, 156));
+    await tester.pump(const Duration(seconds: 1));
+    await mouse.down(onEssay(56, 156));
+    for (var step = 1; step <= 10; step++) {
+      await mouse.moveTo(onEssay(56 + step * 14, 156 + step * 2));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await mouse.up();
+    await untilShown('note');
+    await tester.tap(find.text('note'));
+    await until('editor', () => find.byType(NoteEditor).evaluate().isNotEmpty);
+    await tester.enterText(find.byType(TextField), 'Weigh and consider');
+    await tester.pump(const Duration(milliseconds: 100));
+
+    reached = viewer().pageNumber!;
 
     // The library shows the page, and the app starts there the next time.
     await press('library');
     await until('closed', () => find.byType(ReaderScreen).evaluate().isEmpty);
-    expect(library.books.single.currentPage, reached);
+    final read = library.books.single;
+    expect(read.currentPage, reached);
+    // Leaving kept what was being written.
+    expect((read.highlightCount, read.noteCount), (1, 1));
     await tester.pumpWidget(const SizedBox());
     library = await open();
     await show(library);
     await press('continue');
     await untilShown('$reached / 21');
+    await press('notes');
+    await untilShown('Weigh and consider');
+    // The keys go to the page again.
+    await tester.tapAt(const Offset(300, 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.end);
     await untilShown('21 / 21');

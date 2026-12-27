@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/annotation.dart';
 import '../../data/reading_position.dart';
 import '../../features/reading/contents_entry.dart';
 
@@ -56,10 +57,41 @@ class FindState {
   final bool isRunning;
 }
 
+/// What the user is about to do something with.
+@immutable
+sealed class ReaderTarget {
+  const ReaderTarget();
+}
+
+/// Words selected in the book.
+class SelectedWords extends ReaderTarget {
+  const SelectedWords(this.passages, {required this.canCopy});
+
+  /// One for each page. Empty when so much is selected that it can only be
+  /// copied.
+  final List<Passage> passages;
+
+  /// Some books forbid it.
+  final bool canCopy;
+}
+
+/// An annotation that was pressed, or chosen in the list.
+class PressedMark extends ReaderTarget {
+  const PressedMark(this.id);
+
+  final String id;
+
+  @override
+  bool operator ==(Object other) => other is PressedMark && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
 /// What the reader's screen needs from a book, whatever its format.
 ///
-/// The screen, scroll bar and contents pane only know this. Milestone 2 adds
-/// selection and highlights, and Milestone 5 a second engine for EPUB.
+/// The screen, scroll bar and contents pane only know this. Milestone 5 adds a
+/// second engine for EPUB.
 abstract class ReaderEngine {
   /// Null until the book is on the screen.
   ValueListenable<ReaderPlace?> get place;
@@ -75,11 +107,37 @@ abstract class ReaderEngine {
   ValueListenable<int?> get backPage;
   ValueListenable<FindState> get findState;
 
+  /// What the row of words beside it is about, or null.
+  ValueListenable<ReaderTarget?> get target;
+
   /// What to keep, so that the book opens here again.
   ReadingPosition? get position;
 
-  /// The pages. [onTap] is a tap that hit no link.
-  Widget buildView(BuildContext context, {required VoidCallback onTap});
+  /// The pages. [onTap] is a tap that hit neither a link nor an annotation and
+  /// put nothing away. [menuFor] is the row of words beside a target, which the
+  /// engine places clear of it.
+  Widget buildView(
+    BuildContext context, {
+    required VoidCallback onTap,
+    required Widget? Function(BuildContext context, ReaderTarget target)
+    menuFor,
+  });
+
+  /// Draws [marks] on their pages, instead of those shown before.
+  void showMarks(List<Annotation> marks);
+
+  /// Goes to [mark] unless it is in sight, and makes it the target if
+  /// [isPressed].
+  void goToMark(Annotation mark, {bool isPressed = true});
+
+  /// Whether the book lets its words be copied.
+  bool get canCopy;
+
+  /// Copies the selected words.
+  Future<void> copySelection();
+
+  /// Lets go of the target.
+  void clearTarget();
 
   void focus();
 

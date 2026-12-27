@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../data/annotation_repository.dart';
 import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/book_repository.dart';
 import '../../data/formats/book_inspection.dart';
 import '../../data/library_database.dart';
+import '../annotations/annotations_controller.dart';
 import '../reading/reading_session.dart';
 import 'sort_key.dart';
 
@@ -59,6 +61,9 @@ class LibraryController extends ChangeNotifier {
   final BookRepository _repository;
   final BookFiles _files;
 
+  /// Of the book that was opened last.
+  AnnotationsController? _annotations;
+
   late final List<(String, Book)> _sorted;
   late List<Book> _books;
   ImportReport? _import;
@@ -86,9 +91,16 @@ class LibraryController extends ChangeNotifier {
     final path = _repository.localPath(book.id);
     if (path == null) return null;
     final openedAt = DateTime.now();
+    final annotations = AnnotationsController(
+      AnnotationRepository(_database),
+      book.id,
+    );
+    _annotations?.close();
+    _annotations = annotations;
     return ReadingSession(
       book: book,
       file: _files.fileAt(path),
+      annotations: annotations,
       start: _repository.position(book.id),
       onMoved: (position) {
         // The window can close while a book is open.
@@ -233,6 +245,7 @@ class LibraryController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _annotations?.close();
     _database.close();
     super.dispose();
   }

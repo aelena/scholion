@@ -90,6 +90,12 @@ void _fill(LibraryDatabase database) {
       'INSERT INTO books (book_id, sha256, format, title, authors_json, '
       "topics_json, updated_hlc) VALUES (?1, ?1, 'pdf', ?2, ?3, ?4, '')",
     );
+    final mark = database.db.prepare(
+      'INSERT INTO annotations (id, book_id, kind, text, note_md, color, '
+      "anchor_json, created_at, updated_hlc) VALUES (?, ?, 'highlight', "
+      "'Read not to contradict', 'Weigh', 'ochre', "
+      '\'{"type":"pdf","page_index":4,"rects":[]}\', \'\', \'\')',
+    );
     for (var i = 0; i < 5000; i++) {
       final (id, title, author) = ('bk_$i', words(), 'Author $i');
       book.execute([id, title, '["$author"]', '["topic ${i % 40}"]']);
@@ -101,6 +107,7 @@ void _fill(LibraryDatabase database) {
         body: author,
       );
       for (var j = 0; j < 10; j++) {
+        mark.execute(['ann_$i-$j', id]);
         database.index(
           entityType: 'annotation',
           entityId: 'ann_$i-$j',
@@ -111,6 +118,7 @@ void _fill(LibraryDatabase database) {
       }
     }
     book.close();
+    mark.close();
   });
   database.close();
 }
