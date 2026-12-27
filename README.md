@@ -67,6 +67,7 @@ Not in `main` yet.
 
 **Added**
 
+- A website for the app, ready to be published ([#PR](https://github.com/aelena/scholion/pull/PR))
 - Exporting a book's highlights and notes as JSON, with the linked notes that cite the book in that and the Markdown file ([#25](https://github.com/aelena/scholion/pull/25))
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))

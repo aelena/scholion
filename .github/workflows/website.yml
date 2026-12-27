@@ -1,0 +1,63 @@
+name: Website
+
+# Puts site/ on GitHub Pages. Until the owner turns Pages on, with "GitHub
+# Actions" as its source, nothing is published: see docs/decisions/website.md.
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/website.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is Pages on?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      source: ${{ steps.pages.outputs.source }}
+    steps:
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if answer=$(gh api "repos/$GITHUB_REPOSITORY/pages" 2>&1); then
+            source=$(jq -r .build_type <<< "$answer")
+          elif grep -q "HTTP 404" <<< "$answer"; then
+            source=off
+          else
+            echo "$answer"
+            exit 1
+          fi
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          if [ "$source" != workflow ]; then
+            echo "::notice::Nothing was published. Choose GitHub Actions as the source under Settings > Pages, then run this again."
+          fi
+
+  publish:
+    name: Publish
+    needs: check
+    if: needs.check.outputs.source == 'workflow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

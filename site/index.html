@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scholion Reader</title>
+  <meta name="description" content="Scholion Reader is a quiet, local-first app for reading PDFs and e-books, writing in their margins, and turning highlights into linked notes. For Windows and Android.">
+  <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1917" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Scholion Reader">
+  <meta property="og:description" content="Scholion Reader is a quiet, local-first app for reading PDFs and e-books, writing in their margins, and turning highlights into linked notes. For Windows and Android.">
+  <meta property="og:url" content="https://aelena.github.io/scholion/">
+  <meta property="og:image" content="https://aelena.github.io/scholion/pictures/library_light.png">
+  <link rel="canonical" href="https://aelena.github.io/scholion/">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="name">Scholion</div>
+    <nav class="words" aria-label="Page">
+      <a href="#features">features</a>
+      <a href="#download">download</a>
+      <a href="https://github.com/aelena/scholion">source</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="opening">
+      <h1>Read slowly, and <mark>write in the margin</mark></h1>
+      <p>Scholion is a quiet reader for PDFs and e-books. Highlight a passage, write beside it by hand or keyboard, and link what you noted to everything else you have read.</p>
+      <div class="words">
+        <a class="main" href="#download">download</a>
+        <a href="#features">see what it does</a>
+      </div>
+      <p class="quiet">For Windows and Android. An early version, still being built.</p>
+    </div>
+
+    <div>
+      <picture>
+        <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="pictures/phone_library_dark.png" width="780" height="1688">
+        <source media="(max-width: 600px)" srcset="pictures/phone_library_light.png" width="780" height="1688">
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/library_dark.png">
+        <img src="pictures/library_light.png" width="2400" height="1560" alt="The library: filters and projects on the left, a list of books in the middle, and the details and highlights of The Essays by Francis Bacon on the right">
+      </picture>
+    </div>
+
+    <div id="features">
+    <div class="feature">
+      <div>
+        <h2>Only the page</h2>
+        <p>PDF, EPUB, MOBI and AZW3, each opened where you left it. The controls are a few words that fade while you read.</p>
+        <p>Set the size, letters and spacing of an e-book, or read on dark pages. Highlight in four colours, and find every note in one list beside the text.</p>
+      </div>
+      <div class="crop" style="--part: 0%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/reader_dark.png">
+        <img src="pictures/reader_light.png" width="2400" height="1560" loading="lazy" alt="A page of The Essays with three highlights in different colours, and the list of them beside it">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>Write on it by hand</h2>
+        <p>Use a pen on PDF pages, with pressure, five colours and any width from fine to broad. Erase and undo as you like.</p>
+        <p>The book file itself is never changed. Export a copy when you want your writing in it.</p>
+      </div>
+      <div class="crop" style="--part: 62%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/pen_dark.png">
+        <img src="pictures/pen_light.png" width="2400" height="1560" loading="lazy" alt="The same page with a pen underline, and a brace and a question mark drawn in the margin">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>From a highlight to a thought</h2>
+        <p>Turn a passage into a note of your own and keep it open beside the book. Type <code>[[</code> to link it to another note, and see what links back.</p>
+        <p>A passage you cite is one press away from its page.</p>
+      </div>
+      <div class="crop" style="--part: 0%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/note_dark.png">
+        <img src="pictures/note_light.png" width="2400" height="1560" loading="lazy" alt="A note titled Reading without a verdict, with the passage it cites and a linked note, open beside the book">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>See how ideas meet</h2>
+        <p>Gather quotes from different books under a theme. The graph shows which quotes your themes share, and where your notes support or contradict each other.</p>
+      </div>
+      <div class="crop" style="--part: 4%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/theme_dark.png">
+        <img src="pictures/theme_light.png" width="2400" height="1560" loading="lazy" alt="The theme attention in the graph of ideas, joined by lines to quotes from James, Wattles and Bacon and to a note">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>On the phone, too</h2>
+        <p>The same library, reader and notes, laid out for a small screen and for fingers.</p>
+      </div>
+      <div class="plain">
+      <div class="phones">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/phone_library_dark.png">
+        <img src="pictures/phone_library_light.png" width="780" height="1688" loading="lazy" alt="The library on a phone">
+      </picture>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pictures/phone_reader_dark.png">
+        <img src="pictures/phone_reader_light.png" width="780" height="1688" loading="lazy" alt="A highlighted page on a phone">
+      </picture>
+      </div>
+      </div>
+    </div>
+
+      <div class="yours">
+        <div>
+          <h2>Works offline</h2>
+          <p>Reading, writing and searching need no connection and no account. There is no Scholion server.</p>
+        </div>
+        <div>
+          <h2>Books run nothing</h2>
+          <p>Scripts inside an e-book never run, and nothing in it can reach the network.</p>
+        </div>
+        <div>
+          <h2>Lets your notes leave</h2>
+          <p>Export notes as Markdown, a book’s highlights as Markdown or JSON, or a PDF with everything drawn in.</p>
+        </div>
+      </div>
+    </div>
+
+    <section id="download" class="early" style="margin-top: 88px">
+      <div>
+        <h2>An early version</h2>
+        <!-- When a release is out, say so here and link straight to its files. -->
+        <p>The first alpha is being prepared and will appear on the releases page. Expect rough edges, and keep your own copies of your books and of any notes you would miss.</p>
+        <div class="words">
+          <a class="main" href="https://github.com/aelena/scholion/releases">releases</a>
+          <a href="https://github.com/aelena/scholion/issues">report a problem</a>
+        </div>
+      </div>
+      <ul>
+        <li>Made for Windows 10 and 11, and for Android phones and tablets. There is a preview for iPad.</li>
+        <li>Not there yet: sync between your devices, planned through your own OneDrive.</li>
+        <li>Books with copy protection cannot be opened.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p class="quiet">A <i>scholion</i> is a note written in the margin of a text.</p>
+    <nav class="words" aria-label="Project">
+      <a href="https://github.com/aelena/scholion">source</a>
+      <a href="https://github.com/aelena/scholion/blob/main/LICENSE">licence: GPL-3.0-or-later</a>
+    </nav>
+  </footer>
+</body>
+</html>
