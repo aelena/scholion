@@ -133,6 +133,8 @@ class LibraryController extends ChangeNotifier {
   /// returns the book as it is now.
   Book? refresh(String id) {
     if (_isDisposed) return null;
+    // They show what was written on the highlights they cite.
+    notes.refresh();
     final book = _repository.byId(id);
     if (book == null) return null;
     _put(book);

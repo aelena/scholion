@@ -192,6 +192,7 @@ class _NoteWriterState extends State<NoteWriter> {
                 key: _field,
                 controller: _text,
                 focusNode: widget.focusNode,
+                minLines: NoteMetrics.emptyLines,
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
@@ -205,7 +206,7 @@ class _NoteWriterState extends State<NoteWriter> {
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   isCollapsed: true,
-                  hintText: 'write, and link with [[',
+                  hintText: 'your own thoughts, and [[ to link a note',
                   hintStyle: AppType.noteBody.copyWith(
                     color: colors.inkFaint,
                     fontStyle: FontStyle.italic,

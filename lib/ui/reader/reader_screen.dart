@@ -93,6 +93,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// What was deleted last, while the line that says so is shown.
   Annotation? _deleted;
 
+  /// Only what was written on it, not all of [_deleted].
+  bool _isOnlyNoteDeleted = false;
+
   /// The notes that were made from it and that nothing holds any more.
   List<String> _leftOver = const [];
 
@@ -366,7 +369,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _engine.focus();
     setState(() {
       _deleted = mark;
+      _isOnlyNoteDeleted = false;
       _leftOver = _notes.leftOver(_marks.lastUncited);
+    });
+    _restNotice();
+  }
+
+  /// Deletes what was written on [mark], which itself stays.
+  void _deleteNote(Annotation mark) {
+    // A step of its own to undo, not the end of the writing.
+    _marks.endNote();
+    if (!_marks.setNote(mark.id, '')) return;
+    _marks.endNote();
+    _engine.focus();
+    setState(() {
+      _deleted = mark;
+      _isOnlyNoteDeleted = true;
     });
     _restNotice();
   }
@@ -509,7 +527,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
             (word: 'link', onPressed: _link),
             if (mark.text != null && _engine.canCopy)
               (word: 'copy', onPressed: () => _copyMark(mark)),
-            (word: 'delete', onPressed: () => _delete(mark)),
+            if (hasNoteOnIt(mark))
+              (word: 'delete note', onPressed: () => _deleteNote(mark)),
+            (word: deleteWord(mark), onPressed: () => _delete(mark)),
           ],
         );
     }
@@ -556,6 +576,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onChanged: _marks.setNote,
           onDone: _endEdit,
           onDelete: _delete,
+          onDeleteNote: _deleteNote,
+          onOpenAddress: _openAddress,
           citing: _citing,
           onOpenNote: _openNote,
           inkPageAt: _engine.inkPageAt,
@@ -830,6 +852,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onChanged: _marks.setNote,
                       onDone: _endEdit,
                       onDelete: _delete,
+                      onDeleteNote: _deleteNote,
+                      onOpenAddress: _openAddress,
                       citing: _citing,
                       onOpenNote: _openNote,
                       inkPageAt: _engine.inkPageAt,
@@ -901,7 +925,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onDone: _endEdit,
               dotsFor: (onChosen) => _dotsFor(mark, onChosen: onChosen),
               onDelete: () => _delete(mark),
+              onDeleteNote: () => _deleteNote(mark),
               onLink: _link,
+              onOpenAddress: _openAddress,
               citing: _citing[mark.id] ?? const [],
               onOpenNote: _openNote,
             ),
@@ -948,6 +974,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ? 'This book cannot be opened on this device yet.'
                   : deleted == null
                   ? 'Linked to “${linked!.name}”.'
+                  : _isOnlyNoteDeleted
+                  ? 'Note deleted.'
                   : switch (deleted.kind) {
                       AnnotationKind.highlight => 'Highlight deleted.',
                       AnnotationKind.note => 'Note deleted.',

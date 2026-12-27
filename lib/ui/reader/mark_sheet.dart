@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../notes/note_markdown.dart';
 import '../widgets/word_button.dart';
 import 'mark_words.dart';
 import 'note_editor.dart';
@@ -17,9 +18,11 @@ class MarkSheet extends StatefulWidget {
     required this.onDone,
     required this.dotsFor,
     required this.onDelete,
+    required this.onDeleteNote,
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
+    required this.onOpenAddress,
   });
 
   final Annotation mark;
@@ -31,9 +34,13 @@ class MarkSheet extends StatefulWidget {
   /// The colours to choose from. They call back when one was chosen.
   final Widget? Function(VoidCallback onChosen) dotsFor;
   final VoidCallback onDelete;
+
+  /// Deletes only what was written on it.
+  final VoidCallback onDeleteNote;
   final VoidCallback onLink;
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
+  final ValueChanged<Uri> onOpenAddress;
 
   @override
   State<MarkSheet> createState() => _MarkSheetState();
@@ -88,15 +95,22 @@ class _MarkSheetState extends State<MarkSheet> {
                 ),
               )
             else ...[
-              if (mark.note case final note?)
+              if (mark.note case final note?) ...[
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Text(
-                      note,
-                      style: AppType.body.copyWith(color: colors.ink),
+                    child: NoteMarkdown(
+                      body: note,
+                      style: AppType.body,
+                      onOpenAddress: widget.onOpenAddress,
                     ),
                   ),
                 ),
+                if (hasNoteOnIt(mark))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: word('delete note', widget.onDeleteNote),
+                  ),
+              ],
               if (widget.citing.isNotEmpty)
                 CitingWords(notes: widget.citing, onOpened: widget.onOpenNote),
               Container(
