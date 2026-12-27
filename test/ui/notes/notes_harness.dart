@@ -133,6 +133,7 @@ class NotesRobot {
             return true;
           },
           onOpenAddress: openedAddresses.add,
+          onExport: () async => null,
         ),
       ),
     );

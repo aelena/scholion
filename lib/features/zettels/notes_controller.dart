@@ -4,6 +4,7 @@ import '../../data/annotation.dart';
 import '../../data/note_text.dart';
 import '../../data/zettel.dart';
 import '../../data/zettel_repository.dart';
+import '../export/linked_notes_export.dart';
 
 /// The user's own notes, and everything the screens can do with them.
 class NotesController extends ChangeNotifier {
@@ -47,6 +48,14 @@ class NotesController extends ChangeNotifier {
       _isClosed ? const [] : _repository.cited(id);
   Map<String, List<({String id, String title})>> citing(String bookId) =>
       _isClosed ? const {} : _repository.citing(bookId);
+
+  /// Every note as a Markdown file.
+  List<TextFile> asFiles() => _isClosed
+      ? const []
+      : linkedNotesAsFiles([
+          for (final note in _repository.allInFull())
+            (note: note, cited: _repository.cited(note.id)),
+        ]);
 
   /// The names to show while a note is being written.
   LinkNames names({String? except}) => LinkNames(

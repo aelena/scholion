@@ -87,6 +87,14 @@ class ZettelRepository {
     return rows.isEmpty ? null : _fromRow(rows.first);
   }
 
+  /// Every note with all of its text, by title.
+  List<Zettel> allInFull() => [
+    for (final row in _db.select(
+      'SELECT * FROM zettels ORDER BY title COLLATE NOCASE, id',
+    ))
+      _fromRow(row),
+  ];
+
   String? titleOf(String id) =>
       _db.select('SELECT title FROM zettels WHERE id = ?', [
             id,

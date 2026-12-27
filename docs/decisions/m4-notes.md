@@ -29,4 +29,11 @@ Points the spec and the design leave open. Each is easy to reverse. The fields o
 - **Tags** are edited behind the word `tags`. A theme in the coming graph of ideas is a note tagged `theme`.
 - **Keys**: `Ctrl+N` for a new note, `Ctrl+F` to search, `Alt+Left` to go back, `Esc` to stop writing.
 
+**Export and links**
+
+- **Each note is one Markdown file** with YAML front matter: id, title, date, tags and the addresses of the passages it cites. Links between notes become ordinary relative links, which more apps follow than `[[`. A `[[title]]` that no note has yet stays as it is.
+- **On Windows** the files go into a new folder inside the one the user chooses, so nothing is overwritten. **On Android and iPad** they come as one ZIP file, because an app cannot write to a folder of the user's there.
+- **`scholion://open?book=…&ann=…`** closes what is open and shows the highlight. A link to a book that is not here says so. Anything but ids that look like ids is ignored, because links come from outside.
+- **On Windows the app registers these links itself** at every start, for the current user only, because it has no installer. A link goes to the window that is open already.
+
 **Date.** 2026-12-27

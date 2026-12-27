@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/design/theme.dart';
@@ -33,8 +35,9 @@ void main() {
     }
   });
 
+  late LibraryDatabase database;
   Future<LibraryController> open() async => LibraryController(
-    await LibraryDatabase.open('${folder.path}/library.db'),
+    database = await LibraryDatabase.open('${folder.path}/library.db'),
     BookFiles(folder),
   );
 
@@ -69,11 +72,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
+    final links = StreamController<Uri>.broadcast();
     Future<void> show(LibraryController library) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: appTheme(Brightness.light),
-          home: LibraryHome(open: () async => library),
+          home: LibraryHome(
+            open: () async => library,
+            links: () => links.stream,
+          ),
         ),
       );
       await untilShown('The Essays');
@@ -188,6 +195,13 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.end);
     await untilShown('21 / 21');
+
+    // A link from outside leads to the highlight, over the open book.
+    final book = library.books.single.id;
+    final mark = AnnotationRepository(database).ofBook(book).single.id;
+    links.add(Uri.parse('scholion://open?book=$book&ann=$mark'));
+    await untilShown('${SamplePdf.pageOf(1)} / 21');
+    await links.close();
     await mouse.removePointer();
     await tester.pumpWidget(const SizedBox());
   });

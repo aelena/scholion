@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:app_links/app_links.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +9,12 @@ import 'package:path/path.dart' as p;
 
 import '../../data/book.dart';
 import '../../data/book_files.dart';
+import '../../data/deep_link.dart';
 import '../../data/library_database.dart';
 import '../../data/library_folder.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
+import '../../features/export/linked_notes_export.dart';
 import '../../features/library/library_controller.dart';
 import '../../features/library/library_words.dart';
 import '../notes/notes_screen.dart';
@@ -33,11 +36,44 @@ Future<LibraryController> openLibrary() async {
   return LibraryController(database, files);
 }
 
+/// Asks for a place and writes the notes there: into a new folder where an app
+/// may do that, or else as one ZIP file. Returns where they are, or null when
+/// the user changed their mind.
+Future<String?> saveNotesWithDialog(List<TextFile> files) async {
+  final name = 'Scholion notes ${dayOf(DateTime.now())}';
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    final parent = await FilePicker.pickDirectory();
+    if (parent == null) return null;
+    final folder = await writeToNewFolder(
+      Directory(parent.toFilePath()),
+      name,
+      files,
+    );
+    return folder.path;
+  }
+  final place = await FilePicker.saveFile(
+    fileName: '$name.zip',
+    mimeType: 'application/zip',
+    bytes: zipOf(files),
+  );
+  return place == null ? null : '$name.zip';
+}
+
+/// The links that opened the app, and those pressed while it runs.
+Stream<Uri> systemLinks() => AppLinks().uriLinkStream;
+
 /// The library screen on the user's own books.
 class LibraryHome extends StatefulWidget {
-  const LibraryHome({super.key, this.open = openLibrary});
+  const LibraryHome({
+    super.key,
+    this.open = openLibrary,
+    this.saveNotes = saveNotesWithDialog,
+    this.links = systemLinks,
+  });
 
   final Future<LibraryController> Function() open;
+  final Future<String?> Function(List<TextFile> files) saveNotes;
+  final Stream<Uri> Function() links;
 
   @override
   State<LibraryHome> createState() => _LibraryHomeState();
@@ -49,15 +85,31 @@ class _LibraryHomeState extends State<LibraryHome> {
 
   /// A system file dialog is open, or its files are being fetched.
   bool _isPicking = false;
+  StreamSubscription<Uri>? _links;
+
+  /// A link that came before the library was open.
+  DeepLink? _waiting;
+
+  /// A link led to a book that is not here.
+  bool _isLost = false;
 
   @override
   void initState() {
     super.initState();
+    _links = widget.links().listen(
+      (address) {
+        final link = DeepLink.tryParse(address);
+        if (link != null) _follow(link);
+      },
+      // Such as a system without them.
+      onError: (_) {},
+    );
     _open();
   }
 
   @override
   void dispose() {
+    _links?.cancel();
     _library?.dispose();
     super.dispose();
   }
@@ -67,6 +119,7 @@ class _LibraryHomeState extends State<LibraryHome> {
       final library = await widget.open();
       if (!mounted) return library.dispose();
       setState(() => _library = library);
+      if (_waiting case final link?) _follow(link);
     } on Exception catch (error) {
       if (mounted) setState(() => _error = error);
     }
@@ -148,6 +201,42 @@ class _LibraryHomeState extends State<LibraryHome> {
     return true;
   }
 
+  /// Opens the book a link leads to, in place of whatever is open.
+  Future<void> _follow(DeepLink link) async {
+    final library = _library;
+    if (library == null) {
+      _waiting = link;
+      return;
+    }
+    _waiting = null;
+    final book = library.books
+        .where((book) => book.id == link.bookId && book.canRead)
+        .firstOrNull;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _isLost = book == null);
+    if (book == null) return;
+    // What was open keeps its text first.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await _openBook(book, annotationId: link.annotationId);
+  }
+
+  Future<String?> _exportNotes() async {
+    if (_isPicking) return null;
+    _isPicking = true;
+    try {
+      final files = _library!.notes.asFiles();
+      final place = await widget.saveNotes(files);
+      return place == null
+          ? null
+          : '${countOf(files.length, 'note')} exported to $place';
+    } on Exception {
+      return 'The notes could not be exported. Try another folder.';
+    } finally {
+      _isPicking = false;
+    }
+  }
+
   Future<bool> _openPassage(
     CitedPassage passage,
     String noteId, {
@@ -174,6 +263,7 @@ class _LibraryHomeState extends State<LibraryHome> {
       (_) => NotesScreen(
         notes: _library!.notes,
         query: query,
+        onExport: _exportNotes,
         onOpenPassage: _openPassage,
         onOpenAddress: openInBrowser,
       ),
@@ -216,6 +306,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         countNotes: library.notes.countOf,
         onNotes: _openNotes,
         notice: switch (library.import) {
+          null when _isLost => _lost(context),
           null => null,
           final report => ImportNotice(
             report: report,
@@ -226,6 +317,25 @@ class _LibraryHomeState extends State<LibraryHome> {
       ),
     );
   }
+
+  Widget _lost(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: Space.m,
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          'That link leads to a book that is not in this library.',
+          style: AppType.hint.copyWith(color: AppColors.of(context).inkSoft),
+        ),
+      ),
+      WordButton(
+        'close',
+        onPressed: () => setState(() => _isLost = false),
+        minHeight: Targets.listWord,
+      ),
+    ],
+  );
 
   /// Blank while opening, which takes a moment at most.
   Widget _opening(BuildContext context) => Scaffold(

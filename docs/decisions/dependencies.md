@@ -11,6 +11,7 @@ Every dependency supports Windows, Android and iOS and is compatible with GPL-3.
 | `path_provider`, `path`, `crypto` | BSD-3-Clause | Where the app may keep files, joining paths, and SHA-256. By the Flutter and Dart teams |
 | `xml` | MIT | Reading EPUB and XMP metadata |
 | `pdfrx` 3.9 | MIT; PDFium itself is BSD-3-Clause and Apache-2.0 | Showing PDFs, their links and outline, and finding words in them. Tested in Milestone 0. The build downloads PDFium from the package's GitHub releases |
+| `app_links` 7.2 | Apache-2.0, which GPL-3.0 allows | Receiving `scholion://` links on Windows, Android and iOS. The app itself registers them on Windows, in `windows/runner/main.cpp` |
 | `markdown` 7.4 | BSD-3-Clause | Reading the Markdown of notes. Pure Dart, so it runs everywhere; the app draws the result itself. By the Dart team |
 | `url_launcher` 6.3 | BSD-3-Clause | Opening a web address from a book in the system browser. By the Flutter team |
 | `integration_test` (development only) | BSD-3-Clause | Driving the running app in CI. Part of Flutter |

@@ -21,6 +21,7 @@ class NotesScreen extends StatefulWidget {
     required this.notes,
     required this.onOpenPassage,
     required this.onOpenAddress,
+    this.onExport,
     this.openId,
     this.query = '',
     this.backWord = 'library',
@@ -33,6 +34,10 @@ class NotesScreen extends StatefulWidget {
   final Future<bool> Function(CitedPassage passage, String noteId)
   onOpenPassage;
   final ValueChanged<Uri> onOpenAddress;
+
+  /// Asks where to, and writes all notes there. Returns what to tell the user,
+  /// or null when they changed their mind.
+  final Future<String?> Function()? onExport;
 
   /// The note to start with. Null for the list.
   final String? openId;
@@ -108,6 +113,14 @@ class _NotesScreenState extends State<NotesScreen> {
     final id = _notes.deleted?.id;
     _notes.undoDelete();
     if (id != null && _notes.entry(id) != null) _open(id);
+  }
+
+  Future<void> _export() async {
+    // What is still being written belongs to it.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _message = null);
+    final message = await widget.onExport!();
+    if (message != null && mounted) setState(() => _message = message);
   }
 
   Future<void> _openPassage(CitedPassage passage) async {
@@ -265,6 +278,8 @@ class _NotesScreenState extends State<NotesScreen> {
                 if (isList && !isNarrow)
                   SizedBox(width: LibraryMetrics.searchWidth, child: field),
                 word('new note', () => _open(null)),
+                if (widget.onExport != null && isList && _notes.all.isNotEmpty)
+                  word('export', _export),
               ],
             ),
           ],

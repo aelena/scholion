@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/book_repository.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/design/theme.dart';
+import 'package:scholion/features/export/linked_notes_export.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/library_home.dart';
 
@@ -15,8 +17,10 @@ import 'library_harness.dart';
 void main() {
   Future<void> show(
     WidgetTester tester,
-    Future<LibraryController> Function() open,
-  ) async {
+    Future<LibraryController> Function() open, {
+    Stream<Uri> links = const Stream.empty(),
+    Future<String?> Function(List<TextFile> files)? saveNotes,
+  }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = desktop;
@@ -24,7 +28,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: appTheme(Brightness.light),
-        home: LibraryHome(open: open),
+        home: LibraryHome(
+          open: open,
+          links: () => links,
+          saveNotes: saveNotes ?? (_) async => null,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -81,6 +89,58 @@ void main() {
     await tester.tap(find.text('notes'));
     await tester.pumpAndSettle();
     expect(find.text('two notes'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('all notes can be exported', (tester) async {
+    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    final library = LibraryController(
+      database,
+      BookFiles(Directory.systemTemp),
+    );
+    library.notes.add(title: 'On silence');
+    final saved = <TextFile>[];
+    await show(
+      tester,
+      () async => library,
+      saveNotes: (files) async {
+        saved.addAll(files);
+        return 'there';
+      },
+    );
+    await tester.tap(find.text('notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('export'));
+    await tester.pumpAndSettle();
+    expect(saved.single.name, 'On silence.md');
+    expect(find.text('one note exported to there'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('a link to an unknown book says so, over anything open', (
+    tester,
+  ) async {
+    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    final library = LibraryController(
+      database,
+      BookFiles(Directory.systemTemp),
+    );
+    final links = StreamController<Uri>();
+    addTearDown(links.close);
+    // Before the library is open.
+    final link = Uri.parse('scholion://open?book=bk_${'a' * 26}');
+    links.add(link);
+    await show(tester, () async => library, links: links.stream);
+    expect(find.textContaining('That link leads to'), findsOneWidget);
+    await tester.tap(find.text('close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('That link leads to'), findsNothing);
+    await tester.tap(find.text('notes'));
+    await tester.pumpAndSettle();
+    links.add(Uri.parse('https://example.com'));
+    await tester.pumpAndSettle();
+    expect(find.text('new note'), findsWidgets);
+    links.add(link);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('That link leads to'), findsOneWidget);
   }, variant: onWindows);
 
   testWidgets('a library that does not open can be tried again', (
