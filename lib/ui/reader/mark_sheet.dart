@@ -19,6 +19,7 @@ class MarkSheet extends StatefulWidget {
     required this.dotsFor,
     required this.onDelete,
     required this.onDeleteNote,
+    required this.onNotepad,
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
@@ -38,6 +39,9 @@ class MarkSheet extends StatefulWidget {
 
   /// Deletes only what was written on it.
   final VoidCallback onDeleteNote;
+
+  /// Opens the page for longer thoughts on it.
+  final VoidCallback onNotepad;
   final VoidCallback onLink;
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
@@ -132,6 +136,7 @@ class _MarkSheetState extends State<MarkSheet> {
                       word('back', () => setState(() => _isColoring = false)),
                     ] else ...[
                       word(mark.note == null ? 'note' : 'edit', widget.onEdit),
+                      word('notepad', widget.onNotepad),
                       word('link', widget.onLink),
                       if (mark.kind != AnnotationKind.note)
                         word(

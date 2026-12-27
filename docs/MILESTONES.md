@@ -77,3 +77,5 @@ Provider settings, term lookup, topic exploration, saved results, "what was sent
 
 ## Later, in rough order
 Calibre library import (read `metadata.db` and copy the books, never write to the Calibre folder), S3-compatible storage, DjVu through `djvu-rs`, Open Library metadata, Goodreads CSV, Azure Blob, Google Drive, Apple and Linux releases.
+
+**Ideas kept for later.** `link a note` could also find highlights and the comments on them, so that a passage can be cited from the note and not only from the book. Left out for now, because the list would get too busy.

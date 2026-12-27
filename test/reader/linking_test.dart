@@ -99,6 +99,35 @@ void main() {
     await it.close();
   }, variant: onWindows);
 
+  testWidgets('a highlight has a notepad of its own', (tester) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    await select(it);
+    await it.press('notepad');
+    final id = it.notes.all.single.id;
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText('A **long** thought');
+    // It moves over the page and back while it is being written.
+    await it.press('fill the window');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(find.text('A **long** thought'), findsOneWidget);
+    expect(tester.getSize(find.byType(NoteBeside)).width, greaterThan(1000));
+    await it.press('beside the book');
+    expect(tester.getSize(find.byType(NoteBeside)).width, lessThan(700));
+    await it.press('close note');
+    expect(it.notes.byId(id)!.body, 'A **long** thought');
+
+    // The same one opens again, ready to go on at its end.
+    await it.pressPage(7, 80, 156);
+    await it.press('notepad');
+    expect(it.notes.all, hasLength(1));
+    final field = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(field.controller.text, 'A **long** thought');
+    expect(field.controller.selection.baseOffset, 18);
+    await it.close();
+  }, variant: onWindows);
+
   testWidgets('a selection starts a theme without leaving the page', (
     tester,
   ) async {

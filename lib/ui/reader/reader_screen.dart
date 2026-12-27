@@ -86,6 +86,8 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
+typedef _NoteOpened = ({GlobalKey key, String id, bool startsWriting});
+
 class _ReaderScreenState extends State<ReaderScreen> {
   late ReaderEngine _engine;
   late final AppLifecycleListener _lifecycle;
@@ -115,12 +117,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// The note that something was just linked to, while a line says so.
   ({String id, String name})? _linked;
 
-  /// The linked note beside the page. The number tells one opening from the
-  /// next.
-  late ({int number, String id})? _beside = switch (widget.noteId) {
-    final id? => (number: 0, id: id),
+  /// The linked note beside the page. Each opening has its own key, which also
+  /// keeps the writing when the note moves over the page and back.
+  late _NoteOpened? _beside = switch (widget.noteId) {
+    final id? => (key: GlobalKey(), id: id, startsWriting: false),
     null => null,
   };
+
+  /// Whether that note fills the window.
+  bool _isNoteLarge = false;
   bool _isInNote = false;
 
   /// A passage was pressed whose book is not on this device.
@@ -490,45 +495,65 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final chosen = await chooseNote(context, _notes);
     // Rotating or closing may have changed what is there.
     if (chosen == null || !mounted) return _engine.focus();
-    final marks = switch (target) {
-      PressedMark(:final id) => [?_marks.byId(id)],
-      SelectedWords(:final passages) => _marks.highlight(
-        passages,
-        _marks.lastColor,
-      ),
-      null => const <Annotation>[],
-    };
-    if (marks.isEmpty) return;
-    var id = chosen.id;
-    if (target is SelectedWords) _engine.clearTarget();
-    final isNew = id == null;
-    for (final mark in marks) {
-      // A selection over two pages is two highlights, for the same note.
-      if (id == null) {
-        id = _notes
-            .addFrom(mark, title: chosen.title, isTheme: chosen.isTheme)
-            ?.id;
-        if (id == null) return;
-      } else {
-        _notes.cite(id, mark);
-      }
-    }
+    final id = _linkTo(chosen, _marksOf(target));
+    if (id == null) return;
     // A new theme needs no words yet, so the user stays in the book.
-    if (isNew && !chosen.isTheme && _canOpenNotes) return _openNote(id!);
+    if (chosen.id == null && !chosen.isTheme && _canOpenNotes) {
+      return _openNote(id);
+    }
     _engine.focus();
     setState(
-      () => _linked = (id: id!, name: _notes.entry(id)?.name ?? chosen.title),
+      () => _linked = (id: id, name: _notes.entry(id)?.name ?? chosen.title),
     );
     _restNotice();
   }
 
+  /// What is pressed, or the words that are selected, highlighted first.
+  List<Annotation> _marksOf(ReaderTarget? target) {
+    switch (target) {
+      case PressedMark(:final id):
+        return [?_marks.byId(id)];
+      case SelectedWords(:final passages):
+        final marks = _marks.highlight(passages, _marks.lastColor);
+        if (marks.isNotEmpty) _engine.clearTarget();
+        return marks;
+      case null:
+        return const [];
+    }
+  }
+
+  /// Puts [marks] into the note, which is made if it is new. A selection over
+  /// two pages is two highlights, for the same note.
+  String? _linkTo(ChosenNote note, List<Annotation> marks) {
+    var id = note.id;
+    for (final mark in marks) {
+      if (id != null) {
+        _notes.cite(id, mark);
+      } else {
+        id = _notes.addFrom(mark, title: note.title, isTheme: note.isTheme)?.id;
+        if (id == null) return null;
+      }
+    }
+    return marks.isEmpty ? null : id;
+  }
+
+  /// Opens the page for longer thoughts on what is pressed or selected.
+  void _notepad([Annotation? pressed]) {
+    final marks = pressed == null ? _marksOf(_engine.target.value) : [pressed];
+    if (marks.isEmpty) return;
+    final id =
+        _notes.notepadOf(marks.first) ??
+        _linkTo((id: null, title: '', isTheme: false), marks);
+    if (id != null) _openNote(id, startsWriting: true);
+  }
+
   bool get _canOpenNotes => _fitsNote || widget.onOpenNote != null;
 
-  Future<void> _openNote(String id) async {
+  Future<void> _openNote(String id, {bool startsWriting = false}) async {
     if (_fitsNote) {
       return setState(() {
         _linked = null;
-        _beside = (number: (_beside?.number ?? 0) + 1, id: id);
+        _beside = (key: GlobalKey(), id: id, startsWriting: startsWriting);
         _hasContents = false;
         if (!_fitsNoteAndList) _closeNotes();
       });
@@ -541,7 +566,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _closeNote() {
-    setState(() => _beside = null);
+    setState(() {
+      _beside = null;
+      _isNoteLarge = false;
+    });
     _engine.focus();
   }
 
@@ -554,6 +582,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return _restNotice();
     }
     if (_marks.byId(passage.annotationId) case final mark?) {
+      setState(() => _isNoteLarge = false);
       _engine.goToMark(mark);
     }
   }
@@ -580,6 +609,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           words: [
             if (canMark) ...[
               (word: 'note', onPressed: _note),
+              (word: 'notepad', onPressed: _notepad),
               (word: 'link', onPressed: _link),
             ],
             if (canCopy)
@@ -601,6 +631,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           dots: _dotsFor(mark),
           words: [
             (word: mark.note == null ? 'note' : 'edit', onPressed: _note),
+            (word: 'notepad', onPressed: _notepad),
             (word: 'link', onPressed: _link),
             if (mark.text != null && _engine.canCopy)
               (word: 'copy', onPressed: () => _copyMark(mark)),
@@ -622,6 +653,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _fitsNoteAndList = false;
 
   void _openNotes() {
+    _isNoteLarge = false;
     _hasNotes = true;
     if (!_fitsBoth) _hasContents = false;
     if (!_fitsNoteAndList) _beside = null;
@@ -657,6 +689,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onOpenAddress: _openAddress,
           citing: _citing,
           onOpenNote: _openNote,
+          onNotepad: _notepad,
           inkPageAt: _engine.inkPageAt,
           pages: _engine.markPages.value,
         ),
@@ -669,7 +702,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (!isPhone) {
       return setState(() {
         _hasContents = !_hasContents;
-        if (_hasContents) _beside = null;
+        if (_hasContents) {
+          _beside = null;
+          _isNoteLarge = false;
+        }
         if (_hasContents && !_fitsBoth) _closeNotes();
       });
     }
@@ -862,19 +898,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     Space.xl,
                     ReaderMetrics.footerHeight,
                   ),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onFocusChange: (isIn) => setState(() => _isInNote = isIn),
-                    child: NoteBeside(
-                      key: ValueKey(beside.number),
-                      notes: _notes,
-                      id: beside.id,
-                      onOpenPassage: _openPassage,
-                      onOpenAddress: _openAddress,
-                      onClose: _closeNote,
-                    ),
-                  ),
+                  child: _isNoteLarge ? null : _noteBeside(beside),
                 ),
               if (_hasContents && !isPhone)
                 SizedBox(
@@ -939,6 +963,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onOpenAddress: _openAddress,
                       citing: _citing,
                       onOpenNote: _openNote,
+                      onNotepad: _notepad,
                       inkPageAt: _engine.inkPageAt,
                       pages: _engine.markPages.value,
                     ),
@@ -963,6 +988,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
         ),
+        if (beside != null && _isNoteLarge)
+          Positioned.fill(
+            child: Container(
+              color: colors.paper,
+              padding: EdgeInsets.fromLTRB(
+                side,
+                ReaderMetrics.headerHeight,
+                side,
+                ReaderMetrics.footerHeight,
+              ),
+              child: _noteBeside(beside),
+            ),
+          ),
         Positioned(
           top: 0,
           left: 0,
@@ -1021,6 +1059,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               dotsFor: (onChosen) => _dotsFor(mark, onChosen: onChosen),
               onDelete: () => _delete(mark),
               onDeleteNote: () => _deleteNote(mark),
+              onNotepad: _notepad,
               onLink: _link,
               onOpenAddress: _openAddress,
               citing: _citing[mark.id] ?? const [],
@@ -1042,6 +1081,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
       ],
     );
   }
+
+  Widget _noteBeside(_NoteOpened note) => Focus(
+    key: note.key,
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (isIn) => setState(() => _isInNote = isIn),
+    child: NoteBeside(
+      notes: _notes,
+      id: note.id,
+      startsWriting: note.startsWriting,
+      isLarge: _isNoteLarge,
+      onResize: () => setState(() => _isNoteLarge = !_isNoteLarge),
+      onOpenPassage: _openPassage,
+      onOpenAddress: _openAddress,
+      onClose: _closeNote,
+    ),
+  );
 
   /// One line about the last change, or null.
   Widget? _notice(BuildContext context) {

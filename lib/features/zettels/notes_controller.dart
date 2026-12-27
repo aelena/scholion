@@ -155,6 +155,18 @@ class NotesController extends ChangeNotifier {
     ),
   );
 
+  /// The note that was made from [mark], where longer thoughts on it are. The
+  /// oldest one, or null when there is none.
+  String? notepadOf(Annotation mark) {
+    for (final note in citing(mark.bookId)[mark.id] ?? const []) {
+      final own = byId(note.id);
+      // A theme gathers passages of others.
+      if (own == null || own.isTheme) continue;
+      if (own.sources.first.annotationId == mark.id) return own.id;
+    }
+    return null;
+  }
+
   static Citation _citationOf(CitedPassage passage) =>
       Citation.of(annotationId: passage.annotationId, bookId: passage.bookId);
 

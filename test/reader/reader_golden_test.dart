@@ -86,6 +86,9 @@ void main() {
       await reader.press('notes');
       await reader.press('Reading without a verdict');
       await matches('reader_note_$theme');
+      await reader.press('edit');
+      await reader.press('fill the window');
+      await matches('reader_notepad_$theme');
       await reader.close();
     }, variant: onWindows);
 

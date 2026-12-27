@@ -26,6 +26,7 @@ class NotesPane extends StatefulWidget {
     required this.onOpenAddress,
     this.citing = const {},
     this.onOpenNote,
+    required this.onNotepad,
     this.pages = const {},
     required this.inkPageAt,
   });
@@ -48,6 +49,9 @@ class NotesPane extends StatefulWidget {
   final ValueChanged<Uri> onOpenAddress;
   final CitingNotes citing;
   final ValueChanged<String>? onOpenNote;
+
+  /// Opens the page for longer thoughts on it.
+  final ValueChanged<Annotation> onNotepad;
 
   /// Where the marks of an e-book are.
   final Map<String, int?> pages;
@@ -217,6 +221,11 @@ class _NotesPaneState extends State<NotesPane> {
               WordButton(
                 mark.note == null ? 'note' : 'edit',
                 onPressed: () => widget.onEdit(mark),
+                minHeight: Targets.action,
+              ),
+              WordButton(
+                'notepad',
+                onPressed: () => widget.onNotepad(mark),
                 minHeight: Targets.action,
               ),
               if (hasNoteOnIt(mark))

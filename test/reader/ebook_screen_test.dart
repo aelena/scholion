@@ -5,6 +5,7 @@ import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/book_text.dart';
 import 'package:scholion/data/reading_position.dart';
 import 'package:scholion/design/tokens.dart';
+import 'package:scholion/ui/notes/note_beside.dart';
 import 'package:scholion/ui/reader/note_editor.dart';
 
 import '../ui/library_harness.dart';
@@ -144,6 +145,40 @@ void main() {
     expect(find.text('ochre, unplaced'), findsOneWidget);
     await reader.close();
     expect(reader.annotations.all.single.note, 'Weigh and consider');
+  }, variant: onWindows);
+
+  testWidgets('a highlight has a notepad of its own', (tester) async {
+    reader = EbookRobot(tester);
+    await reader.open();
+    await reader.select();
+    final releases = reader.page.keyboardReleases;
+    await reader.press('notepad');
+    final mark = reader.annotations.all.single;
+    expect(mark.anchor, isA<EpubAnchor>());
+    // Typing goes into the note at once, and not to the page.
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(reader.page.keyboardReleases, greaterThan(releases));
+    tester.testTextInput.enterText('A **long** thought');
+    await reader.press('fill the window');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(find.text('A **long** thought'), findsOneWidget);
+
+    // The passage leads back to the words in the book.
+    final passage = find.descendant(
+      of: find.byType(NoteBeside),
+      matching: find.textContaining('Read not to contradict'),
+    );
+    final jumps = reader.page.calls.length;
+    await tester.tap(passage.last);
+    await reader.rest();
+    expect(find.text('fill the window'), findsOneWidget);
+    expect(
+      reader.page.calls.skip(jumps).expand((call) => call.$2).join(),
+      contains(mark.id),
+    );
+    await reader.press('close note');
+    expect(find.byType(NoteBeside), findsNothing);
+    await reader.close();
   }, variant: onWindows);
 
   testWidgets('it opens at a highlight, however early that is asked', (
