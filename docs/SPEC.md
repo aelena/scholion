@@ -17,7 +17,7 @@ An installed, local-first app for deep reading: annotate by keyboard, touch or p
 | Licence | GPL-3.0-or-later |
 | Server | None. Devices talk directly to OneDrive and to the user's LLM provider |
 
-**Name.** *Scholion* (Greek, plural *scholia*): a short explanatory note in the margin of a text. The application ID is permanent once published, so ask the owner for it in M0 and do not invent one.
+**Name.** *Scholion* (Greek, plural *scholia*): a short explanatory note in the margin of a text. The display name is *Scholion Reader*. The application ID is `io.github.aelena.scholion`, and it is permanent once published. Both were chosen by the owner: see `docs/decisions/app-name-and-id.md`.
 
 ## 2. Architecture
 
