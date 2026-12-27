@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'annotation.dart';
 import 'book.dart';
+import 'book_text.dart';
 import 'library_database.dart';
 import 'reading_position.dart';
 
@@ -42,9 +43,12 @@ class BookRepository {
       'WHERE age <= $_recentMarks ORDER BY age',
       only,
     )) {
-      final page = PdfAnchor.tryParse(row['anchor_json'] as String)?.pageIndex;
+      final place = switch (Anchor.tryParse(row['anchor_json'] as String)) {
+        PdfAnchor(:final pageIndex) => 'p. ${pageIndex + 1}',
+        EpubAnchor() || null => '',
+      };
       (recent[row['book_id'] as String] ??= []).add(
-        Mark(row['text'] as String, page == null ? '' : 'p. ${page + 1}'),
+        Mark(row['text'] as String, place),
       );
     }
     return {
@@ -127,9 +131,31 @@ class BookRepository {
     ReadingPosition position, {
     required DateTime openedAt,
   }) => _db.execute(
-    'UPDATE book_local SET position_json = ?, last_opened_at = ? '
-    'WHERE book_id = ?',
-    [jsonEncode(position.toJson()), openedAt.toUtc().toIso8601String(), id],
+    // An e-book says how long it is only once it is open.
+    'UPDATE book_local SET position_json = ?, last_opened_at = ?, '
+    'page_count = coalesce(?, page_count) WHERE book_id = ?',
+    [
+      jsonEncode(position.toJson()),
+      openedAt.toUtc().toIso8601String(),
+      switch (position) {
+        EpubPosition(:final pageCount) => pageCount,
+        PdfPosition() => null,
+      },
+      id,
+    ],
+  );
+
+  /// How the user likes the text of e-books on this device.
+  BookText get text => BookText.parse(
+    _db
+            .select("SELECT value FROM local_state WHERE key = 'book_text'")
+            .firstOrNull?['value']
+        as String?,
+  );
+
+  void saveText(BookText text) => _db.execute(
+    "INSERT OR REPLACE INTO local_state VALUES ('book_text', ?)",
+    [text.toJson()],
   );
 
   /// Saves the details the user can edit.

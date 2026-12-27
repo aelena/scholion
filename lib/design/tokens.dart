@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/annotation.dart' show HighlightColor;
+import '../data/book_text.dart' show LineSpacing, LineWidth;
 
 /// Every colour, type size and spacing in the app. Widgets use no literals.
 ///
@@ -431,6 +432,30 @@ abstract final class ReaderMetrics {
   static const double sheetGap = 14;
 }
 
+/// The text of e-books, before the user changes it. Like the user's own notes,
+/// which are read in the same way.
+abstract final class EbookMetrics {
+  static const double textSize = 19;
+
+  static double lineHeight(LineSpacing spacing) => switch (spacing) {
+    LineSpacing.close => 1.3,
+    LineSpacing.normal => 1.5,
+    LineSpacing.open => 1.8,
+  };
+
+  /// In text sizes, so that a line keeps its letters when they grow. The normal
+  /// one holds about 75 of them.
+  static double lineWidth(LineWidth width) => switch (width) {
+    LineWidth.narrow => 28,
+    LineWidth.normal => 36,
+    LineWidth.wide => 46,
+  };
+
+  /// The words that change it, above the footer.
+  static const double panelWidth = 380;
+  static const double panelLabel = 72;
+}
+
 /// Measurements of the notes, from the approved notes screen.
 abstract final class NoteMetrics {
   /// About 65 letters.
@@ -481,6 +506,9 @@ abstract final class Motion {
 
   /// How long the reader's words stay after the last movement.
   static const readerRest = Duration(seconds: 3);
+
+  /// How long typing pauses before an e-book is searched.
+  static const findRest = Duration(milliseconds: 300);
 
   /// How long the reader waits before it keeps the place it moved to.
   static const saveRest = Duration(seconds: 1);

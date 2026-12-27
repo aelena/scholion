@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../data/book.dart';
+import '../../data/book_text.dart';
 import '../../data/reading_position.dart';
 import '../annotations/annotations_controller.dart';
 import '../zettels/notes_controller.dart';
@@ -16,6 +19,8 @@ class ReadingSession {
     required this.notes,
     required this.onMoved,
     this.annotationId,
+    this.text = const BookText(),
+    this.onText,
   });
 
   final Book book;
@@ -32,6 +37,10 @@ class ReadingSession {
 
   /// Null when the book has not been read on this device.
   final ReadingPosition? start;
+
+  /// How the user likes the text of e-books, and where to keep a change.
+  final BookText text;
+  final ValueChanged<BookText>? onText;
 
   /// Keeps the user's place. Fast enough to call while reading.
   final void Function(ReadingPosition position) onMoved;

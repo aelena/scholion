@@ -10,70 +10,129 @@ enum AnnotationKind { highlight, note, ink }
 /// The names of docs/DESIGN.md. Each theme draws them in its own way.
 enum HighlightColor { ochre, sage, slate, rose }
 
-/// Where an annotation belongs in a PDF.
-class PdfAnchor {
-  const PdfAnchor({
-    required this.pageIndex,
-    required this.rects,
-    this.charStart,
-    this.charEnd,
-    this.prefix = '',
-    this.suffix = '',
-  });
+/// Where an annotation belongs in a book, as docs/SPEC.md, 3.3, stores it.
+sealed class Anchor {
+  const Anchor({this.prefix = '', this.suffix = ''});
 
-  /// Null for an anchor this version cannot read, such as one in an EPUB.
-  static PdfAnchor? tryParse(String json) {
+  /// Null for an anchor this version cannot read.
+  static Anchor? tryParse(String json) {
     try {
-      if (jsonDecode(json)
-          case {
-                'type': 'pdf',
-                'page_index': final int pageIndex,
-                'rects': final List<Object?> rects,
-              } &&
-              final Map<String, Object?> all
-          when pageIndex >= 0) {
-        final quote = switch (all['quote']) {
-          final Map<String, Object?> quote => quote,
-          _ => const <String, Object?>{},
+      if (jsonDecode(json) case final Map<String, Object?> all) {
+        return switch (all) {
+          {
+            'type': 'pdf',
+            'page_index': final int pageIndex,
+            'rects': final List<Object?> rects,
+          }
+              when pageIndex >= 0 =>
+            PdfAnchor(
+              pageIndex: pageIndex,
+              rects: [
+                for (final rect in rects)
+                  if (rect case {
+                    'x': final num x,
+                    'y': final num y,
+                    'w': final num w,
+                    'h': final num h,
+                  })
+                    Rect.fromLTWH(
+                      x.toDouble(),
+                      y.toDouble(),
+                      w.toDouble(),
+                      h.toDouble(),
+                    ),
+              ],
+              charStart: switch (all['char_start']) {
+                final int at => at,
+                _ => null,
+              },
+              charEnd: switch (all['char_end']) {
+                final int at => at,
+                _ => null,
+              },
+              prefix: _quoted(all, 'prefix'),
+              suffix: _quoted(all, 'suffix'),
+            ),
+          {'type': 'epub', 'cfi': final String cfi} => EpubAnchor(
+            cfi: cfi,
+            prefix: _quoted(all, 'prefix'),
+            suffix: _quoted(all, 'suffix'),
+          ),
+          _ => null,
         };
-        String words(String key) => switch (quote[key]) {
-          final String words => words,
-          _ => '',
-        };
-        return PdfAnchor(
-          pageIndex: pageIndex,
-          rects: [
-            for (final rect in rects)
-              if (rect case {
-                'x': final num x,
-                'y': final num y,
-                'w': final num w,
-                'h': final num h,
-              })
-                Rect.fromLTWH(
-                  x.toDouble(),
-                  y.toDouble(),
-                  w.toDouble(),
-                  h.toDouble(),
-                ),
-          ],
-          charStart: switch (all['char_start']) {
-            final int at => at,
-            _ => null,
-          },
-          charEnd: switch (all['char_end']) {
-            final int at => at,
-            _ => null,
-          },
-          prefix: words('prefix'),
-          suffix: words('suffix'),
-        );
       }
     } on FormatException {
       // Treated like any other unreadable anchor.
     }
     return null;
   }
+
+  static String _quoted(Map<String, Object?> all, String key) =>
+      switch (all['quote']) {
+        final Map<String, Object?> quote => switch (quote[key]) {
+          final String words => words,
+          _ => '',
+        },
+        _ => '',
+      };
+
+  /// The words just before and after, to find the place by if all else fails.
+  final String prefix;
+  final String suffix;
+
+  String toJson();
+}
+
+/// Where an annotation belongs in an EPUB, MOBI or AZW3 book.
+class EpubAnchor extends Anchor {
+  const EpubAnchor({required this.cfi, super.prefix, super.suffix});
+
+  /// An EPUB canonical fragment identifier, which names the words themselves.
+  final String cfi;
+
+  @override
+  String toJson() => jsonEncode({
+    'type': 'epub',
+    'cfi': cfi,
+    'quote': {'prefix': prefix, 'suffix': suffix},
+  });
+
+  static final _step = RegExp(r'\d+');
+
+  /// The order of two places in one book. Each number of a CFI counts further
+  /// into the book, and a shorter one stands before what is inside it.
+  static int compare(String a, String b) {
+    List<int> steps(String cfi) {
+      // What stands in brackets are names, which say nothing about the order.
+      final plain = cfi.replaceAll(RegExp(r'\[[^\]]*\]'), '');
+      // `epubcfi(parent,start,end)`: the end does not matter.
+      final parts = plain.split(',');
+      return [
+        for (final part in parts.take(2))
+          for (final step in _step.allMatches(part))
+            int.tryParse(step[0]!) ?? 0,
+      ];
+    }
+
+    final (left, right) = (steps(a), steps(b));
+    for (var i = 0; i < left.length && i < right.length; i++) {
+      final order = left[i].compareTo(right[i]);
+      if (order != 0) return order;
+    }
+    return left.length.compareTo(right.length);
+  }
+}
+
+/// Where an annotation belongs in a PDF.
+class PdfAnchor extends Anchor {
+  const PdfAnchor({
+    required this.pageIndex,
+    required this.rects,
+    this.charStart,
+    this.charEnd,
+    super.prefix,
+    super.suffix,
+  });
 
   /// Starts at 0.
   final int pageIndex;
@@ -86,10 +145,7 @@ class PdfAnchor {
   final int? charStart;
   final int? charEnd;
 
-  /// The words just before and after, to find the place by if all else fails.
-  final String prefix;
-  final String suffix;
-
+  @override
   String toJson() => jsonEncode({
     'type': 'pdf',
     'page_index': pageIndex,
@@ -111,8 +167,8 @@ class PdfAnchor {
   static double _short(double value) => (value * 1e6).roundToDouble() / 1e6;
 }
 
-/// Words selected on one page.
-typedef Passage = ({String text, PdfAnchor anchor});
+/// Words selected in a book: on one page of a PDF, or in one chapter.
+typedef Passage = ({String text, Anchor anchor});
 
 /// A highlight, a note or ink in a book. Field names follow docs/schema.
 class Annotation {
@@ -186,7 +242,7 @@ class Annotation {
   final String anchorJson;
 
   /// Null when this version cannot place it.
-  final PdfAnchor? anchor;
+  final Anchor? anchor;
   final String? inkRef;
 
   /// The strokes, as they are stored: see [decodeInk].
@@ -197,6 +253,12 @@ class Annotation {
   final String? enrichmentJson;
   final bool needsReview;
   final String? extraJson;
+
+  /// Where it is in a PDF. Null in any other book.
+  PdfAnchor? get pdfAnchor => switch (anchor) {
+    final PdfAnchor anchor => anchor,
+    _ => null,
+  };
 
   HighlightColor? get color => HighlightColor.values.asNameMap()[colorName];
 
@@ -217,7 +279,7 @@ class Annotation {
     String? colorName,
     String? Function()? note,
     Uint8List? ink,
-    PdfAnchor? anchor,
+    Anchor? anchor,
   }) => Annotation(
     id: id,
     bookId: bookId,

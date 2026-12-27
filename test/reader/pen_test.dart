@@ -33,7 +33,7 @@ void main() {
     TargetPlatformVariant on = onWindows,
   }) => testWidgets(name, (tester) async {
     final reader = ReaderRobot(tester, book);
-    await reader.open(start: const ReadingPosition(pageIndex: 6, y: 0.4));
+    await reader.open(start: const PdfPosition(pageIndex: 6, y: 0.4));
     await reader.press('pen');
     await body(reader);
     await reader.close();
@@ -80,7 +80,7 @@ void main() {
   test('draws, and keeps each stroke when the pen is lifted', (reader) async {
     await draw(reader, line, pressure: (i) => 0.2 + i * 0.1);
     final mark = reader.annotations.all.single;
-    expect((mark.kind, mark.anchor!.pageIndex), (AnnotationKind.ink, 6));
+    expect((mark.kind, mark.pdfAnchor!.pageIndex), (AnnotationKind.ink, 6));
     final points = strokesOf(mark).single.points;
     expect(points, hasLength(3));
     expect(points.first.x, closeTo(100 / SamplePdf.width, 1e-4));
@@ -300,7 +300,7 @@ void main() {
     testWidgets('writing, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        start: const PdfPosition(pageIndex: 6, y: 0.4),
         brightness: brightness,
         pixelRatio: 2,
       );

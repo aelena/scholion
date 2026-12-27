@@ -35,7 +35,7 @@ void main() {
     final reader = ReaderRobot(tester, book);
     await reader.open(
       size: size,
-      start: const ReadingPosition(pageIndex: 6, y: 0.4),
+      start: const PdfPosition(pageIndex: 6, y: 0.4),
     );
     await body(reader);
     await reader.close();
@@ -83,8 +83,8 @@ void main() {
       expect(find.byType(MarkMenu), findsNothing);
       final mark = reader.annotations.all.single;
       expect((mark.text, mark.color), (selected, HighlightColor.sage));
-      expect(mark.anchor!.pageIndex, 6);
-      expect(mark.anchor!.rects, hasLength(2));
+      expect(mark.pdfAnchor!.pageIndex, 6);
+      expect(mark.pdfAnchor!.rects, hasLength(2));
       expect(mark.anchor!.suffix, startsWith('radict and confute'));
 
       await reader.close();
@@ -94,7 +94,7 @@ void main() {
 
     test('over two pages makes one mark on each', (reader) async {
       await reader.close();
-      await reader.open(start: const ReadingPosition(pageIndex: 6, y: 1));
+      await reader.open(start: const PdfPosition(pageIndex: 6, y: 1));
       final start = reader.onPage(7, 56, 520);
       final end = reader.onPage(8, 200, 100);
       final scale = reader.controller.layout.pageLayouts[6].width / 420;
@@ -107,7 +107,10 @@ void main() {
         ),
       );
       await tap(reader, dot('ochre'));
-      expect(reader.annotations.all.map((it) => it.anchor!.pageIndex), [6, 7]);
+      expect(reader.annotations.all.map((it) => it.pdfAnchor!.pageIndex), [
+        6,
+        7,
+      ]);
       // One press made both, so one step takes both back.
       await key(reader, LogicalKeyboardKey.keyZ, control: true);
       expect(reader.annotations.all, isEmpty);
@@ -294,7 +297,7 @@ void main() {
 
         // The corner where the second line starts, as the spec stores it.
         final corner = page.stored(PlacedPdf.leftColumn, PlacedPdf.line(1));
-        final first = mark.anchor!.rects.first;
+        final first = mark.pdfAnchor!.rects.first;
         final corners = [
           for (final point in [
             first.topLeft,
@@ -305,7 +308,7 @@ void main() {
             (Offset(corner.$1, corner.$2) - point).distance,
         ]..sort();
         expect(corners.first, lessThan(0.012));
-        expect(mark.anchor!.rects, hasLength(2));
+        expect(mark.pdfAnchor!.rects, hasLength(2));
         if (Platform.isLinux) {
           await tester.pump(const Duration(seconds: 4));
           await tester.pump(const Duration(seconds: 1));

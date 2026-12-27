@@ -10,9 +10,9 @@ void main() {
   test('a position survives being stored', () {
     for (final zoom in [null, 1.5]) {
       final stored = jsonEncode(
-        ReadingPosition(pageIndex: 11, y: 0.25, zoom: zoom).toJson(),
+        PdfPosition(pageIndex: 11, y: 0.25, zoom: zoom).toJson(),
       );
-      final read = ReadingPosition.tryParse(stored)!;
+      final read = ReadingPosition.tryParse(stored)! as PdfPosition;
       expect((read.pageIndex, read.pageNumber), (11, 12));
       expect((read.y, read.zoom), (0.25, zoom));
     }
@@ -63,7 +63,7 @@ void main() {
       expect(books.position('bk_1'), isNull);
       books.savePosition(
         'bk_1',
-        const ReadingPosition(pageIndex: 6, y: 0.5),
+        const PdfPosition(pageIndex: 6, y: 0.5),
         openedAt: DateTime.utc(2026, 12, 27, 10),
       );
       expect(books.position('bk_1')!.pageNumber, 7);

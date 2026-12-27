@@ -47,7 +47,7 @@ void main() {
     testWidgets('marked, wide, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        start: const PdfPosition(pageIndex: 6, y: 0.4),
         brightness: brightness,
         pixelRatio: 2,
       );
@@ -66,7 +66,7 @@ void main() {
     testWidgets('a linked note beside its book, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        start: const PdfPosition(pageIndex: 6, y: 0.4),
         brightness: brightness,
         pixelRatio: 2,
       );
@@ -92,7 +92,7 @@ void main() {
     testWidgets('marked, phone, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        start: const PdfPosition(pageIndex: 6, y: 0.4),
         size: phone,
         brightness: brightness,
         pixelRatio: 2,
@@ -113,7 +113,7 @@ void main() {
     testWidgets('wide, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.5),
+        start: const PdfPosition(pageIndex: 6, y: 0.5),
         brightness: brightness,
         pixelRatio: 2,
       );
@@ -141,7 +141,7 @@ void main() {
     testWidgets('phone, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(
-        start: const ReadingPosition(pageIndex: 6, y: 0.5),
+        start: const PdfPosition(pageIndex: 6, y: 0.5),
         size: phone,
         brightness: brightness,
         pixelRatio: 2,

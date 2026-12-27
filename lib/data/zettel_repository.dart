@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'annotation.dart' show PdfAnchor, newUlid;
+import 'annotation.dart' show Anchor, EpubAnchor, PdfAnchor, newUlid;
 import 'annotation_repository.dart' show AnnotationRepository;
 import 'library_database.dart';
 import 'note_text.dart';
@@ -168,9 +168,10 @@ class ZettelRepository {
           authors: List<String>.from(
             jsonDecode(row['authors_json'] as String) as List,
           ),
-          page: switch (PdfAnchor.tryParse(row['anchor_json'] as String)) {
-            final anchor? => anchor.pageIndex + 1,
-            null => null,
+          page: switch (Anchor.tryParse(row['anchor_json'] as String)) {
+            PdfAnchor(:final pageIndex) => pageIndex + 1,
+            // The pages of an e-book depend on how it is counted.
+            EpubAnchor() || null => null,
           },
         ),
   ];

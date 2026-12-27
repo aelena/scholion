@@ -99,7 +99,7 @@ Uint8List zipFile(Map<String, String> entries, {bool isStored = false}) {
     final data = isStored ? plain : ZLibEncoder(raw: true).convert(plain);
     final shared = [
       ...u16(20), ...u16(0), ...u16(isStored ? 0 : 8), ...u32(0), //
-      ...u32(0), ...u32(data.length), ...u32(plain.length),
+      ...u32(_crc32(plain)), ...u32(data.length), ...u32(plain.length),
       ...u16(name.length), ...u16(0),
     ];
     directory.add([
@@ -117,6 +117,17 @@ Uint8List zipFile(Map<String, String> entries, {bool isStored = false}) {
       ...u16(0),
     ]);
   return out.takeBytes();
+}
+
+int _crc32(List<int> bytes) {
+  var crc = 0xffffffff;
+  for (final byte in bytes) {
+    crc ^= byte;
+    for (var bit = 0; bit < 8; bit++) {
+      crc = crc.isOdd ? crc >> 1 ^ 0xedb88320 : crc >> 1;
+    }
+  }
+  return crc ^ 0xffffffff;
 }
 
 Map<String, String> epubEntries(String metadata, {String? encryption}) => {
