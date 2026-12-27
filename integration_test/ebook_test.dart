@@ -57,6 +57,7 @@ void main() {
       await app.open(plain);
       await app.shot('${format.name}_opened');
       await app.press('contents');
+      await app.press('+');
       await app.press(SampleEpub.section);
       await app.press('contents');
       await app.until('the words', () => app.select(phrase));
@@ -171,6 +172,7 @@ void main() {
     final app = _App(tester, folder, BookFormat.epub);
     await app.open(SampleEpub.build());
     await app.press('contents');
+    await app.press('+');
     await app.press(SampleEpub.section);
     await app.press('contents');
     await app.until('the words', () => app.select(phrase));
@@ -181,8 +183,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     // Select with the mouse.
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: box.centerLeft);
+    final mouse = await app.mouse;
     await mouse.moveTo(box.centerLeft + const Offset(1, 0));
     await mouse.down(box.centerLeft + const Offset(1, 0));
     for (var step = 1; step <= 10; step++) {
@@ -219,7 +220,6 @@ void main() {
           'confute',
     );
     await app.untilShown('1 / 1');
-    await mouse.removePointer();
     await app.close();
   }, skip: !Platform.isWindows);
 }
@@ -345,10 +345,28 @@ class _App {
   Future<void> untilShown(String text) =>
       until('"$text"', () async => find.text(text).evaluate().isNotEmpty);
 
+  TestGesture? _mouse;
+  bool _isLeft = false;
+
+  Future<TestGesture> get mouse async {
+    if (_mouse case final mouse?) return mouse;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(300, 300));
+    addTearDown(mouse.removePointer);
+    return _mouse = mouse;
+  }
+
+  /// Brings the words back, which fade after a rest.
+  Future<void> wake() async {
+    await (await mouse).moveTo(Offset(_isLeft ? 300 : 310, 300));
+    _isLeft = !_isLeft;
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   Future<void> press(String word) async {
     await untilShown(word);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text(word).first, warnIfMissed: false);
+    await wake();
+    await tester.tap(find.text(word).first);
     await tester.pump(const Duration(milliseconds: 500));
   }
 
