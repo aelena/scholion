@@ -402,11 +402,14 @@ class _App {
     const range = doc.createRange()
     range.setStart(walker.currentNode, at)
     range.setEnd(walker.currentNode, at + ${words.length})
+    const frame = doc.defaultView.frameElement
     const x = range.getBoundingClientRect().left
-      + doc.defaultView.frameElement.getBoundingClientRect().left
-    // The heading can be the last line of its page.
-    if (x >= innerWidth) return reader.turn('next'), false
-    if (x < 0) return false
+      + frame.getBoundingClientRect().left
+    const seen = frame.parentElement.parentElement.getBoundingClientRect()
+    // The heading can be the last line of its page, and the next page starts
+    // inside the window, out of sight.
+    if (x >= seen.right) return reader.turn('next'), false
+    if (x < seen.left) return false
     doc.getSelection().setBaseAndExtent(
       walker.currentNode, at, walker.currentNode, at + ${words.length})
     return true
