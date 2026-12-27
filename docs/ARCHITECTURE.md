@@ -33,7 +33,8 @@ The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Me
 | Read PDFs, resume where you left off | Built | Milestone 1 |
 | Highlights and notes in a PDF, undo | Built | Milestone 2 |
 | Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
-| Pen ink, PDF copy with annotations, deleting books | Planned | Milestone 2 |
+| Pen ink on PDFs | Built | Milestone 2 |
+| PDF copy with annotations, deleting books | Planned | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
 | Graph of ideas | Planned | Milestone 4b. The [design](decisions/graph-of-ideas.md) is approved |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
@@ -267,7 +268,7 @@ flowchart LR
   end
   subgraph read["Reader"]
     mark["Highlight<br/>a passage, with an optional note<br/>built"]
-    ink["Pen ink<br/>PDF only<br/>planned"]
+    ink["Pen ink<br/>PDF only<br/>built"]
   end
   subgraph zk["Zettelkasten"]
     note["Linked note<br/>one idea, in the reader's words<br/>built"]
@@ -281,7 +282,7 @@ flowchart LR
   end
 
   book -- "is marked with" --> mark
-  book -. "is drawn on with" .-> ink
+  book -- "is drawn on with" --> ink
   note -- "cites" --> mark
   note -- "supports, contradicts, extends,<br/>example of, related" --> note
   theme -. "is a" .-> note
@@ -301,6 +302,7 @@ The main tables. The numbered files in [docs/schema](schema/) are the source of 
 erDiagram
   BOOKS ||--o| BOOK_LOCAL : "on this device"
   BOOKS ||--o{ ANNOTATIONS : "marked with"
+  ANNOTATIONS ||--o| INK : "drawn as"
   ZETTELS ||--o{ EDGES : "gives"
   ANNOTATIONS |o--o{ EDGES : "cited by"
   ZETTELS |o--o{ EDGES : "linked by"
@@ -330,6 +332,10 @@ erDiagram
     text color
     text anchor_json "place in the book"
     text updated_hlc
+  }
+  INK {
+    text annotation_id PK, FK
+    blob payload "strokes, compressed as in the synced file"
   }
   ZETTELS {
     text id PK

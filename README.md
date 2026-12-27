@@ -19,7 +19,7 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights and notes in them, and links notes of your own, which can be exported as Markdown; pen ink, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, and links notes of your own, which can be exported as Markdown; copies of PDFs with annotations, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Planned features
 

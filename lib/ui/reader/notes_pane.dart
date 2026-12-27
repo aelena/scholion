@@ -4,8 +4,10 @@ import '../../data/annotation.dart';
 import '../../design/tokens.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
+import 'ink_preview.dart';
 import 'mark_words.dart';
 import 'note_editor.dart';
+import 'reader_engine.dart';
 
 /// Everything marked in a book, in the order of its pages.
 class NotesPane extends StatefulWidget {
@@ -21,6 +23,7 @@ class NotesPane extends StatefulWidget {
     required this.onDelete,
     this.citing = const {},
     this.onOpenNote,
+    required this.inkPageAt,
   });
 
   final List<Annotation> marks;
@@ -37,6 +40,7 @@ class NotesPane extends StatefulWidget {
   final ValueChanged<Annotation> onDelete;
   final CitingNotes citing;
   final ValueChanged<String>? onOpenNote;
+  final InkPage? Function(int pageIndex) inkPageAt;
 
   @override
   State<NotesPane> createState() => _NotesPaneState();
@@ -135,6 +139,11 @@ class _NotesPaneState extends State<NotesPane> {
     );
   }
 
+  InkPage? _pageOf(Annotation mark) => switch (mark.anchor) {
+    final anchor? => widget.inkPageAt(anchor.pageIndex),
+    null => null,
+  };
+
   Widget _entry(BuildContext context, Annotation mark) {
     final colors = AppColors.of(context);
     final isCurrent = mark.id == widget.current;
@@ -162,6 +171,8 @@ class _NotesPaneState extends State<NotesPane> {
                         : colors.inkSoft,
                   ),
                 ),
+              if ((mark.ink, _pageOf(mark)) case (final ink?, final page?))
+                InkPreview(ink: ink, page: page),
               if (mark.note case final note? when !isEditing)
                 Text(note, style: AppType.body.copyWith(color: colors.ink)),
               if (!isEditing)

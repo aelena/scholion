@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/annotation.dart';
 import '../../data/annotation_repository.dart';
+import '../../data/ink.dart';
 import '../../data/zettel.dart';
 import '../../data/zettel_repository.dart';
 
@@ -95,6 +96,61 @@ class AnnotationsController extends ChangeNotifier {
       return true;
     }
     return _do(_Step([(before: before, after: after)], notedId: id));
+  }
+
+  /// The strokes written last, which the next one may join.
+  ({String id, int pageIndex, List<InkStroke> strokes, Duration end})? _writing;
+
+  /// The pause that ends one piece of ink, from docs/SPEC.md, 3.3.
+  static const _inkPause = Duration(seconds: 2);
+
+  /// Every stroke writes the whole piece again, so a piece must stay small
+  /// however fast somebody writes.
+  static const _maxPoints = 4000;
+
+  /// Keeps one stroke at once, so that a crash loses at most the next one.
+  /// [start] and [end] are on the clock of the pointer events.
+  bool addStroke(
+    int pageIndex,
+    InkStroke stroke, {
+    required Duration start,
+    required Duration end,
+  }) {
+    final last = _writing;
+    final before = _byId[last?.id];
+    final canJoin =
+        last != null &&
+        before != null &&
+        last.pageIndex == pageIndex &&
+        start - last.end < _inkPause &&
+        // Nothing was undone or erased since.
+        identical(_done.lastOrNull?.changes.first.after, before) &&
+        last.strokes.fold(0, (sum, it) => sum + it.points.length) < _maxPoints;
+    final strokes = [if (canJoin) ...last.strokes, stroke];
+    final after = canJoin
+        ? before.withStrokes(pageIndex, strokes)
+        : Annotation.ink(
+            bookId: bookId,
+            pageIndex: pageIndex,
+            strokes: strokes,
+            now: DateTime.now(),
+          );
+    if (!_do(_Step([(before: canJoin ? before : null, after: after)]))) {
+      return false;
+    }
+    _writing = (id: after.id, pageIndex: pageIndex, strokes: strokes, end: end);
+    return true;
+  }
+
+  /// Leaves only [strokes] of a piece of ink, or nothing of it.
+  bool keepStrokes(String id, List<InkStroke> strokes) {
+    final before = _byId[id];
+    final pageIndex = before?.anchor?.pageIndex;
+    if (before == null || pageIndex == null) return false;
+    if (strokes.isEmpty) return delete(id);
+    return _do(
+      _Step([(before: before, after: before.withStrokes(pageIndex, strokes))]),
+    );
   }
 
   void endNote() => _done.lastOrNull?.notedId = null;

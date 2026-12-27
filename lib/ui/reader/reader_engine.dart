@@ -88,6 +88,10 @@ class PressedMark extends ReaderTarget {
   int get hashCode => id.hashCode;
 }
 
+/// How a page is shaped: its height in widths before it is turned, and the
+/// quarters it is turned clockwise.
+typedef InkPage = ({double aspect, int quarters});
+
 /// What the reader's screen needs from a book, whatever its format.
 ///
 /// The screen, scroll bar and contents pane only know this. Milestone 5 adds a
@@ -129,6 +133,13 @@ abstract class ReaderEngine {
   /// Goes to [mark] unless it is in sight, and makes it the target if
   /// [isPressed].
   void goToMark(Annotation mark, {bool isPressed = true});
+
+  /// The shape of the page at [index], or null before the book is open.
+  InkPage? inkPageAt(int index);
+
+  /// Whether the pen draws. While it does, it neither selects nor follows links.
+  bool get isPenOut;
+  set isPenOut(bool value);
 
   /// Whether the book lets its words be copied.
   bool get canCopy;

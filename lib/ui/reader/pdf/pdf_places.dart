@@ -23,6 +23,37 @@ extension PdfPlaces on PdfPage {
     );
   }
 
+  /// The stored form of a point that is seen at [position] on the page, which
+  /// is drawn at [on]. Never outside the page.
+  Offset stored(Offset position, Rect on) {
+    final seen = Offset(
+      ((position.dx - on.left) / on.width).clamp(0, 1),
+      ((position.dy - on.top) / on.height).clamp(0, 1),
+    );
+    return _turn(seen & Size.zero, 4 - rotation.index).topLeft;
+  }
+
+  /// The height in widths, before the page is turned.
+  double get aspect => _isTurned ? width / height : height / width;
+
+  /// Makes one unit of [canvas] the width of the page before it is turned, with
+  /// the origin at its top left, for a page that is drawn at [on].
+  void turnCanvas(Canvas canvas, Rect on) {
+    final across = _isTurned ? on.height : on.width;
+    canvas.translate(on.left, on.top);
+    switch (rotation.index) {
+      case 1:
+        canvas.translate(on.width, 0);
+      case 2:
+        canvas.translate(on.width, on.height);
+      case 3:
+        canvas.translate(0, on.height);
+    }
+    canvas
+      ..rotate(rotation.index * math.pi / 2)
+      ..scale(across);
+  }
+
   /// Where the stored [place] is seen on the page, which is drawn at [on].
   Rect show(Rect place, Rect on) {
     final seen = _turn(place, rotation.index);
