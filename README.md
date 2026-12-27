@@ -69,7 +69,7 @@ Not in `main` yet.
 
 **Added**
 
-- Projects, which group books and have a page of their own (PRLINK)
+- Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - Reading EPUB, MOBI and AZW3 books, with highlights, notes and text settings ([#20](https://github.com/aelena/scholion/pull/20))
 - A graph of ideas, which joins quotes from different books by theme, with named links between notes ([#17](https://github.com/aelena/scholion/pull/17))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
