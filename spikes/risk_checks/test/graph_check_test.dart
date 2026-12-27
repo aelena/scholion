@@ -37,10 +37,11 @@ void main() {
       }
       expect(request.headers['Authorization'], 'Bearer secret');
       if (path.endsWith('/approot')) return json({'id': 'folder'});
-      if (path.contains('/special/approot/delta') || path.endsWith('/root/delta'))
+      if (path.contains('/special/approot/delta') || path.endsWith('/root/delta')) {
         return json({
           'error': {'code': 'notSupported', 'message': 'no'},
         }, 400);
+      }
       if (path.endsWith('/delta')) {
         final answer = json({
           'value': [...changed],
