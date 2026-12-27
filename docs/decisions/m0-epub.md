@@ -23,5 +23,6 @@ The two cloud rows are plain browsers, not flutter_inappwebview. With the policy
 2. **Pin foliate-js to the author's repository before M5.** The copy here is the npm package. It carries the author's name and MIT licence but was published by someone else. GitHub access from this session did not cover the author's repository, so the two were not compared.
 3. Fixed-layout books need one more file, `construct-style-sheets-polyfill`, and were not tried.
 4. **flutter_inappwebview 6.2.0-beta.3 is a beta.** The last stable version is 6.1.5 from October 2024.
+5. **Its Windows part is ageing.** It uses C++ headers that Visual Studio 2026 rejects. One compiler switch in `windows/CMakeLists.txt` gets round it for now, but Microsoft says it will remove those headers soon.
 
 **Choice.** Open until the owner has selected text by hand on both devices. So far foliate-js behind a private address with the policy above is the way to go.
