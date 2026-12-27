@@ -46,6 +46,7 @@ class CitedPassage {
     required this.bookTitle,
     required this.authors,
     required this.page,
+    this.cfi,
     this.color,
   });
 
@@ -61,8 +62,23 @@ class CitedPassage {
   /// Starts at 1. Null when this version cannot place it.
   final int? page;
 
+  /// Where it is in an e-book, which has no pages of its own.
+  final String? cfi;
+
   /// Null for one that this version does not know.
   final HighlightColor? color;
+
+  /// The order of two passages of one book. What cannot be placed is last.
+  static int inBook(CitedPassage a, CitedPassage b) => switch ((a, b)) {
+    (CitedPassage(page: final a?), CitedPassage(page: final b?)) => a.compareTo(
+      b,
+    ),
+    (CitedPassage(cfi: final a?), CitedPassage(cfi: final b?)) =>
+      EpubAnchor.compare(a, b),
+    _ => (a._isPlaced ? 0 : 1) - (b._isPlaced ? 0 : 1),
+  };
+
+  bool get _isPlaced => page != null || cfi != null;
 }
 
 /// A citation that was taken out of a note, and where it stood.
@@ -207,22 +223,26 @@ class ZettelRepository {
       'SELECT a.id, a.book_id, a.text, a.note_md, a.anchor_json, a.color, '
       'b.title, b.authors_json FROM annotations a JOIN books b USING (book_id)';
 
-  static CitedPassage _passage(Row row) => CitedPassage(
-    annotationId: row['id'] as String,
-    bookId: row['book_id'] as String,
-    text: (row['text'] ?? row['note_md'] ?? '') as String,
-    note: row['text'] == null ? null : row['note_md'] as String?,
-    bookTitle: row['title'] as String,
-    authors: List<String>.from(
-      jsonDecode(row['authors_json'] as String) as List,
-    ),
-    page: switch (Anchor.tryParse(row['anchor_json'] as String)) {
-      PdfAnchor(:final pageIndex) => pageIndex + 1,
-      // The pages of an e-book depend on how it is counted.
-      EpubAnchor() || null => null,
-    },
-    color: HighlightColor.values.asNameMap()[row['color']],
-  );
+  static CitedPassage _passage(Row row) {
+    final anchor = Anchor.tryParse(row['anchor_json'] as String);
+    return CitedPassage(
+      annotationId: row['id'] as String,
+      bookId: row['book_id'] as String,
+      text: (row['text'] ?? row['note_md'] ?? '') as String,
+      note: row['text'] == null ? null : row['note_md'] as String?,
+      bookTitle: row['title'] as String,
+      authors: List<String>.from(
+        jsonDecode(row['authors_json'] as String) as List,
+      ),
+      page: switch (anchor) {
+        PdfAnchor(:final pageIndex) => pageIndex + 1,
+        // The pages of an e-book depend on how it is counted.
+        EpubAnchor() || null => null,
+      },
+      cfi: anchor is EpubAnchor ? anchor.cfi : null,
+      color: HighlightColor.values.asNameMap()[row['color']],
+    );
+  }
 
   /// The themes with their quotes, and the notes that touch them. Read from
   /// the edges alone, so it is the same after they are made again.
@@ -369,12 +389,14 @@ class ZettelRepository {
     return notes;
   }
 
-  /// Adds a note and returns it. A project may start with some [books].
+  /// Adds a note and returns it. It goes behind the note [continues] in its
+  /// sequence. A project may start with some [books].
   Zettel add({
     String title = '',
     String body = '',
     List<String> tags = const [],
     Citation? source,
+    String? continues,
     List<String> books = const [],
     bool isAutoCreated = false,
   }) {
@@ -387,7 +409,10 @@ class ZettelRepository {
       tags: tags,
       sources: [?source],
       links: _linksAfter(
-        [for (final book in books) NoteLink.of(book, LinkRelation.related)],
+        [
+          if (continues != null) NoteLink.of(continues, LinkRelation.extending),
+          for (final book in books) NoteLink.of(book, LinkRelation.related),
+        ],
         before: '',
         after: body,
         self: id,

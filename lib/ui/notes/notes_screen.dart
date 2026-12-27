@@ -17,6 +17,7 @@ import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 import 'note_chooser.dart';
 import 'note_page.dart';
+import 'shelves_list.dart';
 
 /// All notes, and one of them at a time.
 class NotesScreen extends StatefulWidget {
@@ -88,8 +89,16 @@ class _NotesScreenState extends State<NotesScreen> {
   /// Whether the notes are shown as a graph while none is open.
   bool _isGraph = false;
   final _graph = GraphPlace();
+  var _order = NotesOrder.latest;
 
   NotesController get _notes => widget.notes;
+
+  @override
+  void initState() {
+    super.initState();
+    // Books may have other titles by now.
+    _notes.forgetRead();
+  }
 
   @override
   void dispose() {
@@ -394,7 +403,52 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
+  /// Below the header, because it is about the list alone.
+  Widget _orders(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Wrap(
+      spacing: LibraryMetrics.actionGap,
+      children: [
+        for (final order in NotesOrder.values)
+          WordButton(
+            order.word,
+            onPressed: () => setState(() => _order = order),
+            minHeight: Targets.action,
+            color: order == _order ? colors.ink : colors.inkSoft,
+            isUnderlined: order == _order,
+            isSelected: order == _order,
+          ),
+      ],
+    );
+  }
+
   Widget _list(BuildContext context, {required bool isNarrow}) {
+    if (_notes.all.isEmpty || _order == NotesOrder.latest) {
+      return _latest(context, isNarrow: isNarrow);
+    }
+    final query = _search.text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.m,
+      children: [
+        _orders(context),
+        Expanded(
+          child: ShelvesList(
+            key: ValueKey(_order),
+            shelves: _notes.shelves,
+            order: _order,
+            query: query,
+            found: NotesController.isAsking(query)
+                ? {for (final note in _notes.search(query)) note.id}
+                : null,
+            onOpen: _open,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _latest(BuildContext context, {required bool isNarrow}) {
     final colors = AppColors.of(context);
     if (_notes.all.isEmpty) {
       return EmptyLibrary(
@@ -414,13 +468,14 @@ class _NotesScreenState extends State<NotesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _orders(context),
         Expanded(
           child: Semantics(
             container: true,
             explicitChildNodes: true,
             label: 'Notes',
             child: ListView.builder(
-              padding: EdgeInsets.only(top: isNarrow ? Space.s : Space.l),
+              padding: EdgeInsets.only(top: isNarrow ? 0 : Space.s),
               itemCount: found.length,
               itemBuilder: (context, index) => _NoteRow(
                 note: found[index],
