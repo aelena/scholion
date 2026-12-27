@@ -169,4 +169,27 @@ Weigh it, see https://example.org
       expect(odd!.annotationId, isNull);
     });
   });
+
+  test('a project lists its books, without those not known here', () {
+    final text = linkedNotesAsFiles(
+      [
+        _note(
+          _a,
+          'An essay',
+          links: [
+            NoteLink.of(_book, LinkRelation.related),
+            NoteLink.of('bk_gone', LinkRelation.related),
+          ],
+        ),
+      ],
+      bookLabel: (id) => id == _book ? 'Francis Bacon, The Essays' : null,
+    ).single.text;
+    expect(
+      text,
+      endsWith(
+        '## Books\n\n'
+        '- [Francis Bacon, The Essays](scholion://open?book=$_book)\n',
+      ),
+    );
+  });
 }

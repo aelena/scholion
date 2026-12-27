@@ -59,6 +59,7 @@ Both readers implement one `ReaderEngine` interface: open, go to anchor, current
 | Highlight, note, anchor | Annotation JSON | Search index |
 | Zettel to highlight citation | Zettel JSON `sources` | `edges` rows |
 | Zettel to zettel link | Zettel JSON `links` | `edges` rows, backlinks |
+| Book in a project | Zettel JSON `links` | `edges` rows |
 
 Annotations do not list the zettels citing them; that comes from `edges`. The `edges` and `search_fts` tables can be rebuilt at any time and are never synced.
 
@@ -160,9 +161,11 @@ Each point is x, y, pressure (0 to 1) and milliseconds since the stroke began. `
 
 Relations: `supports`, `contradicts`, `extends`, `example_of`, `related`.
 
+A zettel with the tag `project` holds books. Each is a link whose `to` is a `book_id`, with the relation `related`: see `docs/decisions/projects.md`.
+
 ## 4. Features
 
-**Library.** Import files or folders. Detect duplicates by hash. Read embedded metadata and let the user correct it. Search titles, notes and highlights. Filter by tag, topic, author, format and "on this device". Books known from sync but not downloaded appear normally and download on open.
+**Library.** Import files or folders. Detect duplicates by hash. Read embedded metadata and let the user correct it. Search titles, notes and highlights. Filter by tag, topic, author, format and "on this device". Group books into projects. Books known from sync but not downloaded appear normally and download on open.
 
 **Reading.** Resume at the last position. Outline, in-book search, page jump, zoom and fit modes. Night mode for PDF. Position is stored per device and not synced in v1.
 
@@ -182,7 +185,7 @@ Relations: `supports`, `contradicts`, `extends`, `example_of`, `related`.
 
 **Book.** Two separate actions, worded differently:
 - *Remove from this device* deletes only the local file. Notes stay.
-- *Delete everywhere* removes the file, metadata, annotations and ink on all devices after a confirmation showing the number of annotations. Zettels survive with those citations removed.
+- *Delete everywhere* removes the file, metadata, annotations and ink on all devices after a confirmation showing the number of annotations. Zettels survive with those citations removed, and projects without the book.
 
 ## 6. Sync
 

@@ -262,7 +262,7 @@ Three rules hold everywhere:
 
 ## 6. Logical view: from reading to linked notes
 
-How the library and the Zettelkasten form one system. A theme is an ordinary note with the tag `theme`, and the graph is drawn from the same links.
+How the library and the Zettelkasten form one system. A theme is an ordinary note with the tag `theme`, and the graph is drawn from the same links. A project is a note with the tag `project`, which links to books.
 
 ```mermaid
 flowchart LR

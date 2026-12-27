@@ -109,6 +109,20 @@ void main() {
     expect(show(notes.shelves.books), ['Emma: Early, A late one, Between']);
   });
 
+  test('a project is on no shelf', () {
+    final one = add('One');
+    final project = repository
+        .add(title: 'Thesis', tags: const [projectTag], books: const ['bk_1'])
+        .id;
+    repository
+      ..link(one, project, LinkRelation.extending)
+      ..link(project, one, LinkRelation.related);
+    expect(show(notes.shelves.themes), ['null: One']);
+    expect(show(notes.shelves.books), ['null: One']);
+    expect(notes.shelves.sequences, isEmpty);
+    expect(notes.shelves.around(project), (previous: null, next: null));
+  });
+
   test('notes stand behind the one they continue', () {
     final one = add('One');
     final a = add('A', continues: one);

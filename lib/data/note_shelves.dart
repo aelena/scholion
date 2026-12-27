@@ -32,7 +32,11 @@ typedef SequencedNote = ({ZettelEntry note, String number, int depth});
 /// book, and notes that continue one another.
 class NoteShelves {
   NoteShelves(this._graph, Iterable<ZettelEntry> entries)
-    : _entries = {for (final entry in entries) entry.id: entry};
+    : _entries = {
+        // A project gathers books. It is no note to shelve.
+        for (final entry in entries)
+          if (!entry.isProject || entry.isTheme) entry.id: entry,
+      };
 
   final IdeaGraph _graph;
   final Map<String, ZettelEntry> _entries;

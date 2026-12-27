@@ -15,6 +15,7 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 What works today on the `main` branch:
 
 - **A library of your own books.** Import files or, on Windows, whole folders. Edit the details, and search and filter by author, topic, tag and format.
+- **Projects.** Gather the books you are working with, and write on the project's own page, with quotes and links.
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
@@ -67,6 +68,7 @@ Not in `main` yet.
 **Added**
 
 - Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought ([#24](https://github.com/aelena/scholion/pull/24))
+- Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
 - Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))

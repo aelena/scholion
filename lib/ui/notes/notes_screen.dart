@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/book.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_words.dart';
@@ -25,6 +26,9 @@ class NotesScreen extends StatefulWidget {
     required this.notes,
     required this.onOpenPassage,
     required this.onOpenAddress,
+    this.bookWith,
+    this.onOpenBook,
+    this.onChooseBooks,
     this.onExport,
     this.openId,
     this.query = '',
@@ -38,6 +42,16 @@ class NotesScreen extends StatefulWidget {
   final Future<bool> Function(CitedPassage passage, String noteId)
   onOpenPassage;
   final ValueChanged<Uri> onOpenAddress;
+
+  /// The book with an id, or null when it is not known here.
+  final Book? Function(String id)? bookWith;
+
+  /// Opens a book of a project, with the project's page beside it. False when
+  /// the book is not on this device.
+  final Future<bool> Function(Book book, String noteId)? onOpenBook;
+
+  /// Asks which books the project with this id holds.
+  final ValueChanged<String>? onChooseBooks;
 
   /// Asks where to, and writes all notes there. Returns what to tell the user,
   /// or null when they changed their mind.
@@ -172,9 +186,20 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _openPassage(CitedPassage passage, String noteId) async {
-    final isOpen = await widget.onOpenPassage(passage, noteId);
-    if (isOpen || !mounted) return;
-    setState(() => _message = 'This book cannot be opened on this device yet.');
+    _tellOpened(await widget.onOpenPassage(passage, noteId));
+  }
+
+  Future<void> _openBook(Book book, String noteId) async =>
+      _tellOpened(await widget.onOpenBook!(book, noteId));
+
+  void _tellOpened(bool isOpen) {
+    if (!mounted) return;
+    // Reading may have changed what is marked in a book.
+    setState(
+      () => _message = isOpen
+          ? null
+          : 'This book cannot be opened on this device yet.',
+    );
   }
 
   @override
@@ -277,6 +302,11 @@ class _NotesScreenState extends State<NotesScreen> {
                           onOpenPassage: (passage) =>
                               _openPassage(passage, open.id!),
                           onOpenAddress: widget.onOpenAddress,
+                          bookWith: widget.bookWith,
+                          onOpenBook: widget.onOpenBook == null
+                              ? null
+                              : (book) => _openBook(book, open.id!),
+                          onChooseBooks: widget.onChooseBooks,
                           onDeleted: _onDeleted,
                           onCreated: (id) => open.id = id,
                           isNarrow: isNarrow,

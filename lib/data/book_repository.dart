@@ -137,7 +137,7 @@ class BookRepository {
   );
 
   /// Deletes a book and everything marked in it, here and, once synced, on all
-  /// devices. The user's own notes stay, without their citations of it.
+  /// devices. The user's own notes and projects stay, without it.
   void delete(String id) => _database.write((hlc) {
     final book = _db.select('SELECT format FROM books WHERE book_id = ?', [
       id,
@@ -151,6 +151,7 @@ class BookRepository {
     for (final mark in marks) {
       notes.unciteWithin(mark['id'] as String, hlc);
     }
+    notes.dropBookWithin(id, hlc);
     for (final (entity, type) in [
       for (final mark in marks) (mark['id'] as String, 'annotation'),
       (id, 'book'),

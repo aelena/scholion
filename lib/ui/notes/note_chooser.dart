@@ -51,6 +51,8 @@ class _NoteChooser extends StatefulWidget {
   final NotesController notes;
   final Set<String> except;
   final bool onlyThemes;
+
+  /// Whether what gathers others is offered too: themes and projects.
   final bool offersThemes;
 
   @override
@@ -77,7 +79,9 @@ class _NoteChooserState extends State<_NoteChooser> {
 
   bool _isOffered(ZettelEntry note) =>
       !widget.except.contains(note.id) &&
-      (note.isTheme ? widget.offersThemes : !widget.onlyThemes);
+      (note.isTheme
+          ? widget.offersThemes
+          : !widget.onlyThemes && (widget.offersThemes || !note.isProject));
 
   /// By title first, and then by what the notes say.
   List<ZettelEntry> _find() {
@@ -170,7 +174,7 @@ class _NoteChooserState extends State<_NoteChooser> {
       minHeight: Targets.listWord,
       style: AppType.body,
     );
-    if (widget.onlyThemes || !note.isTheme) return name;
+    if (widget.onlyThemes || !note.isTheme && !note.isProject) return name;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -178,7 +182,7 @@ class _NoteChooserState extends State<_NoteChooser> {
       children: [
         Expanded(child: name),
         Text(
-          'theme',
+          note.isTheme ? 'theme' : 'project',
           style: AppType.hint.copyWith(color: AppColors.of(context).inkFaint),
         ),
       ],

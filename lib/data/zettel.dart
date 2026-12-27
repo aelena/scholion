@@ -42,7 +42,7 @@ class Citation {
   String? get annotationId => _text(json['annotation_id']);
 }
 
-/// A link from one note to another.
+/// A link from one note to another, or from a project to a book.
 class NoteLink {
   const NoteLink(this.json);
 
@@ -66,8 +66,30 @@ String? _text(Object? value) => value is String ? value : null;
 const themeTag = 'theme';
 
 /// Whether [tags] make a note a theme, however the user wrote the word.
-bool isThemeTagged(Iterable<String> tags) =>
-    tags.any((tag) => tag.trim().toLowerCase() == themeTag);
+bool isThemeTagged(Iterable<String> tags) => _hasTag(tags, themeTag);
+
+/// The tag that makes a note a project, which holds books: see
+/// docs/decisions/projects.md.
+const projectTag = 'project';
+
+bool isProjectTagged(Iterable<String> tags) => _hasTag(tags, projectTag);
+
+bool _hasTag(Iterable<String> tags, String wanted) =>
+    tags.any((tag) => tag.trim().toLowerCase() == wanted);
+
+/// Books that the user works with together. Its page is the note [id].
+class Project {
+  const Project({required this.id, required this.title, this.books = const []});
+
+  final String id;
+
+  /// Empty when the user gave it none.
+  final String title;
+
+  /// The ids of its books, in the order they were added. Some may not be known
+  /// on this device yet.
+  final List<String> books;
+}
 
 /// A permanent note of the user's own. The screens call it a note; the code
 /// says zettel where a note on a highlight could be meant instead. Field names
@@ -103,6 +125,13 @@ class Zettel {
   final String? extraJson;
 
   bool get isTheme => isThemeTagged(tags);
+  bool get isProject => isProjectTagged(tags);
+
+  /// The ids of the books it holds, in the order they were added.
+  List<String> get books => [
+    for (final link in links)
+      if (link.to case final to? when isBookId(to)) to,
+  ];
 
   Zettel copyWith({
     String? title,
@@ -124,6 +153,9 @@ class Zettel {
     extraJson: extraJson,
   );
 }
+
+/// Whether a link goes to a book. The ids of notes start with `z_`.
+bool isBookId(String id) => id.startsWith('bk_');
 
 /// The maps in a JSON list. Anything else in it is skipped.
 List<Map<String, Object?>> mapsIn(String json) => [

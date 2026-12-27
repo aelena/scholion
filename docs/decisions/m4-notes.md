@@ -40,7 +40,7 @@ Points the spec and the design leave open. Each is easy to reverse. The fields o
 - **The list of notes has four orders**: `latest`, `by theme`, `by book` and `in sequence`. Searching works in each, and the name of a theme or a book finds all of its notes.
 - **`by theme` is an index.** Each theme shows two notes to start from and the rest when asked: first those the theme itself links to, then those with most links. So the user chooses the starting notes by linking to them from the theme. Notes without a theme stand last, so none is lost.
 - **`by book`** has the notes that cite a book, in the order of its pages. An e-book has no pages of its own, so its notes follow the order of the words they cite.
-- **A sequence is made of `extends` links.** A note that extends another stands behind it, the oldest first. This needs no new field in the synced files. The numbers, such as `1b2`, are worked out when they are shown and can change, so nothing refers to them. A note that extends several stands behind one of them only. Themes are in no sequence.
+- **A sequence is made of `extends` links.** A note that extends another stands behind it, the oldest first. This needs no new field in the synced files. The numbers, such as `1b2`, are worked out when they are shown and can change, so nothing refers to them. A note that extends several stands behind one of them only. Themes and projects gather others and are in no sequence. Projects are left out of `by theme` and `by book` too, because the library lists them.
 - **`continue`** on a note asks for the next one, new or existing, and links it with `extends`. The note then shows the previous and the next one.
 
 **Export and links**
