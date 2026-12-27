@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono&display=swap">
+<style>
+body{margin:0;background:#1a1917}
+a{color:#e8e6e1}a:hover{color:#d09a78}
+button{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:hover{color:#d09a78}
+:focus-visible{outline:1px solid #d09a78;outline-offset:4px}
+input::placeholder{color:#8f8b82;font-style:italic;opacity:1}
+</style>
+</helmet>
+<div style="min-height: 860px; box-sizing: border-box; background: #1a1917; color: #e8e6e1; font-family: 'EB Garamond', Garamond, serif; font-size: 17px; line-height: 1.5; padding: 40px 56px 32px; display: flex; flex-direction: column; gap: 48px">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 40px">
+    <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 32px; line-height: 1.1; letter-spacing: 0.12em; text-transform: uppercase">Scholion</h1>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px">
+      <label for="find" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search books and notes</label>
+      <input id="find" type="text" placeholder="search books and notes" style="width: 280px; height: 44px; box-sizing: border-box; border: 0; border-bottom: 1px solid #7e7d7b; background: none; font-family: inherit; font-size: 17px; color: #e8e6e1; border-radius: 0">
+      <button style="height: 44px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em">import</button>
+    </div>
+  </header>
+
+  <main style="flex: 1; display: flex; flex-wrap: wrap; gap: 48px 64px; align-items: stretch">
+    <nav aria-label="Library filters" style="flex: 0 0 148px; display: flex; flex-direction: column; gap: 32px; color: #aaa69d">
+      <div style="display: flex; flex-direction: column">
+        <button style="min-height: 36px; color: #e8e6e1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">all</button>
+        <button style="min-height: 36px">reading</button>
+        <button style="min-height: 36px">unread</button>
+        <button style="min-height: 36px">on this device</button>
+      </div>
+      <div style="display: flex; flex-direction: column">
+        <span style="font-style: italic; font-size: 15px; color: #8f8b82; padding-bottom: 4px">topics</span>
+        <button style="min-height: 36px">attention</button>
+        <button style="min-height: 36px">method</button>
+        <button style="min-height: 36px">prudence</button>
+        <button style="min-height: 36px">the self</button>
+      </div>
+      <a href="Notes.dc.html" style="min-height: 36px; text-decoration: none">notes</a>
+    </nav>
+
+    <section aria-label="Books" style="flex: 999 1 480px; min-width: 0">
+      <sc-for list="{{ books }}" as="b" hint-placeholder-count="9">
+        <button onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" style="width: 100%; box-sizing: border-box; min-height: 68px; padding: 10px 0; border-bottom: 1px solid #3a3835; display: flex; align-items: baseline; gap: 24px">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 23px; line-height: 1.2; color: {{ b.color }}">{{ b.title }}</span>
+            <span style="font-style: italic; font-size: 16px; color: #aaa69d">{{ b.author }}</span>
+          </span>
+          <span style="font-size: 15px; font-style: italic; color: #8f8b82">{{ b.state }}</span>
+          <span style="width: 40px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8f8b82">{{ b.year }}</span>
+        </button>
+      </sc-for>
+    </section>
+
+    <aside aria-label="Selected book" style="flex: 1 0 300px; max-width: 340px; border-left: 1px solid #3a3835; padding-left: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 34px; line-height: 1.1; text-wrap: balance">{{ sel.title }}</h2>
+        <span style="font-style: italic; color: #aaa69d">{{ sel.author }}</span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8f8b82">{{ sel.meta }}</span>
+      </div>
+      <div style="display: flex; gap: 28px; font-size: 16px; font-weight: 500; letter-spacing: 0.06em">
+        <a href="ReadingDark.dc.html" style="min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px">{{ sel.verb }}</a>
+        <button style="min-height: 44px">edit</button>
+        <button style="min-height: 44px">more</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px; border-top: 1px solid #3a3835; padding-top: 24px">
+        <span style="font-style: italic; font-size: 15px; color: #8f8b82">{{ sel.count }}</span>
+        <sc-for list="{{ sel.marks }}" as="m" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <span><span style="background: #5e4c20; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone">{{ m.text }}</span></span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8f8b82">{{ m.page }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </aside>
+  </main>
+
+  <footer style="display: flex; justify-content: space-between; font-size: 15px; font-style: italic; color: #8f8b82">
+    <span>nine books</span>
+    <span>in step with OneDrive</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 5 }; }
+  renderVals() {
+    const none = [];
+    const books = [
+      { title: 'The Essays', author: 'Francis Bacon', year: '1625', state: 'page 204', meta: 'pdf · 1625 · 312 pages', verb: 'continue', count: 'twelve highlights, three notes', marks: [{ text: 'Read not to contradict and confute', page: 'p. 204' }, { text: 'to spend too much time in studies is sloth', page: 'p. 203' }] },
+      { title: 'Ethica', author: 'Baruch Spinoza', year: '1677', state: 'page 41', meta: 'pdf · 1677 · 264 pages', verb: 'continue', count: 'one highlight', marks: [{ text: 'Deus sive Natura', page: 'p. 41' }] },
+      { title: 'Oráculo manual y arte de prudencia', author: 'Baltasar Gracián', year: '1647', state: 'page 18', meta: 'epub · 1647', verb: 'continue', count: 'one highlight', marks: [{ text: 'Lo bueno, si breve, dos veces bueno', page: '§ 105' }] },
+      { title: 'Meditaciones del Quijote', author: 'José Ortega y Gasset', year: '1914', state: '', meta: 'pdf · 1914 · 208 pages', verb: 'read', count: 'Nothing marked yet.', marks: none },
+      { title: 'Ideen zu einer reinen Phänomenologie', author: 'Edmund Husserl', year: '1913', state: '', meta: 'pdf · 1913 · 323 pages', verb: 'read', count: 'Nothing marked yet.', marks: none },
+      { title: 'The Principles of Psychology', author: 'William James', year: '1890', state: 'page 402', meta: 'pdf · 1890 · 689 pages', verb: 'continue', count: 'one highlight', marks: [{ text: 'My experience is what I agree to attend to', page: 'p. 402' }] },
+      { title: 'The Anatomy of Melancholy', author: 'Robert Burton', year: '1621', state: 'in OneDrive', meta: 'epub · 1621', verb: 'download', count: 'Nothing marked yet.', marks: none },
+      { title: 'Philosophiæ Naturalis Principia Mathematica', author: 'Isaac Newton', year: '1687', state: 'in OneDrive', meta: 'pdf · 1687 · 510 pages', verb: 'download', count: 'Nothing marked yet.', marks: none },
+      { title: 'Essais', author: 'Michel de Montaigne', year: '1580', state: 'finished', meta: 'epub · 1580', verb: 'reread', count: 'one highlight', marks: [{ text: 'Que sais-je ?', page: 'II, 12' }] }
+    ];
+    const i = this.state.i;
+    return {
+      books: books.map((b, n) => ({ ...b, on: n === i, color: n === i ? '#d09a78' : '#e8e6e1', pick: () => this.setState({ i: n }) })),
+      sel: books[i]
+    };
+  }
+}
+</script>
+</body>
+</html>
