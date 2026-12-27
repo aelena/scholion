@@ -1,0 +1,40 @@
+name: risk_checks
+description: "Throwaway test app for the Milestone 0 risk checks"
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+  pdfrx: 3.9.1
+  flutter_inappwebview: 6.2.0-beta.3
+  path_provider: ^2.1.7
+  http: ^1.7.0
+  archive: ^4.8.3
+  crypto: ^3.0.8
+  file_selector: ^1.1.0
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+
+  uses-material-design: true
+  assets:
+    - assets/books/
+    - assets/foliate-js/
+    - assets/foliate-js/vendor/
+    - assets/reader/
+    - assets/scans/
