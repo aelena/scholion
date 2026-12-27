@@ -39,71 +39,67 @@ Everything runs and is kept on your device. The app is built in layers, each usi
 
 ```mermaid
 flowchart TB
-  reader(["<b>You</b>"])
+  reader["You<br/>[Person]"]:::person
 
-  subgraph app["Scholion Reader, on your device"]
+  subgraph app["Scholion Reader [Software system], on your device"]
     subgraph ui["Screens"]
-      libui["<b>Library</b>"]
-      epubui["<b>Reader</b><br/>EPUB, MOBI, AZW3"]
-      readui["<b>Reader</b><br/>PDF"]
-      notesui["<b>Linked notes</b>"]
-      graphui["<b>Graph of ideas</b>"]
+      graphui["Graph of ideas<br/>[Component]"]:::component
+      notesui["Linked notes<br/>[Component]"]:::component
+      readui["Reader<br/>[Component]<br/><i>PDF</i>"]:::component
+      epubui["Reader<br/>[Component]<br/><i>EPUB, MOBI, AZW3</i>"]:::component
+      libui["Library<br/>[Component]"]:::component
     end
     subgraph features["Features"]
-      books["<b>Books</b><br/>import, search, resume"]
-      marks["<b>Highlights</b><br/>notes, undo"]
-      zettels["<b>Zettelkasten</b><br/>links, backlinks, export"]
-      sync["<b>Sync</b>"]
-      ai["<b>AI help</b>"]
+      zettels["Zettelkasten<br/>[Component]<br/><i>links, backlinks, export</i>"]:::component
+      marks["Highlights<br/>[Component]<br/><i>notes, undo</i>"]:::component
+      sync["Sync<br/>[Component]"]:::component
+      books["Books<br/>[Component]<br/><i>import, search, resume</i>"]:::component
+      ai["AI help<br/>[Component]"]:::component
     end
     subgraph data["Data"]
-      repos["<b>Repositories</b><br/>one transaction per change"]
-      db[("<b>SQLite</b><br/>library, search,<br/>upload queue")]
-      files[("<b>Book files</b><br/>copies, never changed")]
+      repos["Repositories<br/>[Component]<br/><i>one transaction per change</i>"]:::component
+      db[("Library database<br/>[Container: SQLite]<br/><i>library, search,<br/>upload queue</i>")]:::container
+      files[("Book folder<br/>[Container: files]<br/><i>copies, never changed</i>")]:::container
     end
   end
 
-  subgraph outside["Outside the app, all optional"]
-    md["<b>Other notes apps</b><br/>Markdown"]
-    onedrive["<b>Your OneDrive</b>"]
-    llm["<b>Your AI provider</b><br/>or local Ollama"]
-  end
+  md["Other notes apps<br/>[External]"]:::external
+  onedrive["Your OneDrive<br/>[External]"]:::external
+  llm["Your AI provider<br/>[External]<br/><i>or a local Ollama</i>"]:::external
 
   reader --> ui
-  libui --> books
-  epubui -.-> books
-  readui --> books
-  readui --> marks
-  readui -.-> ai
+  graphui --> zettels
   notesui --> zettels
-  graphui -.-> zettels
-  books --> repos
-  marks --> repos
+  readui --> marks
+  readui --> books
+  readui --> ai
+  epubui --> books
+  libui --> books
   zettels --> repos
-  sync -.-> repos
-  repos --> db
+  marks --> repos
+  sync --> repos
+  books --> repos
   books --> files
-  sync -.-> onedrive
-  ai -.-> llm
-  zettels --> md
+  repos --> db
+  zettels -- "Markdown" --> md
+  sync -- "HTTPS" --> onedrive
+  ai -- "HTTPS" --> llm
   db ~~~ md
   db ~~~ onedrive
   db ~~~ llm
 
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class reader,libui,readui,notesui,books,marks,zettels,repos,db,files,md built
-  class epubui,graphui,sync,ai,onedrive,llm planned
-  style app fill:none,stroke:#8a867e
-  style ui fill:none,stroke:#8a867e
-  style features fill:none,stroke:#8a867e
-  style data fill:none,stroke:#8a867e
-  style outside fill:none,stroke:#8a867e
+  class graphui,epubui,sync,ai,onedrive,llm planned
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+  classDef external fill:#999,stroke:#6b6b6b,color:#fff
+  classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-*Light boxes with a solid border are built. Grey boxes with a dashed border are planned.*
+*In [C4](https://c4model.com) colours: dark blue for people, blue for containers, light blue for components, grey for external systems. A dashed border marks what is planned.*
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view, and the main operations step by step.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view with the data model, and the main operations step by step.
 
 ## Try a development build
 
