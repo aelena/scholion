@@ -1,240 +1,254 @@
 # Architecture
 
-How Scholion is put together, from the outside in. The diagrams follow the levels of the [C4 model](https://c4model.com): context, containers, components. After them come the logical view and the main operations step by step.
+Views of Scholion, from the outside in: system context, containers and components (C4 levels 1 to 3), the logical view, and the main operations as sequences. Each part is **built** or **planned**. The [milestones](MILESTONES.md) say when the planned parts arrive.
 
 This page describes. The [specification](SPEC.md) and the [decisions](decisions/) decide, and win where they differ.
 
+- [How to read the C4 views](#how-to-read-the-c4-views)
 - [What exists today](#what-exists-today)
-- [Context](#context): Scholion and the world around it
-- [Containers](#containers): the parts that run or hold data
-- [Components](#components): the code inside the app
-- [Logical view](#logical-view): layers, and how reading becomes linked notes
-- [Main operations](#main-operations): sequence diagrams
+- [1. System context (C4 level 1)](#1-system-context-c4-level-1)
+- [2. Containers (C4 level 2)](#2-containers-c4-level-2)
+- [3. Components: library and reading (C4 level 3)](#3-components-library-and-reading-c4-level-3)
+- [4. Components: highlights, notes, sync and AI (C4 level 3)](#4-components-highlights-notes-sync-and-ai-c4-level-3)
+- [5. Logical view: layers and their dependencies](#5-logical-view-layers-and-their-dependencies)
+- [6. Logical view: from reading to linked notes](#6-logical-view-from-reading-to-linked-notes)
+- [7. Logical view: data model](#7-logical-view-data-model)
+- [8. Sequence: import books](#8-sequence-import-books)
+- [9. Sequence: open and read a book](#9-sequence-open-and-read-a-book)
+- [10. Sequence: highlight a passage and undo a deletion](#10-sequence-highlight-a-passage-and-undo-a-deletion)
+- [11. Sequence: turn a highlight into a linked note](#11-sequence-turn-a-highlight-into-a-linked-note)
+- [12. Sequence: export notes and come back by link](#12-sequence-export-notes-and-come-back-by-link)
+- [13. Sequence: sync through OneDrive](#13-sequence-sync-through-onedrive)
+- [14. Sequence: ask an AI](#14-sequence-ask-an-ai)
+
+## How to read the C4 views
+
+The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Mermaid's own C4 diagrams are still experimental. Dark blue is for people, blue for this system and its containers, light blue for components, grey for external systems. A **dashed border** marks something planned, not built yet. Each box says `[kind: technology]`.
 
 ## What exists today
-
-Colour and border say how far each part is. A dashed arrow touches something that is not on `main` yet.
-
-```mermaid
-flowchart LR
-  a["Built<br/>on the main branch"]
-  b["In review<br/>written, in an open pull request"]
-  c["Planned<br/>not on main or in review"]
-  a ~~~ b ~~~ c
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class a built
-  class b review
-  class c planned
-```
 
 | Part | State | Where |
 |---|---|---|
 | Import, edit, search and filter books | Built | Milestone 1 |
 | Read PDFs, resume where you left off | Built | Milestone 1 |
-| Highlights and notes in a PDF, undo | In review | [#10](https://github.com/aelena/scholion/pull/10), Milestone 2 |
-| Linked notes, backlinks, Markdown export, `scholion://` links | In review | [#12](https://github.com/aelena/scholion/pull/12), Milestone 4 |
+| Highlights and notes in a PDF, undo | Built | Milestone 2 |
+| Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
 | Pen ink on PDFs | Built | Milestone 2 |
 | PDF copy with annotations, deleting books | Planned | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
-| Graph of ideas | Planned | Design in review: [#11](https://github.com/aelena/scholion/pull/11) |
+| Graph of ideas | Planned | Milestone 4b. The [design](decisions/graph-of-ideas.md) is approved |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
 | AI help | Planned | Milestone 6 |
 
-**Keeping this page true.** A pull request that finishes a part moves it in this table, in the `class` lines of the diagrams here and in the README, and makes its arrows solid.
+**Keeping this page true.** A pull request that builds a planned part moves it in this table and takes it out of the `planned` line of each diagram, here and in the README.
 
-## Context
+## 1. System context (C4 level 1)
 
-There is no Scholion server. The app works alone on the device, and everything outside the box is optional.
+There is no Scholion server. The app works alone on the device, and every external system is optional.
 
 ```mermaid
 flowchart TB
-  reader(["<b>Reader</b><br/>[person]<br/>reads, marks, writes notes"])
-  app["<b>Scholion Reader</b><br/>[Flutter app]<br/>Windows, Android, iPad preview"]
-  files["<b>Book files</b><br/>[on the device]<br/>only read, never changed"]
-  browser["<b>System browser</b><br/>[external]<br/>opens web links from books"]
-  notesapp["<b>Other notes apps</b><br/>[external]<br/>open the exported Markdown"]
-  onedrive["<b>The reader's OneDrive</b><br/>[external]<br/>carries changes between devices"]
-  ai["<b>AI provider</b><br/>[external, or Ollama on the reader's network]<br/>uses the reader's own key"]
+  reader["Reader<br/>[Person]<br/><i>Reads, marks passages,<br/>writes linked notes</i>"]:::person
 
-  reader -->|uses| app
-  app -->|copies in| files
-  app -->|hands over web links| browser
-  app -.->|exports notes| notesapp
-  notesapp -.->|"scholion:// links"| app
-  app -.->|syncs files over HTTPS| onedrive
-  app -.->|asks, only when told to| ai
+  app["<b>Scholion Reader</b><br/>[Software system]<br/><i>Reads books, keeps highlights and notes,<br/>and links them, all on the device</i>"]:::system
 
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class reader,app,files,browser built
-  class notesapp review
+  files["Book files<br/>[Files on the device]<br/><i>The originals, never changed</i>"]:::external
+  browser["System browser<br/>[External system]<br/><i>Web pages that books link to</i>"]:::external
+  notesapp["Other notes apps<br/>[External system]<br/><i>Any app that reads Markdown</i>"]:::external
+  onedrive["OneDrive<br/>[External system]<br/><i>The reader's own account,<br/>carries changes between devices</i>"]:::external
+  ai["AI provider<br/>[External system]<br/><i>With the reader's own key,<br/>or a local Ollama</i>"]:::external
+
+  reader -- "reads, marks, writes" --> app
+  app -- "copies in" --> files
+  app -- "opens web links" --> browser
+  app -- "exports notes<br/>[Markdown]" --> notesapp
+  notesapp -- "opens a passage<br/>[scholion:// link]" --> app
+  app -- "syncs files<br/>[Microsoft Graph, HTTPS]" --> onedrive
+  app -- "asks, only when told to<br/>[HTTPS]" --> ai
+
   class onedrive,ai planned
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+  classDef external fill:#999,stroke:#6b6b6b,color:#fff
+  classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-## Containers
+## 2. Containers (C4 level 2)
 
-The parts that run, or hold data, on one device.
+What runs, or holds data, on one device.
 
 ```mermaid
 flowchart TB
-  reader(["<b>Reader</b><br/>[person]"])
+  reader["Reader<br/>[Person]"]:::person
 
-  subgraph device["One device"]
-    app["<b>App</b><br/>[Flutter and Dart]<br/>screens, features, repositories"]
-    pdfium["<b>PDF engine</b><br/>[pdfrx, PDFium]<br/>draws pages, finds words"]
-    web["<b>EPUB reader</b><br/>[foliate-js in a WebView]<br/>no book scripts, no network"]
-    db[("<b>Library database</b><br/>[SQLite with FTS5]<br/>books, notes, search, upload queue")]
-    books[("<b>Book folder</b><br/>[files]<br/>the app's own copies")]
-    keys[("<b>Secure storage</b><br/>[platform keychain]<br/>sign-in tokens and AI keys")]
+  subgraph device["Scholion Reader [Software system], on one device"]
+    direction TB
+    app["App<br/>[Container: Flutter, Dart]<br/><i>Screens, features, repositories</i>"]:::container
+    pdfium["PDF engine<br/>[Container: pdfrx, PDFium]<br/><i>Draws pages, finds words</i>"]:::container
+    web["EPUB reader<br/>[Container: foliate-js in a WebView]<br/><i>No book scripts, no network</i>"]:::container
+    db[("Library database<br/>[Container: SQLite, FTS5]<br/><i>Books, highlights, notes,<br/>search, upload queue</i>")]:::container
+    books[("Book folder<br/>[Container: files]<br/><i>The app's own copies</i>")]:::container
+    keys[("Secure storage<br/>[Container: platform keychain]<br/><i>Sign-in tokens, AI keys</i>")]:::container
   end
 
-  onedrive["<b>OneDrive</b><br/>[Microsoft Graph]"]
-  ai["<b>AI provider</b><br/>[HTTPS or local Ollama]"]
+  onedrive["OneDrive<br/>[External]"]:::external
+  ai["AI provider<br/>[External]"]:::external
 
-  reader --> app
-  app --> pdfium
-  app -->|reads, writes| db
-  app -->|copies books in| books
-  pdfium -->|reads| books
-  app -.->|serves books| web
-  app -.-> keys
-  app -.->|syncs| onedrive
-  app -.->|asks| ai
+  reader -- "uses" --> app
+  app -- "shows PDFs" --> pdfium
+  app -- "serves books<br/>[private address]" --> web
+  app -- "reads, writes [SQL]" --> db
+  app -- "copies books in" --> books
+  pdfium -- "reads" --> books
+  app -- "reads secrets" --> keys
+  app -- "syncs" --> onedrive
+  app -- "asks" --> ai
 
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class reader,app,pdfium,db,books built
   class web,keys,onedrive,ai planned
-  style device fill:none,stroke:#8a867e
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+  classDef external fill:#999,stroke:#6b6b6b,color:#fff
+  classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-## Components
+Built: the app, the PDF engine, the database and the book folder.
 
-The code inside the app. Names are classes in `lib/`, except the planned ones, which have no code yet.
+## 3. Components: library and reading (C4 level 3)
 
-### Library and reading
+Names are classes in `lib/`. `ReaderScreen` knows only the `ReaderEngine` interface, so a second engine for EPUB needs no second screen.
 
 ```mermaid
 flowchart TB
-  subgraph ui["ui/"]
-    home["<b>LibraryHome</b><br/>opens the library, file dialogs,<br/>moves between screens"]
-    libscreen["<b>LibraryScreen</b><br/>list, filters, details, editing"]
-    readscreen["<b>ReaderScreen</b><br/>page, contents, find, footer"]
-    engine{{"<b>ReaderEngine</b><br/>[interface]"}}
-    pdf["<b>PdfReaderEngine</b><br/>pdfrx"]
-    epub["<b>EPUB engine</b><br/>foliate-js"]
+  subgraph app["App [Container: Flutter, Dart]"]
+    direction TB
+    home["LibraryHome<br/>[Component: ui/library]<br/><i>opens the library, file dialogs,<br/>moves between screens</i>"]:::component
+    libscreen["LibraryScreen<br/>[Component: ui/library]<br/><i>list, filters, details, editing</i>"]:::component
+    readscreen["ReaderScreen<br/>[Component: ui/reader]<br/><i>page, contents, find, footer</i>"]:::component
+    engine["ReaderEngine<br/>[Component: interface, ui/reader]<br/><i>what a screen needs from any book</i>"]:::component
+    pdf["PdfReaderEngine<br/>[Component: ui/reader/pdf]<br/><i>PDF</i>"]:::component
+    epub["EPUB engine<br/>[Component: foliate-js]<br/><i>EPUB, MOBI, AZW3</i>"]:::component
+    libctl["LibraryController<br/>[Component: features/library]<br/><i>books, import, search</i>"]:::component
+    session["ReadingSession<br/>[Component: features/reading]<br/><i>one opened book</i>"]:::component
+    bookrepo["BookRepository<br/>[Component: data]<br/><i>details, position, search</i>"]:::component
+    bookfiles["BookFiles<br/>[Component: data]<br/><i>checks, hashes and copies books,<br/>reads their metadata</i>"]:::component
+    database["LibraryDatabase<br/>[Component: data]<br/><i>migrations, transactions,<br/>search index, upload queue</i>"]:::component
   end
-  subgraph features["features/"]
-    libctl["<b>LibraryController</b><br/>books, import, search"]
-    session["<b>ReadingSession</b><br/>one opened book"]
-  end
-  subgraph data["data/"]
-    bookrepo["<b>BookRepository</b><br/>details, position, search"]
-    bookfiles["<b>BookFiles</b><br/>checks, hashes and copies books<br/>on another isolate"]
-    formats["<b>formats/</b><br/>reads PDF, EPUB and MOBI metadata"]
-    database["<b>LibraryDatabase</b><br/>migrations, transactions,<br/>search index, upload queue"]
-  end
+
+  pdfium["PDF engine<br/>[Container]"]:::container
+  db[("Library database<br/>[Container]")]:::container
+  books[("Book folder<br/>[Container]")]:::container
 
   home --> libscreen
   home --> readscreen
   home --> libctl
   readscreen --> session
   readscreen --> engine
-  pdf -->|implements| engine
-  epub -.->|implements| engine
-  libctl -->|creates| session
+  pdf -- "implements" --> engine
+  epub -- "implements" --> engine
+  libctl -- "creates" --> session
   libctl --> bookrepo
   libctl --> bookfiles
-  bookfiles --> formats
   bookrepo --> database
+  pdf --> pdfium
+  database -- "SQL" --> db
+  bookfiles -- "copies" --> books
 
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class home,libscreen,readscreen,engine,pdf,libctl,session,bookrepo,bookfiles,formats,database built
   class epub planned
-  style ui fill:none,stroke:#8a867e
-  style features fill:none,stroke:#8a867e
-  style data fill:none,stroke:#8a867e
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+  classDef external fill:#999,stroke:#6b6b6b,color:#fff
+  classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-`ReaderScreen` knows only the `ReaderEngine` interface, so a second engine for EPUB needs no second screen.
+## 4. Components: highlights, notes, sync and AI (C4 level 3)
 
-### Highlights, linked notes, sync and AI
+The planned components have no code yet, so their names may change.
+
+```mermaid
+flowchart TB
+  subgraph app["App [Container: Flutter, Dart]"]
+    direction TB
+    graphview["Graph of ideas<br/>[Component: ui]<br/><i>a second view of the notes</i>"]:::component
+    notesscreen["NotesScreen<br/>[Component: ui/notes]<br/><i>list, search, one note</i>"]:::component
+    readscreen["ReaderScreen<br/>[Component: ui/reader]"]:::component
+    notesctl["NotesController<br/>[Component: features/zettels]<br/><i>notes, links, suggestions</i>"]:::component
+    annctl["AnnotationsController<br/>[Component: features/annotations]<br/><i>one book's highlights, undo</i>"]:::component
+    llm["AI help<br/>[Component: features]<br/><i>shows what is sent</i>"]:::component
+    export["linked_notes_export<br/>[Component: features/export]<br/><i>Markdown files or a ZIP</i>"]:::component
+    zrepo["ZettelRepository<br/>[Component: data]<br/><i>notes and their edges</i>"]:::component
+    annrepo["AnnotationRepository<br/>[Component: data]<br/><i>highlights, tombstones</i>"]:::component
+    sync["Sync<br/>[Component: features]<br/><i>pull, merge, push</i>"]:::component
+    database["LibraryDatabase<br/>[Component: data]"]:::component
+    storage["StorageProvider<br/>[Component: interface, providers]"]:::component
+    llmprov["LlmProvider<br/>[Component: interface, providers]"]:::component
+  end
+
+  db[("Library database<br/>[Container]")]:::container
+  onedrive["OneDrive<br/>[External]"]:::external
+  ai["AI provider<br/>[External]"]:::external
+
+  graphview --> notesctl
+  notesscreen --> notesctl
+  readscreen --> notesctl
+  readscreen --> annctl
+  readscreen --> llm
+  notesctl --> export
+  notesctl --> zrepo
+  annctl --> annrepo
+  annrepo -- "removes citations of<br/>deleted highlights" --> zrepo
+  annrepo --> database
+  zrepo --> database
+  sync --> database
+  sync --> storage
+  llm --> llmprov
+  database -- "SQL" --> db
+  storage -- "HTTPS" --> onedrive
+  llmprov -- "HTTPS" --> ai
+
+  class graphview,llm,sync,storage,llmprov,onedrive,ai planned
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#000
+  classDef external fill:#999,stroke:#6b6b6b,color:#fff
+  classDef planned stroke-dasharray:5 4,stroke-width:2px
+```
+
+## 5. Logical view: layers and their dependencies
+
+Dependencies point one way: a layer uses only those below it.
 
 ```mermaid
 flowchart TB
   subgraph ui["ui/"]
-    readscreen["<b>ReaderScreen</b>"]
-    notesscreen["<b>NotesScreen</b><br/>list, search, one note"]
-    graphview["<b>Graph of ideas</b>"]
+    screens["library · reader · notes<br/>built"]
+    graphui["graph of ideas<br/>planned"]
+    design["design/<br/>colours, type, spacing<br/>built"]
   end
   subgraph features["features/"]
-    annctl["<b>AnnotationsController</b><br/>one book's highlights, undo"]
-    notesctl["<b>NotesController</b><br/>notes, links, suggestions"]
-    export["<b>linked_notes_export</b><br/>Markdown files or a ZIP"]
-    sync["<b>Sync</b><br/>pull, merge, push"]
-    llm["<b>AI help</b>"]
+    f1["library · reading · annotations<br/>zettels · export<br/>built"]
+    f2["sync · AI help<br/>planned"]
   end
   subgraph data["data/"]
-    annrepo["<b>AnnotationRepository</b>"]
-    zrepo["<b>ZettelRepository</b><br/>notes and their edges"]
-    database["<b>LibraryDatabase</b>"]
+    d1["repositories · database · book files<br/>the only place that changes the library<br/>built"]
   end
   subgraph providers["providers/"]
-    storage{{"<b>StorageProvider</b><br/>[interface]<br/>OneDrive first"}}
-    llmprov{{"<b>LlmProvider</b><br/>[interface]<br/>cloud or Ollama"}}
+    p1["StorageProvider · LlmProvider<br/>the only place that reaches a service<br/>planned"]
   end
-
-  readscreen -.-> annctl
-  readscreen -.-> notesctl
-  notesscreen -.-> notesctl
-  graphview -.-> notesctl
-  annctl -.-> annrepo
-  notesctl -.-> zrepo
-  notesctl -.-> export
-  annrepo -.->|removes citations of<br/>deleted highlights| zrepo
-  annrepo -.-> database
-  zrepo -.-> database
-  sync -.-> database
-  sync -.-> storage
-  readscreen -.-> llm
-  llm -.-> llmprov
-
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class readscreen,database built
-  class notesscreen,annctl,notesctl,export,annrepo,zrepo review
-  class graphview,sync,llm,storage,llmprov planned
-  style ui fill:none,stroke:#8a867e
-  style features fill:none,stroke:#8a867e
-  style data fill:none,stroke:#8a867e
-  style providers fill:none,stroke:#8a867e
-```
-
-## Logical view
-
-### Layers
-
-What each layer is responsible for. A layer uses only those below it.
-
-```mermaid
-flowchart TB
-  l1["<b>Screens</b> · ui/<br/>show and take input, look defined in design/tokens.dart"]
-  l2["<b>Features</b> · features/<br/>what the reader can do: library, reading, annotations, notes, export, sync, AI"]
-  l3["<b>Data</b> · data/<br/>the only place that changes the library: repositories, database, book files"]
-  l4["<b>Providers</b> · providers/<br/>the only place that reaches a service: storage, AI"]
-  l1 --> l2 --> l3 -.-> l4
-
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class l1,l2,l3 built
-  class l4 planned
+  screens --> design
+  graphui --> design
+  screens --> f1
+  graphui --> f1
+  screens --> f2
+  f1 --> d1
+  f2 --> d1
+  f2 --> p1
 ```
 
 Three rules hold everywhere:
@@ -243,62 +257,120 @@ Three rules hold everywhere:
 2. **One owner per fact.** A note owns its citations and links. The `edges` table and the search index are derived, never synced, and can be rebuilt.
 3. **Nothing waits for the network.** Changes are queued, and sync works through the queue later.
 
-### From reading to linked notes
+## 6. Logical view: from reading to linked notes
 
-How the library and the Zettelkasten form one system.
+How the library and the Zettelkasten form one system. A theme is an ordinary note with the tag `theme`, and the graph is drawn from the same links.
 
 ```mermaid
 flowchart LR
   subgraph lib["Library"]
-    book["<b>Book</b><br/>title, authors, tags, topics"]
+    book["Book<br/>title · authors · tags · topics<br/>built"]
   end
   subgraph read["Reader"]
-    mark["<b>Highlight</b><br/>a passage, with an optional note"]
-    ink["<b>Pen ink</b><br/>PDF only"]
+    mark["Highlight<br/>a passage, with an optional note<br/>built"]
+    ink["Pen ink<br/>PDF only<br/>built"]
   end
   subgraph zk["Zettelkasten"]
-    note["<b>Linked note</b><br/>one idea, in the reader's words"]
-    theme["<b>Theme</b><br/>a note tagged theme"]
-    edges[("<b>edges</b><br/>derived from the notes")]
-    graphview["<b>Graph of ideas</b><br/>a second view of the notes"]
+    note["Linked note<br/>one idea, in the reader's words<br/>built"]
+    theme["Theme<br/>a note tagged theme<br/>planned"]
+    edges[("edges<br/>derived from the notes<br/>built")]
+    graphview["Graph of ideas<br/>planned"]
   end
   subgraph out["Taken elsewhere"]
-    md["<b>Markdown files</b><br/>cited passages link<br/>back into the reader"]
-    pdfcopy["<b>PDF copy</b><br/>annotations drawn in"]
+    md["Markdown files<br/>with links back to the passages<br/>built"]
+    pdfcopy["PDF copy<br/>annotations drawn in<br/>planned"]
   end
 
-  book -.->|is marked with| mark
-  book -->|is drawn on with| ink
-  note -.->|cites| mark
-  note -.->|supports, contradicts, extends,<br/>example of, related| note
-  theme -.->|gathers| mark
-  note -.->|gives| edges
-  edges -.->|draws| graphview
-  theme -.->|is a| note
-  note -.->|export| md
+  book -- "is marked with" --> mark
+  book -- "is drawn on with" --> ink
+  note -- "cites" --> mark
+  note -- "supports, contradicts, extends,<br/>example of, related" --> note
+  theme -. "is a" .-> note
+  theme -. "gathers" .-> mark
+  note -- "gives" --> edges
+  edges -. "draws" .-> graphview
+  note -- "export" --> md
   mark -.-> pdfcopy
   ink -.-> pdfcopy
-
-  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
-  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
-  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
-  class book,ink built
-  class mark,note,edges,md review
-  class theme,graphview,pdfcopy planned
-  style lib fill:none,stroke:#8a867e
-  style read fill:none,stroke:#8a867e
-  style zk fill:none,stroke:#8a867e
-  style out fill:none,stroke:#8a867e
 ```
 
-## Main operations
+## 7. Logical view: data model
 
-### Import books
+The main tables. The numbered files in [docs/schema](schema/) are the source of truth. `EDGES` and the search index are derived and can be rebuilt. `BOOK_LOCAL` stays on the device.
+
+```mermaid
+erDiagram
+  BOOKS ||--o| BOOK_LOCAL : "on this device"
+  BOOKS ||--o{ ANNOTATIONS : "marked with"
+  ANNOTATIONS ||--o| INK : "drawn as"
+  ZETTELS ||--o{ EDGES : "gives"
+  ANNOTATIONS |o--o{ EDGES : "cited by"
+  ZETTELS |o--o{ EDGES : "linked by"
+
+  BOOKS {
+    text book_id PK "from the file's hash"
+    text sha256
+    text format "pdf, epub, mobi, azw3"
+    text title
+    text authors_json
+    text tags_json
+    text topics_json
+    text updated_hlc
+  }
+  BOOK_LOCAL {
+    text book_id PK, FK
+    text local_path "empty when not downloaded"
+    text position_json
+    int page_count
+  }
+  ANNOTATIONS {
+    text id PK
+    text book_id FK
+    text kind "highlight, note, ink"
+    text text
+    text note_md
+    text color
+    text anchor_json "place in the book"
+    text updated_hlc
+  }
+  INK {
+    text annotation_id PK, FK
+    blob payload "strokes, compressed as in the synced file"
+  }
+  ZETTELS {
+    text id PK
+    text title
+    text body_md
+    text tags_json
+    text sources_json "cited highlights"
+    text links_json "linked notes"
+    text updated_hlc
+  }
+  EDGES {
+    text src_id PK, FK "a note"
+    text dst_id PK "a highlight or a note"
+    text relation PK "cites, supports, extends..."
+  }
+  SYNC_OUTBOX {
+    int seq PK
+    text op_type "put, delete"
+    text logical_path
+    text not_before "time to undo"
+  }
+  TOMBSTONES {
+    text id PK "what was deleted"
+    text kind "book, annotation, zettel"
+    text deleted_hlc
+  }
+```
+
+## 8. Sequence: import books
 
 **Built.** The book's ID comes from its content, so the same file is the same book on every device.
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant H as LibraryHome
   participant C as LibraryController
@@ -329,12 +401,13 @@ sequenceDiagram
   H-->>R: what was added, known or refused
 ```
 
-### Open and read a book
+## 9. Sequence: open and read a book
 
 **Built** for PDF.
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant H as LibraryHome
   participant C as LibraryController
@@ -359,12 +432,13 @@ sequenceDiagram
   H->>C: refresh(book)
 ```
 
-### Highlight a passage and undo a deletion
+## 10. Sequence: highlight a passage and undo a deletion
 
-**In review:** [#10](https://github.com/aelena/scholion/pull/10), with the citations from [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant S as ReaderScreen
   participant E as ReaderEngine
@@ -393,12 +467,13 @@ sequenceDiagram
   end
 ```
 
-### Turn a highlight into a linked note
+## 11. Sequence: turn a highlight into a linked note
 
-**In review:** [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant S as ReaderScreen
   participant W as Note page
@@ -426,12 +501,13 @@ sequenceDiagram
   W-->>R: links, and the notes that link back
 ```
 
-### Export notes and come back by link
+## 12. Sequence: export notes and come back by link
 
-**In review:** [#12](https://github.com/aelena/scholion/pull/12).
+**Built.**
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant H as LibraryHome
   participant N as NotesController
@@ -455,12 +531,13 @@ sequenceDiagram
   end
 ```
 
-### Sync through OneDrive
+## 13. Sequence: sync through OneDrive
 
 **Planned:** Milestone 3. The full rules are in [section 6 of the specification](SPEC.md#6-sync).
 
 ```mermaid
 sequenceDiagram
+  autonumber
   participant D as SQLite
   participant S as Sync
   participant P as StorageProvider
@@ -491,12 +568,13 @@ sequenceDiagram
   end
 ```
 
-### Ask an AI
+## 14. Sequence: ask an AI
 
 **Planned:** Milestone 6. Nothing is sent unless the reader asks.
 
 ```mermaid
 sequenceDiagram
+  autonumber
   actor R as Reader
   participant S as ReaderScreen
   participant A as AI help
