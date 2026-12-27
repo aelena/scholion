@@ -34,6 +34,7 @@ class LibraryScreen extends StatefulWidget {
     required this.onRead,
     required this.countNotes,
     required this.onNotes,
+    required this.onMore,
     this.notice,
     this.syncStatus = '',
   });
@@ -56,6 +57,10 @@ class LibraryScreen extends StatefulWidget {
 
   /// Opens the notes that match a query, or all when it is empty.
   final ValueChanged<String> onNotes;
+
+  /// Offers to export or delete a book, and returns it as it is afterwards.
+  /// Null when it was deleted.
+  final Future<Book?> Function(Book book) onMore;
 
   /// A line about something under way, such as an import.
   final Widget? notice;
@@ -108,6 +113,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<Book?> _edit(Book book) =>
       showBookEditor(context, book: book, onSave: widget.onSave);
 
+  Future<Book> _read(Book book) async {
+    if (!book.needsImport) return widget.onRead(book);
+    widget.onImport();
+    return book;
+  }
+
   /// A phone has no room for details beside the list.
   Future<void> _openDetails(Book book) {
     var shown = book;
@@ -119,12 +130,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
           book: shown,
           isPhone: true,
           onRead: () async {
-            final read = await widget.onRead(shown);
+            final read = await _read(shown);
             if (context.mounted) setState(() => shown = read);
           },
           onEdit: () async {
             final edited = await _edit(shown);
             if (edited != null) setState(() => shown = edited);
+          },
+          onMore: () async {
+            final kept = await widget.onMore(shown);
+            if (!context.mounted) return;
+            if (kept == null) return Navigator.of(context).pop();
+            setState(() => shown = kept);
           },
         ),
       ),
@@ -295,8 +312,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         // Start each book at the top of its details.
                         key: ValueKey(selected.id),
                         book: selected,
-                        onRead: () => widget.onRead(selected),
+                        onRead: () => _read(selected),
                         onEdit: () => _edit(selected),
+                        onMore: () => widget.onMore(selected),
                       ),
                     ),
                   ),

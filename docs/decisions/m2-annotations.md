@@ -1,4 +1,4 @@
-# Milestone 2: highlights, notes and pen ink
+# Milestone 2: highlights, notes, pen ink, export and deleting books
 
 Points the spec and the design leave open. Each is easy to reverse. The synced file format is unchanged.
 
@@ -45,5 +45,22 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 - **The other end of the pen erases** whole strokes.
 - Ink of a newer version, or damaged ink, is kept and not drawn.
 - On scanned pages, which stay light in the dark theme, the lighter ink is pale.
+
+**Export**
+
+- **Highlights, notes and ink become ordinary PDF annotations in a copy**, written by the PDFium that the app already contains. Other programs can then show the notes and remove a highlight. Changing the page itself would have made that impossible.
+- **The copy has the light colours** in either theme, because the pages are light.
+- **A protected book stays protected.** Its password is asked again, because the app does not keep it.
+- **What cannot be placed is counted** and the user is told, such as ink from a newer version.
+- **Markdown** has a heading for each page, highlights as quotes and notes as they were written. Ink is only mentioned.
+- Checked by eye in Poppler, which shares no code with PDFium, on pages turned to all four sides and cropped. The hash of the source file is compared in a test.
+
+**Deleting books**
+
+- **`more` returns to a book's details**, with both exports and both ways to delete.
+- **Deleting everywhere leaves one tombstone for the book and one for each annotation.** With only the first, adding the same file again would bring back annotations that another device still has.
+- **There is no undo**, as in the spec. The confirmation says how many annotations are deleted.
+- **A file removed from this device before it was uploaded cannot come back from sync.** The confirmation says so, and the book then offers `import again`. Its upload keeps waiting in `sync_outbox`. Milestone 3 must skip an upload whose file is missing, not drop it.
+- The file is moved aside first, then the database changes, then the file is deleted. If the database refuses, the file goes back.
 
 **Date.** 2026-12-27

@@ -7,6 +7,7 @@ import 'book.dart';
 import 'book_text.dart';
 import 'library_database.dart';
 import 'reading_position.dart';
+import 'zettel_repository.dart';
 
 /// Reads and writes books. Every write updates the row, the search index and
 /// the sync outbox in one transaction.
@@ -23,13 +24,25 @@ class BookRepository {
 
   List<Book> all() {
     final marks = _marks();
-    return [for (final row in _db.select(_select)) _fromRow(row, marks)];
+    final waiting = _waiting();
+    return [
+      for (final row in _db.select(_select)) _fromRow(row, marks, waiting),
+    ];
   }
 
   Book? byId(String id) {
     final rows = _db.select('$_select WHERE b.book_id = ?', [id]);
-    return rows.isEmpty ? null : _fromRow(rows.first, _marks(id));
+    return rows.isEmpty ? null : _fromRow(rows.first, _marks(id), _waiting());
   }
+
+  /// The book files that still have to be uploaded.
+  Set<String> _waiting() => {
+    for (final row in _db.select(
+      "SELECT logical_path FROM sync_outbox WHERE op_type = 'put' "
+      "AND logical_path GLOB 'books/*/file.*'",
+    ))
+      row['logical_path'] as String,
+  };
 
   /// What is marked in each book, or only in the book [id].
   Map<String, _Marks> _marks([String? id]) {
@@ -54,6 +67,7 @@ class BookRepository {
     return {
       for (final row in _db.select(
         "SELECT book_id, count(*) FILTER (WHERE kind = 'highlight') AS marked, "
+        "count(*) FILTER (WHERE kind = 'ink') AS drawn, count(*) AS total, "
         'count(note_md) AS noted FROM annotations WHERE true $where '
         'GROUP BY book_id',
         only,
@@ -61,6 +75,8 @@ class BookRepository {
         row['book_id'] as String: (
           highlights: row['marked'] as int,
           notes: row['noted'] as int,
+          ink: row['drawn'] as int,
+          total: row['total'] as int,
           recent: recent[row['book_id']] ?? const [],
         ),
     };
@@ -98,6 +114,9 @@ class BookRepository {
         _database
           ..queueUpload(localPath, hlc)
           ..queueUpload('books/${book.id}/meta.json', hlc);
+        // Adding a deleted book again brings it back.
+        _db.execute('DELETE FROM tombstones WHERE id = ?', [book.id]);
+        if (_db.updatedRows > 0) _database.queueTombstones(hlc);
       });
 
   /// Records that a known book's file is now on this device. Nothing syncs,
@@ -109,6 +128,56 @@ class BookRepository {
         'DO UPDATE SET local_path = ?2, page_count = ?3',
         [id, localPath, pageCount],
       );
+
+  /// Records that a book's file is no longer on this device. Its details, its
+  /// place and everything marked in it stay. Nothing syncs.
+  void clearLocalFile(String id) => _db.execute(
+    'UPDATE book_local SET local_path = NULL WHERE book_id = ?',
+    [id],
+  );
+
+  /// Deletes a book and everything marked in it, here and, once synced, on all
+  /// devices. The user's own notes stay, without their citations of it.
+  void delete(String id) => _database.write((hlc) {
+    final book = _db.select('SELECT format FROM books WHERE book_id = ?', [
+      id,
+    ]).firstOrNull;
+    if (book == null) return;
+    final marks = _db.select(
+      'SELECT id, ink_ref FROM annotations WHERE book_id = ?',
+      [id],
+    );
+    final notes = ZettelRepository(_database);
+    for (final mark in marks) {
+      notes.unciteWithin(mark['id'] as String, hlc);
+    }
+    for (final (entity, type) in [
+      for (final mark in marks) (mark['id'] as String, 'annotation'),
+      (id, 'book'),
+    ]) {
+      _database.unindex(entityType: type, entityId: entity);
+      // One for each annotation too. Otherwise adding the book again would
+      // bring back what another device still has.
+      _db.execute(
+        'INSERT OR REPLACE INTO tombstones '
+        '(id, kind, book_id, device_id, deleted_hlc) VALUES (?, ?, ?, ?, ?)',
+        [entity, type, id, _database.deviceId, hlc],
+      );
+    }
+    // Takes annotations, ink and the place on this device along.
+    _db.execute('DELETE FROM books WHERE book_id = ?', [id]);
+    // Tombstones first, so that a deletion cut short still completes.
+    _database.queueTombstones(hlc);
+    for (final mark in marks) {
+      _database.queueDelete('annotations/$id/${mark['id']}.json', hlc);
+      if (mark['ink_ref'] case final String ink) {
+        _database.queueDelete(ink, hlc);
+      }
+    }
+    _database
+      ..queueDelete('books/$id/file.${book['format']}', hlc)
+      ..queueDelete('books/$id/meta.json', hlc);
+  });
 
   /// The place of a book's file relative to the library folder, or null when it
   /// is not on this device.
@@ -205,7 +274,11 @@ class BookRepository {
     return {for (final row in rows) row['book_id'] as String};
   }
 
-  static Book _fromRow(Row row, Map<String, _Marks> marks) {
+  static Book _fromRow(
+    Row row,
+    Map<String, _Marks> marks,
+    Set<String> waiting,
+  ) {
     final marked = marks[row['book_id']];
     List<String> list(String column) =>
         List<String>.from(jsonDecode(row[column] as String) as List);
@@ -222,11 +295,22 @@ class BookRepository {
       currentPage: ReadingPosition.tryParse(row['position_json'] as String?)
           ?.pageNumber,
       isOnDevice: row['local_path'] != null,
+      isUploaded: !waiting.contains(
+        'books/${row['book_id']}/file.${row['format']}',
+      ),
       highlightCount: marked?.highlights ?? 0,
       noteCount: marked?.notes ?? 0,
+      inkCount: marked?.ink ?? 0,
+      markCount: marked?.total ?? 0,
       recentMarks: marked?.recent ?? const [],
     );
   }
 }
 
-typedef _Marks = ({int highlights, int notes, List<Mark> recent});
+typedef _Marks = ({
+  int highlights,
+  int notes,
+  int ink,
+  int total,
+  List<Mark> recent,
+});

@@ -16,7 +16,7 @@ String countOf(int count, String singular) {
 extension BookWords on Book {
   /// Beside the title in the list. Empty for an unread book on this device.
   String get stateLabel {
-    if (!isOnDevice) return 'in OneDrive';
+    if (!isOnDevice) return needsImport ? 'file removed' : 'in OneDrive';
     if (isFinished) return 'finished';
     return currentPage == null ? '' : 'page $currentPage';
   }
@@ -31,18 +31,24 @@ extension BookWords on Book {
   /// Downloading waits for Milestone 3.
   bool get canRead => isOnDevice;
 
+  /// Its file was removed before it was ever uploaded.
+  bool get needsImport => !isOnDevice && !isUploaded;
+
   /// What pressing the main action would do.
   String get openLabel {
-    if (!isOnDevice) return 'download';
+    if (!isOnDevice) return needsImport ? 'import again' : 'download';
     if (isFinished) return 'reread';
     return currentPage == null ? 'read' : 'continue';
   }
 
   String get marksLabel {
-    if (highlightCount == 0 && noteCount == 0) return 'Nothing marked yet.';
+    if (highlightCount + noteCount + inkCount == 0) {
+      return 'Nothing marked yet.';
+    }
     return [
       if (highlightCount > 0) countOf(highlightCount, 'highlight'),
       if (noteCount > 0) countOf(noteCount, 'note'),
+      if (inkCount > 0) countOf(inkCount, 'pen note'),
     ].join(', ');
   }
 }
