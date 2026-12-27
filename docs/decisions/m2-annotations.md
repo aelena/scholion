@@ -39,8 +39,13 @@ Points the spec and the design leave open. Each is easy to reverse. The synced f
 - **Strokes on one page with pauses under 2 seconds are one annotation**, up to 4000 points. A word or a sketch is then one entry in the list, and one small file to sync.
 - **The strokes lie in their own table** (`docs/schema/003_ink.sql`), as the compressed file that sync uploads. Lists of annotations stay small.
 - **The anchor of ink has `rects` with one box around it**, and no `char_start`, `text` or `quote`. The spec does not say what it holds.
-- **`width` is 0.003 of the page width**, and pressure makes a line from about a third of that to two and a half times as wide. This follows the pen trial.
-- **The word `pen`** in the header, or `Ctrl+P`, takes the pen out. `Esc` puts it away. There is one pen and one colour, which is lighter in the dark theme.
+- **`width` is 0.003 of the page width** unless another is chosen, and pressure makes a line from about a third of that to two and a half times as wide. This follows the pen trial.
+- **The word `pen`** in the header, or `Ctrl+P`, takes the pen out. `Esc` puts it away.
+- **Five pen colours and a slider for the width** stand in the footer while the pen is out: `ink`, `slate`, `sage`, `ochre` and `rose`, each lighter in the dark theme. The file already had a colour and a width for each stroke, so its form is unchanged. A colour that this version does not know is drawn as `ink` and keeps its name.
+- **The width goes from 0.001 to 0.012 of the page width.** Each step on the slider multiplies it, because thin pens differ most. The arrow keys work too.
+- **The pen stays as it was left**, in `local_state`, so on this device only.
+- **Pressed ink can take another colour**, all of its strokes in one step of undo. Its width stays.
+- On a phone, the pen's row takes the place of the page number. A window below 1,000 dp has no words for the zoom beside it.
 - **While the pen is out**, the pen and the left mouse button draw and a finger scrolls. A touch while the pen writes, or within half a second after it was seen, counts as the palm and does nothing.
 - **The other end of the pen erases** whole strokes.
 - Ink of a newer version, or damaged ink, is kept and not drawn.

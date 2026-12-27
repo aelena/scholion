@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../../data/book.dart';
+import '../../data/ink.dart';
 import '../../data/reading_position.dart';
 import '../annotations/annotations_controller.dart';
 import '../zettels/notes_controller.dart';
@@ -16,6 +19,8 @@ class ReadingSession {
     required this.notes,
     required this.onMoved,
     this.annotationId,
+    this.pen = const Pen(),
+    this.onPen,
   });
 
   final Book book;
@@ -29,6 +34,10 @@ class ReadingSession {
 
   /// The highlight to show first, instead of [start].
   final String? annotationId;
+
+  /// The pen as it was left, and where to keep what changes about it.
+  final Pen pen;
+  final ValueChanged<Pen>? onPen;
 
   /// Null when the book has not been read on this device.
   final ReadingPosition? start;

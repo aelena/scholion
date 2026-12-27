@@ -8,6 +8,7 @@ import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_repository.dart';
+import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/data/reading_position.dart';
 import 'package:scholion/data/zettel_repository.dart';
@@ -34,6 +35,9 @@ class ReaderRobot {
   /// What is marked. It lasts for the whole test, like a real library.
   late AnnotationsController annotations;
   late NotesController notes;
+
+  /// The pen as it was kept last.
+  Pen? keptPen;
 
   /// Every linked note it asked to open.
   final openedNotes = <String>[];
@@ -63,6 +67,7 @@ class ReaderRobot {
     bool waits = true,
     String? annotationId,
     String? noteId,
+    Pen pen = const Pen(),
   }) async {
     tester.view
       ..devicePixelRatio = pixelRatio
@@ -88,6 +93,8 @@ class ReaderRobot {
             annotationId: annotationId,
             start: start,
             onMoved: kept.add,
+            pen: pen,
+            onPen: (pen) => keptPen = pen,
           ),
           noteId: noteId,
           onOpenAddress: opened.add,

@@ -4,19 +4,52 @@ import 'dart:ui';
 
 import '../../data/ink.dart';
 import '../../data/ink_line.dart';
+import '../../design/tokens.dart';
 
-/// Turns strokes into triangles once, so that a page full of writing is drawn
+/// Strokes turned into triangles once, so that a page full of writing is drawn
 /// with a few calls at any zoom: see docs/decisions/m0-pdf.md.
 ///
-/// Everything is in page widths, and [aspect] is the height of the page in
-/// widths, both before the page is rotated. Null when there is nothing.
-Vertices? inkMesh(Iterable<InkStroke> strokes, double aspect) {
-  final out = <double>[];
-  for (final stroke in strokes) {
-    _addStroke(out, stroke, aspect);
+/// Everything is in page widths, and the aspect is the height of the page in
+/// widths, both before the page is rotated.
+class InkMesh {
+  InkMesh(Iterable<InkStroke> strokes, double aspect) {
+    PenColor? color;
+    var out = <double>[];
+    void end() {
+      if (out.isEmpty) return;
+      _parts.add((
+        color!,
+        Vertices.raw(VertexMode.triangles, Float32List.fromList(out)),
+      ));
+      out = [];
+    }
+
+    // In the order they were drawn, so that later ink lies above.
+    for (final stroke in strokes) {
+      if (stroke.penColor != color) end();
+      color = stroke.penColor;
+      _addStroke(out, stroke, aspect);
+    }
+    end();
   }
-  if (out.isEmpty) return null;
-  return Vertices.raw(VertexMode.triangles, Float32List.fromList(out));
+
+  final _parts = <(PenColor, Vertices)>[];
+
+  void paint(Canvas canvas, PenColors colors) {
+    for (final (color, mesh) in _parts) {
+      canvas.drawVertices(
+        mesh,
+        BlendMode.dst,
+        Paint()..color = colors.of(color),
+      );
+    }
+  }
+
+  void dispose() {
+    for (final (_, mesh) in _parts) {
+      mesh.dispose();
+    }
+  }
 }
 
 void _addStroke(List<double> out, InkStroke stroke, double aspect) {
@@ -25,22 +58,38 @@ void _addStroke(List<double> out, InkStroke stroke, double aspect) {
   _addDisc(out, line.first);
   if (line.length == 1) return;
   _addDisc(out, line.last);
-  Offset? direction;
+  Offset along(int i) {
+    final way = line[i].$1 - line[i - 1].$1;
+    return way / way.distance;
+  }
+
+  Offset across(Offset direction) => Offset(-direction.dy, direction.dx);
+  var direction = along(1);
+  var start = across(direction);
   for (var i = 1; i < line.length; i++) {
     final (a, ra) = line[i - 1];
     final (b, rb) = line[i];
-    final along = (b - a) / (b - a).distance;
-    // Without this a gap would open on the outside of a bend.
-    if (direction != null &&
-        direction.dx * along.dx + direction.dy * along.dy < 0.97) {
-      _addDisc(out, line[i - 1]);
+    final next = i + 1 < line.length ? along(i + 1) : direction;
+    final isBend =
+        direction.dx * next.dx + direction.dy * next.dy < _straightEnough;
+    // Neighbours share their corners, or a gap would open on the outside of
+    // every turn of a thick line. A sharp one is rounded instead.
+    var end = across(direction);
+    if (isBend) {
+      _addDisc(out, line[i]);
+    } else {
+      final middle = direction + next;
+      end = across(middle / middle.distance);
     }
-    direction = along;
-    final side = Offset(-along.dy, along.dx);
-    _addTriangle(out, a + side * ra, a - side * ra, b + side * rb);
-    _addTriangle(out, a - side * ra, b - side * rb, b + side * rb);
+    _addTriangle(out, a + start * ra, a - start * ra, b + end * rb);
+    _addTriangle(out, a - start * ra, b - end * rb, b + end * rb);
+    direction = next;
+    start = isBend ? across(next) : end;
   }
 }
+
+/// The cosine of the turn from which a corner is rounded.
+const _straightEnough = 0.97;
 
 void _addTriangle(List<double> out, Offset a, Offset b, Offset c) => out
   ..add(a.dx)
@@ -50,12 +99,12 @@ void _addTriangle(List<double> out, Offset a, Offset b, Offset c) => out
   ..add(c.dx)
   ..add(c.dy);
 
-const _corners = 10;
-
 void _addDisc(List<double> out, (Offset, double) at) {
+  // A thick end would show the corners of a small number.
+  final corners = at.$2 < InkStroke.normalWidth ? 10 : 24;
   Offset corner(int i) =>
-      at.$1 + Offset.fromDirection(2 * math.pi * i / _corners, at.$2);
-  for (var i = 0; i < _corners; i++) {
+      at.$1 + Offset.fromDirection(2 * math.pi * i / corners, at.$2);
+  for (var i = 0; i < corners; i++) {
     _addTriangle(out, at.$1, corner(i), corner(i + 1));
   }
 }
