@@ -29,7 +29,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test
       - if: failure()
@@ -71,7 +71,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       # File names, locks and SQLite behave differently here than on Linux.
-      - run: flutter test test/data test/features
+      - run: flutter test test/data test/features test/reader/reader_screen_test.dart
+      # The running app: import a PDF, read it, leave and come back.
+      - run: flutter test integration_test -d windows
       - run: flutter build windows --release
       - name: Add the Visual C++ runtime, which a PC may lack
         shell: bash

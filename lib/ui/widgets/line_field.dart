@@ -14,6 +14,8 @@ class LineField extends StatefulWidget {
     this.onSubmitted,
     this.keyboardType,
     this.isMultiline = false,
+    this.isSecret = false,
+    this.focusNode,
     this.autofocus = false,
   });
 
@@ -31,6 +33,12 @@ class LineField extends StatefulWidget {
   final VoidCallback? onSubmitted;
   final TextInputType? keyboardType;
   final bool isMultiline;
+
+  /// Shows dots instead of the letters.
+  final bool isSecret;
+
+  /// For a parent that moves the focus here.
+  final FocusNode? focusNode;
   final bool autofocus;
 
   @override
@@ -38,11 +46,12 @@ class LineField extends StatefulWidget {
 }
 
 class _LineFieldState extends State<LineField> {
-  final _focus = FocusNode();
+  late final _ownFocus = FocusNode();
+  FocusNode get _focus => widget.focusNode ?? _ownFocus;
 
   @override
   void dispose() {
-    _focus.dispose();
+    if (widget.focusNode == null) _ownFocus.dispose();
     super.dispose();
   }
 
@@ -75,6 +84,7 @@ class _LineFieldState extends State<LineField> {
           autofocus: widget.autofocus,
           onChanged: widget.onChanged,
           onSubmitted: (_) => widget.onSubmitted?.call(),
+          obscureText: widget.isSecret,
           keyboardType: widget.isMultiline
               ? TextInputType.multiline
               : widget.keyboardType,

@@ -9,41 +9,47 @@ Future<T?> showPage<T>(
   BuildContext context, {
   required String label,
   required WidgetBuilder builder,
-}) {
-  final fade = Motion.fadeOf(context);
-  return Navigator.of(context).push(
-    PageRouteBuilder<T>(
-      transitionDuration: fade,
-      reverseTransitionDuration: fade,
-      transitionsBuilder: _fade,
-      pageBuilder: (context, _, _) => Scaffold(
-        body: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(
-            Space.l,
-            LibraryMetrics.phoneTop,
-            Space.l,
-            LibraryMetrics.phoneBottom,
-          ),
-          child: Semantics(
-            container: true,
-            explicitChildNodes: true,
-            namesRoute: true,
-            label: label,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: Builder(builder: builder)),
-                WordButton(
-                  'close',
-                  onPressed: Navigator.of(context).pop,
-                  minHeight: Targets.action,
-                ),
-              ],
-            ),
+}) => Navigator.of(context).push(
+  fadeRoute(
+    context,
+    (context) => Scaffold(
+      body: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(
+          Space.l,
+          LibraryMetrics.phoneTop,
+          Space.l,
+          LibraryMetrics.phoneBottom,
+        ),
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          namesRoute: true,
+          label: label,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Builder(builder: builder)),
+              WordButton(
+                'close',
+                onPressed: Navigator.of(context).pop,
+                minHeight: Targets.action,
+              ),
+            ],
           ),
         ),
       ),
     ),
+  ),
+);
+
+/// A screen that fades in and out.
+Route<T> fadeRoute<T>(BuildContext context, WidgetBuilder builder) {
+  final fade = Motion.fadeOf(context);
+  return PageRouteBuilder<T>(
+    transitionDuration: fade,
+    reverseTransitionDuration: fade,
+    transitionsBuilder: _fade,
+    pageBuilder: (context, _, _) => builder(context),
   );
 }
 
