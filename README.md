@@ -33,6 +33,80 @@ Scholion is in early development and is not ready for everyday use. There are no
 
 The full scope, including what is left out of the first version, is in the [specification](docs/SPEC.md).
 
+## Architecture
+
+Everything runs and is kept on your device. The app is built in layers, each using only those below it.
+
+```mermaid
+flowchart TB
+  reader(["<b>You</b>"])
+
+  subgraph app["Scholion Reader, on your device"]
+    subgraph ui["Screens"]
+      libui["<b>Library</b>"]
+      epubui["<b>Reader</b><br/>EPUB, MOBI, AZW3"]
+      readui["<b>Reader</b><br/>PDF"]
+      notesui["<b>Linked notes</b>"]
+      graphui["<b>Graph of ideas</b>"]
+    end
+    subgraph features["Features"]
+      books["<b>Books</b><br/>import, search, resume"]
+      marks["<b>Highlights</b><br/>notes, undo"]
+      zettels["<b>Zettelkasten</b><br/>links, backlinks, export"]
+      sync["<b>Sync</b>"]
+      ai["<b>AI help</b>"]
+    end
+    subgraph data["Data"]
+      repos["<b>Repositories</b><br/>one transaction per change"]
+      db[("<b>SQLite</b><br/>library, search,<br/>upload queue")]
+      files[("<b>Book files</b><br/>copies, never changed")]
+    end
+  end
+
+  subgraph outside["Outside the app, all optional"]
+    md["<b>Other notes apps</b><br/>Markdown"]
+    onedrive["<b>Your OneDrive</b>"]
+    llm["<b>Your AI provider</b><br/>or local Ollama"]
+  end
+
+  reader --> ui
+  libui --> books
+  epubui -.-> books
+  readui --> books
+  readui -.-> marks
+  readui -.-> ai
+  notesui -.-> zettels
+  graphui -.-> zettels
+  books --> repos
+  marks -.-> repos
+  zettels -.-> repos
+  sync -.-> repos
+  repos --> db
+  books --> files
+  sync -.-> onedrive
+  ai -.-> llm
+  zettels -.-> md
+  db ~~~ md
+  db ~~~ onedrive
+  db ~~~ llm
+
+  classDef built fill:#f7f6f3,stroke:#1c1b19,color:#1c1b19
+  classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
+  classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
+  class reader,libui,readui,books,repos,db,files built
+  class notesui,marks,zettels,md review
+  class epubui,graphui,sync,ai,onedrive,llm planned
+  style app fill:none,stroke:#8a867e
+  style ui fill:none,stroke:#8a867e
+  style features fill:none,stroke:#8a867e
+  style data fill:none,stroke:#8a867e
+  style outside fill:none,stroke:#8a867e
+```
+
+*Light boxes with a solid border are built. Yellow boxes are written and in review. Grey boxes with a dashed border are planned.*
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view, and the main operations step by step.
+
 ## Try a development build
 
 Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/workflows/ci.yml?query=branch%3Amain) keeps its builds under **Artifacts** for a limited time. You need to be signed in to GitHub to download them.
@@ -67,6 +141,7 @@ flutter build ios --release --no-codesign  # on macOS
 | Document | Contents |
 |---|---|
 | [Specification](docs/SPEC.md) | What the app does, its data model and sync rules |
+| [Architecture](docs/ARCHITECTURE.md) | Diagrams of the parts and how they work together |
 | [Design](docs/DESIGN.md) | How every screen looks |
 | [Milestones](docs/MILESTONES.md) | Build order and acceptance checks |
 | [Decisions](docs/decisions/) | Choices made along the way, and why |
