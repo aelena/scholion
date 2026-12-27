@@ -22,8 +22,8 @@ import 'filter_words.dart';
 ///   behind a word;
 /// - phone: the list alone, with a row of words at the bottom.
 ///
-/// Opening a book waits for the reader, and `notes` for Milestone 4. Until then
-/// those words are drawn but announced as unavailable.
+/// Opening a book waits for the reader, `more` for Milestone 2 and `notes` for
+/// Milestone 4. Until then those words are drawn but announced as unavailable.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
