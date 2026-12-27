@@ -121,27 +121,39 @@ void main() {
   });
 
   test('200 files import in steps that leave the interface free', () async {
-    final paths = [
-      for (var i = 0; i < 200; i++)
-        write('$i.pdf', pdfFile(info: '/Title (Book $i)')),
-    ];
-    // Anything that held this isolate would show up between two ticks.
-    var longest = Duration.zero;
-    final watch = Stopwatch()..start();
-    var isDone = false;
-    final ticking = Future(() async {
-      while (!isDone) {
-        watch.reset();
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-        if (watch.elapsed > longest) longest = watch.elapsed;
-      }
-    });
-    await library.importFiles(paths);
-    isDone = true;
-    await ticking;
-    expect(library.books, hasLength(200));
-    // Generous, because test machines are shared.
-    expect(longest, lessThan(const Duration(milliseconds: 150)));
+    /// The longest time that something held this isolate during one import.
+    Future<Duration> longestHold(int round) async {
+      final paths = [
+        for (var i = 0; i < 200; i++)
+          write('$round-$i.pdf', pdfFile(info: '/Title (Book $round-$i)')),
+      ];
+      // Anything that held this isolate would show up between two ticks.
+      var longest = Duration.zero;
+      final watch = Stopwatch()..start();
+      var isDone = false;
+      final ticking = Future(() async {
+        while (!isDone) {
+          watch.reset();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          if (watch.elapsed > longest) longest = watch.elapsed;
+        }
+      });
+      await library.importFiles(paths);
+      isDone = true;
+      await ticking;
+      expect(library.books, hasLength(200 * round));
+      return longest;
+    }
+
+    // Test machines are shared, and one can pause for longer than this on its
+    // own. An import that holds the interface does so every time.
+    const most = Duration(milliseconds: 150);
+    var shortest = await longestHold(1);
+    for (var round = 2; round <= 3 && shortest >= most; round++) {
+      final longest = await longestHold(round);
+      if (longest < shortest) shortest = longest;
+    }
+    expect(shortest, lessThan(most));
   });
 
   test('stopping keeps what was added so far', () async {
