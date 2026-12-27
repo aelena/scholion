@@ -27,6 +27,7 @@ class NotePage extends StatefulWidget {
     required this.onDeleted,
     this.onCreated,
     this.isNarrow = false,
+    this.startsWriting = false,
   });
 
   final NotesController notes;
@@ -41,6 +42,9 @@ class NotePage extends StatefulWidget {
 
   /// Draws the title smaller.
   final bool isNarrow;
+
+  /// Goes on writing at the end of the text at once.
+  final bool startsWriting;
 
   @override
   State<NotePage> createState() => _NotePageState();
@@ -57,7 +61,8 @@ class _NotePageState extends State<NotePage> {
   /// A note that was just made, by itself or from a highlight, waits for words.
   late bool _isWriting = switch (_note) {
     null => true,
-    final note => note.isAutoCreated && note.body.isEmpty,
+    final note =>
+      widget.startsWriting || note.isAutoCreated && note.body.isEmpty,
   };
   LinkNames? _names;
   int? _caret;
@@ -184,6 +189,9 @@ class _NotePageState extends State<NotePage> {
               names: _names!,
               caret: _caret,
               focusNode: _textFocus,
+              minLines: widget.isNarrow
+                  ? NoteMetrics.emptyLines
+                  : NoteMetrics.notepadLines,
               suggest: (query) => _notes.suggest(query, except: _id),
               hasTitle: _notes.hasTitle,
               onNewNote: (title) => _notes.add(title: title)?.id,
@@ -336,7 +344,7 @@ class _NotePageState extends State<NotePage> {
               child: Text(
                 // Ink has no words to show.
                 passage.text.isEmpty ? 'pen note' : passage.text,
-                maxLines: 1,
+                maxLines: ReaderMetrics.quoteLines,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.bodyItalic.copyWith(
                   color: isHovered ? colors.accent : colors.ink,

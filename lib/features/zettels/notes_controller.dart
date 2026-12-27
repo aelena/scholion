@@ -111,6 +111,15 @@ class NotesController extends ChangeNotifier {
     ),
   );
 
+  /// The note that was made from [mark], where longer thoughts on it are. The
+  /// oldest one, or null when there is none.
+  String? notepadOf(Annotation mark) {
+    for (final note in citing(mark.bookId)[mark.id] ?? const []) {
+      if (byId(note.id)?.sources.first.annotationId == mark.id) return note.id;
+    }
+    return null;
+  }
+
   static String _firstWords(String text) {
     const most = 8;
     final words = text.trim().split(RegExp(r'\s+'));

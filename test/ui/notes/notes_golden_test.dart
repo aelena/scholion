@@ -29,6 +29,27 @@ void main() {
       await matches('note_writing_$theme');
     }, variant: onWindows);
 
+    testWidgets('Markdown while it is written, $theme', (tester) async {
+      final it = NotesRobot(tester);
+      await it.fill();
+      await it.show(brightness: brightness, pixelRatio: 2, openId: it.critic);
+      await it.press('edit');
+      await tester.enterText(
+        it.body,
+        '# On judgment\n'
+        'To weigh is **not** to *waver*, and `both` may be ~~wrong~~ right.\n'
+        '\n'
+        '> Some books are to be tasted.\n'
+        '\n'
+        '- See [[Attention is a choice]]\n'
+        '- and [the essay](https://example.org/studies)\n'
+        '\n'
+        '### The line with the *caret* shows its marks',
+      );
+      await tester.pumpAndSettle();
+      await matches('note_markdown_$theme');
+    }, variant: onWindows);
+
     testWidgets('phone, $theme', (tester) async {
       final it = NotesRobot(tester);
       await it.fill();

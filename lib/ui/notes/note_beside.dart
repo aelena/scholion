@@ -18,6 +18,9 @@ class NoteBeside extends StatefulWidget {
     required this.onOpenPassage,
     required this.onOpenAddress,
     required this.onClose,
+    required this.isLarge,
+    required this.onResize,
+    this.startsWriting = false,
   });
 
   final NotesController notes;
@@ -28,6 +31,13 @@ class NoteBeside extends StatefulWidget {
   final ValueChanged<Uri> onOpenAddress;
   final VoidCallback onClose;
 
+  /// Whether it fills the window, over the page.
+  final bool isLarge;
+  final VoidCallback onResize;
+
+  /// Goes on writing in the first note at once.
+  final bool startsWriting;
+
   @override
   State<NoteBeside> createState() => _NoteBesideState();
 }
@@ -36,6 +46,9 @@ class _NoteBesideState extends State<NoteBeside> {
   /// The current note last. Empty for a moment after the only one is deleted.
   late final _path = [widget.id];
   String? _deleted;
+
+  /// Nothing else was opened from it yet.
+  bool _isUntouched = true;
   Timer? _rest;
 
   @override
@@ -44,7 +57,10 @@ class _NoteBesideState extends State<NoteBeside> {
     super.dispose();
   }
 
-  void _open(String id) => setState(() => _path.add(id));
+  void _open(String id) => setState(() {
+    _isUntouched = false;
+    _path.add(id);
+  });
 
   void _onDeleted() {
     final id = _path.last;
@@ -99,14 +115,22 @@ class _NoteBesideState extends State<NoteBeside> {
                         top: Space.m,
                         bottom: Space.l,
                       ),
-                      child: NotePage(
-                        notes: widget.notes,
-                        id: id,
-                        onOpenNote: _open,
-                        onOpenPassage: (passage) =>
-                            widget.onOpenPassage(passage, id),
-                        onOpenAddress: widget.onOpenAddress,
-                        onDeleted: _onDeleted,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: NoteMetrics.columnWidth,
+                          ),
+                          child: NotePage(
+                            notes: widget.notes,
+                            startsWriting: widget.startsWriting && _isUntouched,
+                            id: id,
+                            onOpenNote: _open,
+                            onOpenPassage: (passage) =>
+                                widget.onOpenPassage(passage, id),
+                            onOpenAddress: widget.onOpenAddress,
+                            onDeleted: _onDeleted,
+                          ),
+                        ),
                       ),
                     ),
             ),
@@ -115,6 +139,10 @@ class _NoteBesideState extends State<NoteBeside> {
               spacing: LibraryMetrics.actionGap,
               children: [
                 word('close note', widget.onClose),
+                word(
+                  widget.isLarge ? 'beside the book' : 'fill the window',
+                  widget.onResize,
+                ),
                 if (_path.length > 1)
                   word('back', () => setState(_path.removeLast)),
                 if (_deleted != null && widget.notes.deleted != null) ...[

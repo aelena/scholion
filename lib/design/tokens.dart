@@ -258,6 +258,9 @@ abstract final class AppType {
     letterSpacing: 0,
     leadingDistribution: TextLeadingDistribution.even,
   );
+
+  /// Markup that has to stay in a text but is not to be seen.
+  static const hiddenMark = TextStyle(fontSize: 0.01, letterSpacing: 0);
   static const body = TextStyle(
     fontFamily: _text,
     fontSize: 17,
@@ -445,6 +448,12 @@ abstract final class NoteMetrics {
 
   /// Room to write in, before anything is written.
   static const int emptyLines = 3;
+
+  /// The same in a notepad.
+  static const int notepadLines = 12;
+
+  /// Between the words that format a text.
+  static const double formatGap = 16;
 
   /// The list of notes that a link can go to.
   static const double suggestionsWidth = 320;
