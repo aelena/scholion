@@ -17,6 +17,11 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accent,
     required this.wash,
     required this.selection,
+    required this.dim,
+    required this.link,
+    required this.pageSelection,
+    required this.found,
+    required this.foundCurrent,
   });
 
   final Color paper;
@@ -37,6 +42,20 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Behind selected text.
   final Color selection;
 
+  /// Laid over the page behind a dialog.
+  final Color dim;
+
+  /// Laid over a link in a book while the mouse is on it.
+  final Color link;
+
+  /// Laid over selected text on a page, which [selection] would cover.
+  final Color pageSelection;
+
+  /// Behind the words that a search in a book found. Blended with the page, so
+  /// the words stay as dark, or as light, as they were.
+  final Color found;
+  final Color foundCurrent;
+
   static const light = AppColors(
     paper: Color(0xFFF7F6F3),
     ink: Color(0xFF1C1B19),
@@ -47,6 +66,11 @@ class AppColors extends ThemeExtension<AppColors> {
     accent: Color(0xFF8A4B2F),
     wash: Color(0xFFECD9A3),
     selection: Color(0xFFEAD2C5),
+    dim: Color(0x661C1B19),
+    link: Color(0x268A4B2F),
+    pageSelection: Color(0x408A4B2F),
+    found: Color(0xFFE3C77A),
+    foundCurrent: Color(0xFFDCB3AA),
   );
 
   static const dark = AppColors(
@@ -59,6 +83,11 @@ class AppColors extends ThemeExtension<AppColors> {
     accent: Color(0xFFD09A78),
     wash: Color(0xFF5E4C20),
     selection: Color(0xFF5A3A2B),
+    dim: Color(0x990D0C0B),
+    link: Color(0x33D09A78),
+    pageSelection: Color(0x4DD09A78),
+    found: Color(0xFF6B5522),
+    foundCurrent: Color(0xFF633F38),
   );
 
   static AppColors of(BuildContext context) =>
@@ -81,6 +110,11 @@ class AppColors extends ThemeExtension<AppColors> {
       accent: mix(accent, other.accent),
       wash: mix(wash, other.wash),
       selection: mix(selection, other.selection),
+      dim: mix(dim, other.dim),
+      link: mix(link, other.link),
+      pageSelection: mix(pageSelection, other.pageSelection),
+      found: mix(found, other.found),
+      foundCurrent: mix(foundCurrent, other.foundCurrent),
     );
   }
 }
@@ -219,6 +253,41 @@ abstract final class LibraryMetrics {
   static const double phoneRowGap = 2;
 
   static const double focusOffset = 4;
+
+  static const double dialogWidth = 480;
+
+  /// How many words a group of filters shows before `more`.
+  static const int filterWords = 12;
+}
+
+/// Measurements of the reader, from the approved reader screens.
+abstract final class ReaderMetrics {
+  /// The widest a page is drawn before the reader zooms in.
+  static const double pageWidth = 780;
+
+  /// Kept clear above and below the pages, for the words that come and go.
+  static double get headerHeight => Targets.action + 2 * headerPadding;
+  static const double footerHeight = 72;
+  static const double headerPadding = 16;
+  static const double footerGap = 10;
+  static const double pageGap = 24;
+
+  static const double contentsWidth = 320;
+  static const double contentsIndent = 16;
+
+  /// Room for the word that opens the entries below one.
+  static const double contentsMark = 24;
+
+  /// The scroll bar is drawn thin, and can be grabbed over a wider strip.
+  static const double scrollBarWidth = 6;
+  static const double scrollBarWidthActive = 10;
+  static const double scrollBarMargin = 4;
+  static const double scrollBarMinLength = 48;
+  static const double _scrollBarGrab = 24;
+  static double get scrollBarGrab =>
+      Targets._isTouch ? Targets._touch : _scrollBarGrab;
+
+  static const double findWidth = 280;
 }
 
 /// Heights of anything that can be pressed.
@@ -242,6 +311,12 @@ abstract final class Targets {
 
 abstract final class Motion {
   static const fade = Duration(milliseconds: 200);
+
+  /// How long the reader's words stay after the last movement.
+  static const readerRest = Duration(seconds: 3);
+
+  /// How long the reader waits before it keeps the place it moved to.
+  static const saveRest = Duration(seconds: 1);
 
   /// [fade], or nothing when the system asks for reduced motion.
   static Duration fadeOf(BuildContext context) =>

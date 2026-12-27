@@ -1,4 +1,5 @@
-import 'book.dart';
+import '../../data/book.dart';
+import 'sort_key.dart';
 
 /// One choice in the column of words beside the library.
 sealed class LibraryFilter {
@@ -28,25 +29,61 @@ enum ShelfFilter implements LibraryFilter {
   };
 }
 
-class TopicFilter extends LibraryFilter {
-  const TopicFilter(this.label);
+/// The kinds of detail a book can be filtered by, in the order shown.
+enum FilterKind {
+  topic('topics'),
+  tag('tags'),
+  format('formats'),
+  author('authors');
+
+  const FilterKind(this.heading);
+
+  final String heading;
+
+  List<String> _valuesOf(Book book) => switch (this) {
+    topic => book.topics,
+    tag => book.tags,
+    format => [book.format.name],
+    author => book.authors,
+  };
+}
+
+class DetailFilter extends LibraryFilter {
+  const DetailFilter(this.kind, this.label);
+
+  final FilterKind kind;
 
   @override
   final String label;
 
   @override
-  bool matches(Book book) => book.topics.contains(label);
+  bool matches(Book book) => kind._valuesOf(book).contains(label);
 
   @override
   bool operator ==(Object other) =>
-      other is TopicFilter && other.label == label;
+      other is DetailFilter && other.kind == kind && other.label == label;
 
   @override
-  int get hashCode => label.hashCode;
+  int get hashCode => Object.hash(kind, label);
 }
 
-/// Every topic in [books], alphabetically.
-List<TopicFilter> topicsOf(Iterable<Book> books) {
-  final names = {for (final book in books) ...book.topics}.toList()..sort();
-  return [for (final name in names) TopicFilter(name)];
+/// Every value found in [books], alphabetically, for each kind that would
+/// narrow the list. A library of one format needs no format filter.
+Map<FilterKind, List<DetailFilter>> detailFiltersOf(Iterable<Book> books) {
+  final found = {for (final kind in FilterKind.values) kind: <String>{}};
+  for (final book in books) {
+    for (final kind in FilterKind.values) {
+      found[kind]!.addAll(kind._valuesOf(book));
+    }
+  }
+  return {
+    for (final MapEntry(key: kind, value: names) in found.entries)
+      if (names.length > (kind == FilterKind.format ? 1 : 0))
+        kind: [
+          for (final (_, name) in [
+            for (final name in names) (sortKey(name), name),
+          ]..sort((a, b) => a.$1.compareTo(b.$1)))
+            DetailFilter(kind, name),
+        ],
+  };
 }

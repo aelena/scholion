@@ -8,17 +8,30 @@ environment:
 
 # Every dependency is recorded in docs/decisions/dependencies.md.
 dependencies:
+  crypto: ^3.0.8
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  pdfrx: 3.9.1
+  sqlite3: ^3.9.4
+  url_launcher: ^6.3.3
+  xml: ^7.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
 
 flutter:
   assets:
+    # The app runs these files as its database migrations.
+    - docs/schema/001_init.sql
+    - docs/schema/002_local_state.sql
     - assets/fonts/cormorant_garamond/OFL.txt
     - assets/fonts/eb_garamond/OFL.txt
     - assets/fonts/ibm_plex_mono/OFL.txt

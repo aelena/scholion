@@ -39,6 +39,36 @@ void main() {
       await matches('library_tablet_$theme');
     }, variant: onAndroid);
 
+    testWidgets('editing, $theme', (tester) async {
+      await showLibrary(
+        tester,
+        size: desktop,
+        brightness: brightness,
+        pixelRatio: 2,
+        notice: sampleNotice,
+      );
+      await tester.tap(find.text('edit'));
+      await tester.pumpAndSettle();
+      await matches('library_edit_wide_$theme');
+    }, variant: onWindows);
+
+    testWidgets('editing on a phone, $theme', (tester) async {
+      await showLibrary(
+        tester,
+        size: phone,
+        brightness: brightness,
+        pixelRatio: 2,
+        notice: sampleNotice,
+      );
+      await matches('library_phone_imported_$theme');
+      await tester.tap(find.text('The Essays'));
+      await tester.pumpAndSettle();
+      await matches('library_phone_details_$theme');
+      await tester.tap(find.text('edit'));
+      await tester.pumpAndSettle();
+      await matches('library_phone_edit_$theme');
+    }, variant: onAndroid);
+
     testWidgets('phone, $theme', (tester) async {
       await showLibrary(
         tester,

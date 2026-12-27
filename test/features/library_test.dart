@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scholion/features/library/book.dart';
+import 'package:scholion/data/book.dart';
 import 'package:scholion/features/library/library_filter.dart';
 import 'package:scholion/features/library/library_words.dart';
-import 'package:scholion/features/library/sample_library.dart';
+
+import '../ui/sample_library.dart';
 
 Book _book({
   int? currentPage,
@@ -11,6 +12,7 @@ Book _book({
   int highlights = 0,
   int notes = 0,
 }) => Book(
+  id: 'bk_t',
   title: 'T',
   authors: const ['A', 'B'],
   year: null,
@@ -61,7 +63,8 @@ void main() {
   });
 
   test('topics are listed once each, alphabetically', () {
-    expect(topicsOf(sampleLibrary).map((topic) => topic.label), [
+    final topics = detailFiltersOf(sampleLibrary)[FilterKind.topic]!;
+    expect(topics.map((topic) => topic.label), [
       'attention',
       'method',
       'prudence',

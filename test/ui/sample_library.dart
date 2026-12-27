@@ -1,10 +1,11 @@
-import 'book.dart';
+import 'package:scholion/data/book.dart';
 
-/// Stand-in data for Milestone 0, taken from the approved screens.
+/// Stand-in data taken from the approved screens.
 const sampleSyncStatus = 'in step with OneDrive';
 
 const sampleLibrary = [
   Book(
+    id: 'bk_1',
     title: 'The Essays',
     authors: ['Francis Bacon'],
     year: 1625,
@@ -20,6 +21,7 @@ const sampleLibrary = [
     ],
   ),
   Book(
+    id: 'bk_2',
     title: 'Ethica',
     authors: ['Baruch Spinoza'],
     year: 1677,
@@ -31,6 +33,7 @@ const sampleLibrary = [
     recentMarks: [Mark('Deus sive Natura', 'p. 41')],
   ),
   Book(
+    id: 'bk_3',
     title: 'Oráculo manual y arte de prudencia',
     authors: ['Baltasar Gracián'],
     year: 1647,
@@ -41,6 +44,7 @@ const sampleLibrary = [
     recentMarks: [Mark('Lo bueno, si breve, dos veces bueno', '§ 105')],
   ),
   Book(
+    id: 'bk_4',
     title: 'Meditaciones del Quijote',
     authors: ['José Ortega y Gasset'],
     year: 1914,
@@ -49,6 +53,7 @@ const sampleLibrary = [
     topics: ['attention', 'the self'],
   ),
   Book(
+    id: 'bk_5',
     title: 'Ideen zu einer reinen Phänomenologie',
     authors: ['Edmund Husserl'],
     year: 1913,
@@ -57,6 +62,7 @@ const sampleLibrary = [
     topics: ['attention', 'method'],
   ),
   Book(
+    id: 'bk_6',
     title: 'The Principles of Psychology',
     authors: ['William James'],
     year: 1890,
@@ -68,6 +74,7 @@ const sampleLibrary = [
     recentMarks: [Mark('My experience is what I agree to attend to', 'p. 402')],
   ),
   Book(
+    id: 'bk_7',
     title: 'The Anatomy of Melancholy',
     authors: ['Robert Burton'],
     year: 1621,
@@ -76,6 +83,7 @@ const sampleLibrary = [
     isOnDevice: false,
   ),
   Book(
+    id: 'bk_8',
     title: 'Philosophiæ Naturalis Principia Mathematica',
     authors: ['Isaac Newton'],
     year: 1687,
@@ -85,6 +93,7 @@ const sampleLibrary = [
     isOnDevice: false,
   ),
   Book(
+    id: 'bk_9',
     title: 'Essais',
     authors: ['Michel de Montaigne'],
     year: 1580,
