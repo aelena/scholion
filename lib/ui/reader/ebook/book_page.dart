@@ -31,6 +31,10 @@ abstract class BookPage {
 class WebBookPage implements BookPage {
   InAppWebViewController? _web;
 
+  /// To look into the page itself.
+  @visibleForTesting
+  InAppWebViewController? get web => _web;
+
   static const _window = MethodChannel('io.github.aelena.scholion/window');
 
   /// On Windows the web view keeps its files beside the program unless told

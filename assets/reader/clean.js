@@ -40,9 +40,13 @@ export const clean = doc => {
 
 export const cleanText = (text, type) => {
     const doc = new DOMParser().parseFromString(text, type)
-    return doc.querySelector('parsererror') ? text
-        : new XMLSerializer().serializeToString(clean(doc))
+    return doc.querySelector('parsererror') ? text : write(clean(doc))
 }
+
+/** Without a doctype, a chapter once made taller would never shrink again. */
+export const write = doc =>
+    (doc.contentType === 'text/html' && !doc.doctype ? '<!DOCTYPE html>' : '')
+    + new XMLSerializer().serializeToString(doc)
 
 const PIXELS = { px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 }
 

@@ -39,7 +39,7 @@ flowchart LR
 | PDF copy with annotations, deleting books | Planned | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
 | Graph of ideas | Planned | Design in review: [#11](https://github.com/aelena/scholion/pull/11) |
-| Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
+| Read EPUB, MOBI and AZW3, with highlights and notes | In review | Milestone 5 |
 | AI help | Planned | Milestone 6 |
 
 **Keeping this page true.** A pull request that finishes a part moves it in this table, in the `class` lines of the diagrams here and in the README, and makes its arrows solid.
@@ -85,7 +85,7 @@ flowchart TB
   subgraph device["One device"]
     app["<b>App</b><br/>[Flutter and Dart]<br/>screens, features, repositories"]
     pdfium["<b>PDF engine</b><br/>[pdfrx, PDFium]<br/>draws pages, finds words"]
-    web["<b>EPUB reader</b><br/>[foliate-js in a WebView]<br/>no book scripts, no network"]
+    web["<b>E-book reader</b><br/>[foliate-js in a WebView]<br/>no book scripts, no network"]
     db[("<b>Library database</b><br/>[SQLite with FTS5]<br/>books, notes, search, upload queue")]
     books[("<b>Book folder</b><br/>[files]<br/>the app's own copies")]
     keys[("<b>Secure storage</b><br/>[platform keychain]<br/>sign-in tokens and AI keys")]
@@ -99,7 +99,7 @@ flowchart TB
   app -->|reads, writes| db
   app -->|copies books in| books
   pdfium -->|reads| books
-  app -.->|serves books| web
+  app -->|serves books| web
   app -.-> keys
   app -.->|syncs| onedrive
   app -.->|asks| ai
@@ -108,7 +108,8 @@ flowchart TB
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
   class reader,app,pdfium,db,books built
-  class web,keys,onedrive,ai planned
+  class web review
+  class keys,onedrive,ai planned
   style device fill:none,stroke:#8a867e
 ```
 
@@ -126,11 +127,12 @@ flowchart TB
     readscreen["<b>ReaderScreen</b><br/>page, contents, find, footer"]
     engine{{"<b>ReaderEngine</b><br/>[interface]"}}
     pdf["<b>PdfReaderEngine</b><br/>pdfrx"]
-    epub["<b>EPUB engine</b><br/>foliate-js"]
+    epub["<b>EbookReaderEngine</b><br/>foliate-js"]
   end
   subgraph features["features/"]
     libctl["<b>LibraryController</b><br/>books, import, search"]
     session["<b>ReadingSession</b><br/>one opened book"]
+    bookserver["<b>BookServer</b><br/>hands one e-book to the web view,<br/>on this device only"]
   end
   subgraph data["data/"]
     bookrepo["<b>BookRepository</b><br/>details, position, search"]
@@ -145,7 +147,8 @@ flowchart TB
   readscreen --> session
   readscreen --> engine
   pdf -->|implements| engine
-  epub -.->|implements| engine
+  epub -->|implements| engine
+  epub --> bookserver
   libctl -->|creates| session
   libctl --> bookrepo
   libctl --> bookfiles
@@ -156,13 +159,13 @@ flowchart TB
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
   class home,libscreen,readscreen,engine,pdf,libctl,session,bookrepo,bookfiles,formats,database built
-  class epub planned
+  class epub,bookserver review
   style ui fill:none,stroke:#8a867e
   style features fill:none,stroke:#8a867e
   style data fill:none,stroke:#8a867e
 ```
 
-`ReaderScreen` knows only the `ReaderEngine` interface, so a second engine for EPUB needs no second screen.
+`ReaderScreen` knows only the `ReaderEngine` interface, so PDFs and e-books share one screen. How e-books are shown safely is in [m5-e-books.md](decisions/m5-e-books.md).
 
 ### Highlights, linked notes, sync and AI
 

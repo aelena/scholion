@@ -18,6 +18,18 @@ void main() {
     }
   });
 
+  test('the place in an e-book survives being stored', () {
+    const position = EpubPosition(
+      cfi: 'epubcfi(/6/6!/4/8,/1:0,/1:9)',
+      pageNumber: 6,
+      pageCount: 20,
+    );
+    final read =
+        ReadingPosition.tryParse(jsonEncode(position.toJson()))!
+            as EpubPosition;
+    expect((read.cfi, read.pageNumber, read.pageCount), (position.cfi, 6, 20));
+  });
+
   test('anything unreadable counts as no position', () {
     for (final json in [
       null,

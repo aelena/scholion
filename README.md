@@ -19,11 +19,11 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, and links notes of your own, which can be exported as Markdown; copies of PDFs with annotations, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDF, EPUB, MOBI and AZW3 books for reading, keeps highlights and notes in them and pen ink in PDFs, and links notes of your own, which can be exported as Markdown; copies of PDFs with annotations and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Planned features
 
-- **Read** PDF first, then EPUB, MOBI and AZW3.
+- **Read** PDF, EPUB, MOBI and AZW3.
 - **Annotate** with highlights, Markdown notes and, on PDFs, pen ink. Your original book files are never modified.
 - **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them.
 - **Work offline.** Everything works without a network connection, and there is no Scholion server.
@@ -71,7 +71,7 @@ flowchart TB
 
   reader --> ui
   libui --> books
-  epubui -.-> books
+  epubui --> books
   readui --> books
   readui -.-> marks
   readui -.-> ai
@@ -94,8 +94,8 @@ flowchart TB
   classDef review fill:#ecd9a3,stroke:#8a4b2f,color:#1c1b19,stroke-width:2px
   classDef planned fill:#e4e6e9,stroke:#5c5a55,color:#3a3835,stroke-dasharray:5 4
   class reader,libui,readui,books,repos,db,files built
-  class notesui,marks,zettels,md review
-  class epubui,graphui,sync,ai,onedrive,llm planned
+  class epubui,notesui,marks,zettels,md review
+  class graphui,sync,ai,onedrive,llm planned
   style app fill:none,stroke:#8a867e
   style ui fill:none,stroke:#8a867e
   style features fill:none,stroke:#8a867e

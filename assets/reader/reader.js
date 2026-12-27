@@ -4,7 +4,7 @@
 // lib/ui/reader/ebook/ebook_reader_engine.dart is the other side of both.
 import { makeBook } from './foliate-js/view.js'
 import * as CFI from './foliate-js/epubcfi.js'
-import { clean, cleanText, resizable } from './clean.js'
+import { clean, cleanText, resizable, write } from './clean.js'
 import { around, depthOf, findText, linesOf, textOf, trimmed } from './words.js'
 
 const send = (type, data = {}) =>
@@ -702,7 +702,7 @@ const secure = isRaw => {
     // MOBI and AZW3 have no such event for their chapters, but write each one
     // out with this before it is shown.
     if ('serializer' in book && !isRaw) book.serializer = {
-        serializeToString: doc => new XMLSerializer().serializeToString(clean(doc)),
+        serializeToString: doc => write(clean(doc)),
     }
 }
 

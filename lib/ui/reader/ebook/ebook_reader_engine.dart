@@ -445,6 +445,12 @@ class EbookReaderEngine implements ReaderEngine {
   }
 
   bool _onOwnKey(KeyPress press) {
+    if (press.key == LogicalKeyboardKey.keyC &&
+        (press.control || press.meta) &&
+        target.value is SelectedWords) {
+      unawaited(copySelection());
+      return true;
+    }
     if (press.control || press.alt || press.meta) return false;
     switch (press.key) {
       case LogicalKeyboardKey.pageDown:
