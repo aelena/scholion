@@ -16,10 +16,17 @@ Future<ChosenNote?> chooseNote(
   BuildContext context,
   NotesController notes, {
   Set<String> except = const {},
+  bool offersThemes = true,
+  String label = 'Link to a note',
 }) => showWordDialog(
   context,
-  label: 'Link to a note',
-  builder: (_) => _NoteChooser(notes, except: except, onlyThemes: false),
+  label: label,
+  builder: (_) => _NoteChooser(
+    notes,
+    except: except,
+    onlyThemes: false,
+    offersThemes: offersThemes,
+  ),
 );
 
 /// The same, among the themes only.
@@ -38,11 +45,15 @@ class _NoteChooser extends StatefulWidget {
     this.notes, {
     required this.except,
     required this.onlyThemes,
+    this.offersThemes = true,
   });
 
   final NotesController notes;
   final Set<String> except;
   final bool onlyThemes;
+
+  /// Whether what gathers others is offered too: themes and projects.
+  final bool offersThemes;
 
   @override
   State<_NoteChooser> createState() => _NoteChooserState();
@@ -67,7 +78,10 @@ class _NoteChooserState extends State<_NoteChooser> {
   String get _typed => _query.text.trim();
 
   bool _isOffered(ZettelEntry note) =>
-      !widget.except.contains(note.id) && (note.isTheme || !widget.onlyThemes);
+      !widget.except.contains(note.id) &&
+      (note.isTheme
+          ? widget.offersThemes
+          : !widget.onlyThemes && (widget.offersThemes || !note.isProject));
 
   /// By title first, and then by what the notes say.
   List<ZettelEntry> _find() {
@@ -131,7 +145,7 @@ class _NoteChooserState extends State<_NoteChooser> {
                     minHeight: Targets.listWord,
                     style: AppType.bodyItalic,
                   ),
-                if (typed.isNotEmpty)
+                if (typed.isNotEmpty && widget.offersThemes)
                   WordButton(
                     'new theme “$typed”',
                     onPressed: () => _makeNew(isTheme: true),
