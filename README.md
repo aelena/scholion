@@ -21,9 +21,9 @@ What works today on the `main` branch:
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
+- **Browsing like a box of cards.** Go through your notes by theme, by book or in sequence, and continue a line of thought from note to note.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
 - **Export** of a PDF copy with your annotations in it, of a book's highlights and notes as Markdown or JSON, and of all your linked notes as Markdown, with links that lead back to the highlight.
-- **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
 Still to come: sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
@@ -61,13 +61,14 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
-- **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
+- **Planned:** sync through OneDrive, then AI help
 
 ### 27 December 2026
 
 **Added**
 
 - A website for the app, ready to be published ([#29](https://github.com/aelena/scholion/pull/29))
+- Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought ([#24](https://github.com/aelena/scholion/pull/24))
 - Exporting a book's highlights and notes as JSON, with the linked notes that cite the book in that and the Markdown file ([#25](https://github.com/aelena/scholion/pull/25))
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))

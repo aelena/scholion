@@ -11,7 +11,7 @@
 
 **Going live.** Under Settings > Pages, choose `GitHub Actions` as the source, then run the `Website` workflow once from the Actions tab. After that, each change to `site/` on `main` is published. Until then the workflow publishes nothing. The address will be `https://aelena.github.io/scholion/`; with a domain of its own, change the addresses in the head of `site/index.html`.
 
-**Email me when it's ready.** The form at the top of the page is a plain HTML form, so the page still needs no scripts. It has the attribute `hidden`, and nobody sees it, until the service that receives the addresses works. To show it, put the service's address in the form's `action`, remove `hidden` and add a privacy page that the form's note links to. The workflow refuses to publish a form that is shown without an address. `site/signup/` has the pages that people are sent to afterwards, for a signup that worked and for one that did not.
+**Email me when it's ready.** The form at the top of the page is a plain HTML form, so the page still needs no scripts. It has the attribute `hidden`, and nobody sees it, until the service that receives the addresses works. To show it, put the service's address in the form's `action`, remove `hidden` and add a privacy page that the form's note links to. The service accepts only a form sent from the site's own address, so the page must not have a `no-referrer` policy, a local copy cannot be used to test it, and a new domain has to be set there too. The workflow refuses to publish a form that is shown without an address. `site/signup/` has the pages that people are sent to afterwards, for a signup that worked and for one that did not.
 
 **At a release.** Update the text under "An early version" and link to the release's files.
 
