@@ -15,6 +15,7 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 What works today on the `main` branch:
 
 - **A library of your own books.** Import files or, on Windows, whole folders. Edit the details, and search and filter by author, topic, tag and format.
+- **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked.
 - **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
@@ -23,7 +24,7 @@ What works today on the `main` branch:
 - **Export** of a PDF copy with your annotations in it, and of all your notes as Markdown.
 - **Offline and private.** There is no Scholion server, and your original book files are never changed.
 
-Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
+Still to come: sync through your own OneDrive, and optional AI help. See [what is coming next](#coming-next).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="test/ui/goldens/library_wide_dark.png">
@@ -34,13 +35,13 @@ Still to come: reading EPUB, MOBI and AZW3, sync through your own OneDrive, and 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights, notes and pen ink in them, which it exports as PDF and Markdown, and links notes of your own, which it shows as a graph of ideas; other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDF, EPUB, MOBI and AZW3 books for reading, keeps highlights and notes in them and pen ink in PDFs, exports them as PDF and Markdown, and links notes of your own, which it shows as a graph of ideas; sync is not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Goals for the first version
 
 Not all of this is built yet; the [main features](#main-features) above are.
 
-- **Read** PDF first, then EPUB, MOBI and AZW3.
+- **Read** PDF, EPUB, MOBI and AZW3.
 - **Annotate** with highlights, Markdown notes and, on PDFs, pen ink. Your original book files are never modified.
 - **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them, and a graph of the themes that join your books.
 - **Work offline.** Everything works without a network connection, and there is no Scholion server.
@@ -58,7 +59,6 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
-- **In progress:** the reader for EPUB, MOBI and AZW3
 - **Planned:** browsing notes by theme, by book and in reading order; sync through OneDrive; then AI help
 
 ### 27 December 2026
@@ -68,8 +68,9 @@ Not in `main` yet.
 - A notepad for longer thoughts on a highlight, and Markdown that shows as you write it ([#21](https://github.com/aelena/scholion/pull/21))
 - Pen colours, a slider for the width and a visible eraser ([#22](https://github.com/aelena/scholion/pull/22))
 - Typing straight into the note of a highlight, and seeing it where the passage is cited ([#22](https://github.com/aelena/scholion/pull/22))
-- Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
+- Reading EPUB, MOBI and AZW3 books, with highlights, notes and text settings ([#20](https://github.com/aelena/scholion/pull/20))
 - A graph of ideas, which joins quotes from different books by theme, with named links between notes ([#17](https://github.com/aelena/scholion/pull/17))
+- Exporting a PDF copy with annotations or the notes as Markdown, and deleting books ([#19](https://github.com/aelena/scholion/pull/19))
 - Writing on PDF pages with a pen, with pressure, an eraser and undo ([#15](https://github.com/aelena/scholion/pull/15))
 - Linked notes with `[[` links and backlinks, notes beside their book, Markdown export and `scholion://` links ([#12](https://github.com/aelena/scholion/pull/12))
 - Highlights in PDFs, notes on them, undo, and a list of notes ([#10](https://github.com/aelena/scholion/pull/10))
@@ -141,7 +142,7 @@ flowchart TB
   db ~~~ onedrive
   db ~~~ llm
 
-  class epubui,sync,ai,onedrive,llm planned
+  class sync,ai,onedrive,llm planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff

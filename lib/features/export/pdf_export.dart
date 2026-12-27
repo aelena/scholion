@@ -56,13 +56,13 @@ Future<int> exportPdf({
   }
   try {
     final runner = PdfrxEntryFunctions.instance as PdfrxCooperativeTaskRunner;
-    final unread = marks.where((mark) => mark.anchor == null).length;
+    final unread = marks.where((mark) => mark.anchor is! PdfAnchor).length;
     final pens = [
       for (final pen in PenColor.values) colors.pens[pen]!.toARGB32(),
     ];
     final leftOut = await runner.computeCooperativeTask(_Draw.new, <_Mark>[
       for (final mark in marks)
-        if (mark.anchor case final anchor?)
+        if (mark.anchor case final PdfAnchor anchor)
           (
             id: mark.id,
             pageIndex: anchor.pageIndex,

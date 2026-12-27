@@ -27,6 +27,7 @@ class NotesPane extends StatefulWidget {
     this.citing = const {},
     this.onOpenNote,
     required this.onNotepad,
+    this.pages = const {},
     required this.inkPageAt,
   });
 
@@ -51,6 +52,9 @@ class NotesPane extends StatefulWidget {
 
   /// Opens the page for longer thoughts on it.
   final ValueChanged<Annotation> onNotepad;
+
+  /// Where the marks of an e-book are.
+  final Map<String, int?> pages;
   final InkPage? Function(int pageIndex) inkPageAt;
 
   @override
@@ -150,7 +154,7 @@ class _NotesPaneState extends State<NotesPane> {
     );
   }
 
-  InkPage? _pageOf(Annotation mark) => switch (mark.anchor) {
+  InkPage? _pageOf(Annotation mark) => switch (mark.pdfAnchor) {
     final anchor? => widget.inkPageAt(anchor.pageIndex),
     null => null,
   };
@@ -192,7 +196,7 @@ class _NotesPaneState extends State<NotesPane> {
                 ),
               if (!isEditing)
                 Text(
-                  placeLabel(mark),
+                  placeLabel(mark, widget.pages),
                   style: AppType.place.copyWith(color: colors.inkFaint),
                 ),
             ],
