@@ -23,6 +23,7 @@ Points the spec, the schema and the design leave open. Each is easy to reverse. 
 
 - **The column of filters gains formats and authors.** Authors open as a list of their own, because a large library has thousands. Topics and tags show twelve, then `more`. Formats appear once there are two.
 - **Pressing a book on a phone opens its details**, where `edit` is. The approved screen goes straight to the reader. Revisit when the reader exists.
+- **`more` is left out of a book's details** until it has something to offer. The approved screen shows it, but in the first Windows trial a word that does nothing looked broken. It returns with deleting books, in Milestone 2.
 - **Editing** is one dialog on wide screens and a full page on a phone.
 - **Books are listed by title**, ignoring accents. The approved screen seems to list recently read books first, which has no meaning until books can be opened.
 - **Search** covers titles, authors, series, tags, topics, highlights and notes. Every word must match the start of a word.

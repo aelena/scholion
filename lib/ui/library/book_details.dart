@@ -70,7 +70,6 @@ class BookDetails extends StatelessWidget {
                   onPressed: onEdit,
                   minHeight: Targets.action,
                 ),
-                WordButton('more', onPressed: null, minHeight: Targets.action),
               ],
             ),
             const SizedBox(height: Space.l),
