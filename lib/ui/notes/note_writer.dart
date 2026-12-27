@@ -28,6 +28,7 @@ class NoteWriter extends StatefulWidget {
     this.caret,
     required this.focusNode,
     this.minLines = NoteMetrics.emptyLines,
+    this.startsLink = false,
   });
 
   /// With titles in its links, not ids.
@@ -49,6 +50,9 @@ class NoteWriter extends StatefulWidget {
 
   /// How much room there is before anything is written.
   final int minLines;
+
+  /// Offers the notes to link to at once.
+  final bool startsLink;
 
   @override
   State<NoteWriter> createState() => _NoteWriterState();
@@ -79,6 +83,11 @@ class _NoteWriterState extends State<NoteWriter> {
     super.initState();
     _keeper;
     _text.addListener(_look);
+    if (widget.startsLink) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _linkNote();
+      });
+    }
   }
 
   @override
@@ -111,6 +120,9 @@ class _NoteWriterState extends State<NoteWriter> {
           (note: note, label: note.name),
         if (typed.isNotEmpty && !widget.hasTitle(typed))
           (note: null, label: 'new note “$typed”'),
+        // The first note of all has nothing to offer yet.
+        if (typed.isEmpty && widget.suggest('').isEmpty)
+          (note: null, label: 'type the title of a new note'),
       ];
     });
     // The caret's place is known once the new letters are laid out.
@@ -146,6 +158,7 @@ class _NoteWriterState extends State<NoteWriter> {
       (id, title) = (note.id, note.title);
     } else {
       title = open.words.trim();
+      if (title.isEmpty) return;
       id = widget.onNewNote(title);
     }
     if (id == null) return;
@@ -166,6 +179,15 @@ class _NoteWriterState extends State<NoteWriter> {
     _keeper.now();
     widget.onDone();
   }
+
+  /// Begins a link, for those who do not know `[[`. Selected words become what
+  /// to look for.
+  void _linkNote() => _format((text, start, end) {
+    final needsSpace = start > 0 && text[start - 1].trim().isNotEmpty;
+    final added = '${needsSpace ? ' ' : ''}[[${text.substring(start, end)}';
+    final at = start + added.length;
+    return (text: text.replaceRange(start, end, added), start: at, end: at);
+  });
 
   void _around(String mark) =>
       _format((text, start, end) => toggleAround(text, start, end, mark));
@@ -202,6 +224,7 @@ class _NoteWriterState extends State<NoteWriter> {
               word('italic', () => _around('*')),
               for (final kind in LineKind.values)
                 word(kind.name, () => _line(kind)),
+              word('link a note', _linkNote),
             ],
           ),
         ),
@@ -281,7 +304,10 @@ class _NoteWriterState extends State<NoteWriter> {
     decoration: InputDecoration(
       border: InputBorder.none,
       isCollapsed: true,
-      hintText: 'your own thoughts, and [[ to link a note',
+      hintText:
+          'Your own thoughts. To link another note, press “link a note” '
+          'below or type [[',
+      hintMaxLines: NoteMetrics.emptyLines,
       hintStyle: AppType.noteBody.copyWith(
         color: colors.inkFaint,
         fontStyle: FontStyle.italic,

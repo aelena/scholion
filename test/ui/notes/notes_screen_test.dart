@@ -53,6 +53,29 @@ void main() {
     expect(it.notes.byId(it.critic)!.title, 'Taste');
   }, variant: onWindows);
 
+  testWidgets('a note is linked without knowing [[', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show(openId: it.critic);
+    await it.press('link a note');
+    await it.press('Attention is a choice');
+    expect(it.notes.linkedFrom(it.critic), hasLength(2));
+    expect(
+      it.notes.byId(it.critic)!.body,
+      endsWith(' [[${it.attention}|Attention is a choice]]'),
+    );
+
+    // Selected words say what to look for.
+    await tester.enterText(it.body, 'On attention');
+    tester.widget<TextField>(it.body).controller!.selection =
+        const TextSelection(baseOffset: 3, extentOffset: 12);
+    await it.press('link a note');
+    await it.press('Attention is a choice');
+    expect(find.text('On [[Attention is a choice]]'), findsOneWidget);
+    // Writing goes on behind it.
+    expect(tester.widget<TextField>(it.body).focusNode!.hasFocus, isTrue);
+  }, variant: onWindows);
+
   testWidgets('typing [[ offers notes, and Enter links one', (tester) async {
     final it = NotesRobot(tester);
     await it.fill();

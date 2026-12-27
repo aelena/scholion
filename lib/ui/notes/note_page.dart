@@ -66,6 +66,7 @@ class _NotePageState extends State<NotePage> {
   };
   LinkNames? _names;
   int? _caret;
+  bool _startsLink = false;
 
   NotesController get _notes => widget.notes;
   Zettel? _read() => switch (_id) {
@@ -108,6 +109,7 @@ class _NotePageState extends State<NotePage> {
   }
 
   void _write([int? place]) => setState(() {
+    _startsLink = false;
     // Autofocus would leave it with whatever has it on this screen.
     _textFocus.requestFocus();
     if (_isWriting) return;
@@ -126,6 +128,11 @@ class _NotePageState extends State<NotePage> {
       if (link.start < place && place < link.end) return link.end;
     }
     return place;
+  }
+
+  void _linkNote() {
+    _write();
+    setState(() => _startsLink = true);
   }
 
   void _endWriting() => setState(() => _isWriting = false);
@@ -189,6 +196,7 @@ class _NotePageState extends State<NotePage> {
               names: _names!,
               caret: _caret,
               focusNode: _textFocus,
+              startsLink: _startsLink,
               minLines: widget.isNarrow
                   ? NoteMetrics.emptyLines
                   : NoteMetrics.notepadLines,
@@ -223,6 +231,7 @@ class _NotePageState extends State<NotePage> {
                     note.body.trim().isEmpty ? 'write' : 'edit',
                     _write,
                   ),
+                if (!_isWriting) _word(context, 'link a note', _linkNote),
                 if (_isWriting) _word(context, 'done', _endWriting),
                 _word(context, 'tags', _editTags),
                 _word(context, 'delete note', _delete),
