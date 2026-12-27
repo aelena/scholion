@@ -109,6 +109,11 @@ class LibraryDatabase {
   void queueUpload(String logicalPath, String hlc, {DateTime? notBefore}) =>
       _queue('put', logicalPath, hlc, notBefore);
 
+  /// Queues this device's list of deletions, which must leave before the
+  /// deletions themselves. Call it inside [write].
+  void queueTombstones(String hlc, {DateTime? notBefore}) =>
+      queueUpload(tombstonesPath, hlc, notBefore: notBefore);
+
   /// Queues the deletion of [logicalPath], in place of anything that was
   /// waiting for it. Call it inside [write].
   void queueDelete(String logicalPath, String hlc, {DateTime? notBefore}) =>

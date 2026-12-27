@@ -62,6 +62,21 @@ class BookFiles {
     return path;
   }
 
+  /// Takes the file at [localPath] out of the library. The answer puts it back,
+  /// or deletes it for good.
+  ///
+  /// Throws a [FileSystemException] when another program holds the file.
+  RemovedFile remove(String localPath) {
+    final file = fileAt(localPath);
+    if (!file.existsSync()) return const RemovedFile._(null, null);
+    _staging.createSync(recursive: true);
+    final name = '${DateTime.now().microsecondsSinceEpoch}-$pid.removed';
+    return RemovedFile._(
+      file.renameSync(p.join(_staging.path, name)),
+      file.path,
+    );
+  }
+
   /// The file at [localPath], as [keep] returned it.
   File fileAt(String localPath) => File(p.join(folder.path, localPath));
 
@@ -84,6 +99,27 @@ class BookFiles {
   /// Every file under [path] that looks like a book, by name.
   static Future<List<String>> findIn(String path) =>
       Isolate.run(() => _findIn(path));
+}
+
+/// A book file that waits to be deleted, where the next start would clean it up
+/// if the app stopped now.
+class RemovedFile {
+  const RemovedFile._(this._file, this._home);
+
+  final File? _file;
+  final String? _home;
+
+  void putBack() => _file?.renameSync(_home!);
+
+  void delete() {
+    try {
+      _file?.deleteSync();
+      // Its folder is named after the book, and holds nothing else.
+      if (_home case final home?) File(home).parent.deleteSync();
+    } on FileSystemException {
+      // Tidied up at the next start.
+    }
+  }
 }
 
 const _extensions = {'.pdf', '.epub', '.mobi', '.azw3', '.azw'};

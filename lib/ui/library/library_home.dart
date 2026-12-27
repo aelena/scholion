@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../data/annotation.dart';
 import '../../data/book.dart';
 import '../../data/book_files.dart';
 import '../../data/deep_link.dart';
@@ -15,12 +16,15 @@ import '../../data/library_folder.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/export/linked_notes_export.dart';
+import '../../features/export/markdown_export.dart';
 import '../../features/library/library_controller.dart';
 import '../../features/library/library_words.dart';
 import '../notes/notes_screen.dart';
+import '../reader/ask_dialog.dart';
 import '../reader/reader_screen.dart';
 import '../widgets/sheets.dart';
 import '../widgets/word_button.dart';
+import 'book_menu.dart';
 import 'import_notice.dart';
 import 'library_screen.dart';
 
@@ -62,6 +66,26 @@ Future<String?> saveNotesWithDialog(List<TextFile> files) async {
 /// The links that opened the app, and those pressed while it runs.
 Stream<Uri> systemLinks() => AppLinks().uriLinkStream;
 
+/// Asks with the system's own dialog where to keep [file].
+Future<bool> saveWithDialog(File file, String name, String type) async {
+  final options = WindowsOptions(
+    saveExtensions: [p.extension(name).substring(1)],
+  );
+  final place = FilePicker.supportsSaveFileFromStream
+      ? await FilePicker.saveFileFromStream(
+          fileName: name,
+          mimeType: type,
+          data: file.openRead().map(Uint8List.fromList),
+        )
+      : await FilePicker.saveFile(
+          fileName: name,
+          mimeType: type,
+          bytes: await file.readAsBytes(),
+          windowsOptions: options,
+        );
+  return place != null;
+}
+
 /// The library screen on the user's own books.
 class LibraryHome extends StatefulWidget {
   const LibraryHome({
@@ -69,11 +93,16 @@ class LibraryHome extends StatefulWidget {
     this.open = openLibrary,
     this.saveNotes = saveNotesWithDialog,
     this.links = systemLinks,
+    this.saveCopy = saveWithDialog,
   });
 
   final Future<LibraryController> Function() open;
   final Future<String?> Function(List<TextFile> files) saveNotes;
   final Stream<Uri> Function() links;
+
+  /// Asks where to keep the file that is given, under the name suggested.
+  /// Returns whether it was kept.
+  final Future<bool> Function(File file, String name, String type) saveCopy;
 
   @override
   State<LibraryHome> createState() => _LibraryHomeState();
@@ -291,6 +320,70 @@ class _LibraryHomeState extends State<LibraryHome> {
     );
   }
 
+  /// Makes a file with [write] and asks where to keep it.
+  Future<T?> _keepCopy<T extends Object>(
+    String name,
+    String type,
+    Future<T> Function(File file) write,
+  ) async {
+    final folder = await Directory.systemTemp.createTemp('scholion-export');
+    try {
+      final file = File(p.join(folder.path, 'copy'));
+      final result = await write(file);
+      return await widget.saveCopy(file, name, type) ? result : null;
+    } finally {
+      try {
+        await folder.delete(recursive: true);
+      } on FileSystemException {
+        // The system clears this place on its own.
+      }
+    }
+  }
+
+  Future<Book?> _more(Book book) async {
+    final library = _library!;
+    var tries = 0;
+    var isDeleted = false;
+    // On paper the light colours are the right ones, in either theme.
+    const paper = AppColors.light;
+    final colors = (
+      marks: {
+        for (final color in HighlightColor.values) color: paper.marks.of(color),
+      },
+      ink: paper.penInk,
+    );
+    await showBookMenu(
+      context,
+      book: book,
+      actions: BookActions(
+        exportPdf: () => _keepCopy(
+          fileNameOf(book, 'pdf', suffix: ' (annotated)'),
+          'application/pdf',
+          (file) => library.exportPdfOf(
+            book,
+            file,
+            colors: colors,
+            askPassword: () async =>
+                mounted ? askPassword(context, isRetry: tries++ > 0) : null,
+          ),
+        ),
+        exportNotes: () async =>
+            await _keepCopy(
+              fileNameOf(book, 'md', suffix: ' (notes)'),
+              'text/markdown',
+              (file) => file.writeAsString(library.markdownOf(book)),
+            ) !=
+            null,
+        removeFile: () => library.removeFile(book),
+        delete: () {
+          library.delete(book);
+          isDeleted = true;
+        },
+      ),
+    );
+    return isDeleted ? null : library.refresh(book.id) ?? book;
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = _library;
@@ -305,6 +398,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         onRead: _read,
         countNotes: library.notes.countOf,
         onNotes: _openNotes,
+        onMore: _more,
         notice: switch (library.import) {
           null when _isLost => _lost(context),
           null => null,

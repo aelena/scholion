@@ -168,4 +168,50 @@ void main() {
     expect(library.books, hasLength(2));
     expect(library.import!.isRunning, isFalse);
   });
+
+  test(
+    'removing the file keeps the book, and importing brings it back',
+    () async {
+      final path = write('a.pdf', pdfFile(info: '/Title (One)'));
+      await library.importFiles([path]);
+      library.removeFile(library.books.single);
+      expect(kept(), isEmpty);
+      final book = library.books.single;
+      expect((book.isOnDevice, book.isUploaded), (false, false));
+      expect(
+        (book.stateLabel, book.openLabel),
+        ('file removed', 'import again'),
+      );
+      expect(library.read(book), isNull);
+      // The upload still waits for the file.
+      await library.importFiles([path]);
+      expect(library.books.single.isOnDevice, isTrue);
+      expect(kept(), hasLength(1));
+
+      // Once it is uploaded, it can come from there.
+      database.db.execute('DELETE FROM sync_outbox');
+      library.removeFile(library.refresh(library.books.single.id)!);
+      expect(library.books.single.stateLabel, 'in OneDrive');
+    },
+  );
+
+  test('deleting a book deletes its file and leaves the others', () async {
+    await library.importFiles([
+      write('a.pdf', pdfFile(info: '/Title (One)')),
+      write('b.pdf', pdfFile(info: '/Title (Two)')),
+    ]);
+    library.delete(library.books.first);
+    expect(library.books.single.title, 'Two');
+    expect(kept(), hasLength(1));
+    expect(File('${source.path}/a.pdf').existsSync(), isTrue);
+    expect(library.search('one'), isEmpty);
+  });
+
+  test('the file comes back when the deletion cannot be stored', () async {
+    await library.importFiles([write('a.pdf', pdfFile(info: '/Title (One)'))]);
+    database.db.execute('DROP TABLE tombstones');
+    expect(() => library.delete(library.books.single), throwsException);
+    expect(library.books, hasLength(1));
+    expect(kept().single.uri.path, endsWith('/file.pdf'));
+  });
 }
