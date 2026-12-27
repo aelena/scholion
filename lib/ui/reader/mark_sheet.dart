@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../notes/note_markdown.dart';
 import '../widgets/word_button.dart';
 import 'mark_words.dart';
 import 'note_editor.dart';
@@ -20,6 +21,7 @@ class MarkSheet extends StatefulWidget {
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
+    required this.onOpenAddress,
   });
 
   final Annotation mark;
@@ -32,6 +34,7 @@ class MarkSheet extends StatefulWidget {
   final VoidCallback onLink;
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
+  final ValueChanged<Uri> onOpenAddress;
 
   @override
   State<MarkSheet> createState() => _MarkSheetState();
@@ -89,9 +92,10 @@ class _MarkSheetState extends State<MarkSheet> {
               if (mark.note case final note?)
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Text(
-                      note,
-                      style: AppType.body.copyWith(color: colors.ink),
+                    child: NoteMarkdown(
+                      body: note,
+                      style: AppType.body,
+                      onOpenAddress: widget.onOpenAddress,
                     ),
                   ),
                 ),

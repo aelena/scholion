@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotation.dart';
 import '../../design/tokens.dart';
+import '../notes/note_markdown.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 import 'ink_preview.dart';
@@ -21,6 +22,7 @@ class NotesPane extends StatefulWidget {
     required this.onChanged,
     required this.onDone,
     required this.onDelete,
+    required this.onOpenAddress,
     this.citing = const {},
     this.onOpenNote,
     required this.inkPageAt,
@@ -38,6 +40,7 @@ class NotesPane extends StatefulWidget {
   final bool Function(String id, String note) onChanged;
   final VoidCallback onDone;
   final ValueChanged<Annotation> onDelete;
+  final ValueChanged<Uri> onOpenAddress;
   final CitingNotes citing;
   final ValueChanged<String>? onOpenNote;
   final InkPage? Function(int pageIndex) inkPageAt;
@@ -174,7 +177,11 @@ class _NotesPaneState extends State<NotesPane> {
               if ((mark.ink, _pageOf(mark)) case (final ink?, final page?))
                 InkPreview(ink: ink, page: page),
               if (mark.note case final note? when !isEditing)
-                Text(note, style: AppType.body.copyWith(color: colors.ink)),
+                NoteMarkdown(
+                  body: note,
+                  style: AppType.body,
+                  onOpenAddress: widget.onOpenAddress,
+                ),
               if (!isEditing)
                 Text(
                   placeLabel(mark),

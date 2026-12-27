@@ -443,6 +443,9 @@ abstract final class NoteMetrics {
   static const double sectionGap = 6;
   static const double indent = 24;
 
+  /// Room to write in, before anything is written.
+  static const int emptyLines = 3;
+
   /// The list of notes that a link can go to.
   static const double suggestionsWidth = 320;
   static const double suggestionsPadding = 12;

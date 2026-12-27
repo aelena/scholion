@@ -94,6 +94,11 @@ String _markdown(
           ..writeln('>');
       }
       out.writeln('> [${_plain(place)}](${_addressOf(passage)})');
+      if (passage.note case final note?) {
+        out
+          ..writeln()
+          ..writeln(note.trim());
+      }
     }
   }
   final links = [

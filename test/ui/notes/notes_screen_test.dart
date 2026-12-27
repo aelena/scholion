@@ -98,7 +98,7 @@ void main() {
     expect(it.notes.linkedFrom(it.critic).single.title, 'Judgment');
     expect(tester.widget<TextField>(it.title).controller!.text, 'Judgment');
     await it.press('back');
-    expect(find.text('Nothing written yet.'), findsNothing);
+    expect(find.text('write your own thoughts here'), findsNothing);
   }, variant: onWindows);
 
   testWidgets('Escape closes the list and keeps writing', (tester) async {

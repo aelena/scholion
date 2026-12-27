@@ -209,7 +209,12 @@ class _NotePageState extends State<NotePage> {
             Wrap(
               spacing: LibraryMetrics.actionGap,
               children: [
-                if (!_isWriting) _word(context, 'edit', _write),
+                if (!_isWriting)
+                  _word(
+                    context,
+                    note.body.trim().isEmpty ? 'write' : 'edit',
+                    _write,
+                  ),
                 if (_isWriting) _word(context, 'done', _endWriting),
                 _word(context, 'tags', _editTags),
                 _word(context, 'delete', _delete),
@@ -271,7 +276,7 @@ class _NotePageState extends State<NotePage> {
       return Pressable(
         onPressed: _write,
         builder: (context, isHovered) => Text(
-          'Nothing written yet.',
+          'write your own thoughts here',
           style: AppType.noteBody.copyWith(
             fontStyle: FontStyle.italic,
             color: isHovered
@@ -317,7 +322,7 @@ class _NotePageState extends State<NotePage> {
 
   Widget _passage(BuildContext context, CitedPassage passage) {
     final colors = AppColors.of(context);
-    return Pressable(
+    final row = Pressable(
       onPressed: () => widget.onOpenPassage(passage),
       builder: (context, isHovered) => Container(
         constraints: BoxConstraints(minHeight: Targets.listWord),
@@ -345,6 +350,22 @@ class _NotePageState extends State<NotePage> {
           ],
         ),
       ),
+    );
+    final note = passage.note;
+    if (note == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(left: NoteMetrics.indent),
+          child: NoteMarkdown(
+            body: note,
+            style: AppType.body,
+            onOpenAddress: widget.onOpenAddress,
+          ),
+        ),
+      ],
     );
   }
 

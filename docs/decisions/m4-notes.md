@@ -24,6 +24,8 @@ Points the spec and the design leave open. Each is easy to reverse. The fields o
 - **HTML in a note is shown as text, and pictures as their description**, so a note never fetches anything.
 - **`link`** beside a selection or a highlight, or the key `L`, puts it into a note that is there or a new one. The notes that cite a highlight stand below it in the reader.
 - **A note stands beside its book** on the left, as in the approved screen, in windows at least 1,000 wide. In narrower ones it fills the screen. It takes the place of the contents, and of the list of notes unless all three fit. Letters typed in it never act on the page.
+- **The user's own words on a highlight** stand below its passage in every linked note that cites it, and in the export. They belong to the highlight and are written in the book, behind `note` or `edit`. Longer thoughts go in the linked note's own text. Notes inside notes were considered and left out, because two notes can already link to each other.
+- **A highlight's note reads as Markdown** like a linked note, so web addresses in it can be pressed. `[[` stays as it is there: `link` does that.
 - **A passage from another book** closes this book and opens the other one, with the same note beside it.
 - **Search** finds notes by title first, then by text and tags, then by the words of the highlights they cite. A search in the library says how many notes it also found.
 - **Tags** are edited behind the word `tags`. A theme in the coming graph of ideas is a note tagged `theme`.

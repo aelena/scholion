@@ -60,6 +60,45 @@ void main() {
     await it.close();
   }, variant: onWindows);
 
+  testWidgets('what is typed after `note` goes into the note', (tester) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    await select(it);
+    await it.press('note');
+    // As a keyboard does it: into what has the cursor, without a press first.
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    tester.testTextInput.enterText('Weigh, see https://example.org/a now');
+    await it.press('done');
+    final mark = it.annotations.all.single;
+    expect(mark.note, 'Weigh, see https://example.org/a now');
+
+    // The address opens, and the linked note shows the same words.
+    await tester.tapOnText(find.textRange.ofSubstring('https://example.org/a'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(it.opened, [Uri.parse('https://example.org/a')]);
+    it.notes.addFrom(mark, title: 'On studies');
+    await tester.pump();
+    await it.press('On studies');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(NoteBeside),
+        matching: find.textContaining('Weigh, see'),
+      ),
+      findsOneWidget,
+    );
+
+    // Going on with the note starts at its end.
+    await it.press('close note');
+    await it.press('notes');
+    if (find.text('edit').evaluate().isEmpty) await it.press('“${mark.text}”');
+    await it.press('edit');
+    final field = tester.widget<EditableText>(find.byType(EditableText).last);
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(field.controller.selection.baseOffset, mark.note!.length);
+    await it.close();
+  }, variant: onWindows);
+
   testWidgets('a highlight joins a note, which the list then names', (
     tester,
   ) async {
