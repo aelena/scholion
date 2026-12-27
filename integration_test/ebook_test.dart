@@ -203,10 +203,14 @@ void main() {
     await app.untilPainted([phrase]);
 
     // The page has the keyboard now, and gives it back for the search field.
-    await mouse.moveTo(box.bottomRight + const Offset(20, 60));
-    await mouse.down(box.bottomRight + const Offset(20, 60));
+    final above = box.topLeft - const Offset(0, 150);
+    await mouse.moveTo(above);
+    await mouse.down(above);
     await mouse.up();
     await tester.pump(const Duration(seconds: 1));
+    debugPrint(
+      'Page has the keyboard: ${await app.ask('document.hasFocus()')}',
+    );
     await app.typeInWindows('^f');
     await app.until(
       'the search field',
@@ -323,6 +327,8 @@ class _App {
     await until('the first page', () async => _place.evaluate().isNotEmpty);
   }
 
+  static int _missing = 0;
+
   static final _place = find.textContaining(RegExp(r'^\d+ / \d+$'));
 
   Future<void> close() async {
@@ -335,7 +341,8 @@ class _App {
     final watch = Stopwatch()..start();
     while (!await isTrue()) {
       if (watch.elapsed > const Duration(seconds: 40)) {
-        await shot('missing');
+        await shot('missing_${_missing++}');
+        debugPrint('Painted: ${await ask('reader.painted()')}');
         fail('Never: $what');
       }
       await tester.pump(const Duration(milliseconds: 100));
@@ -383,7 +390,7 @@ class _App {
     return value is String ? value : (value == null ? '' : jsonEncode(value));
   }
 
-  /// Selects [words], where they are in the chapter on the screen.
+  /// Selects [words] in the chapter on the screen, and turns to them.
   Future<bool> select(String words) async =>
       await ask('''
 (() => {
@@ -392,6 +399,14 @@ class _App {
   while (walker.nextNode()) {
     const at = walker.currentNode.data.indexOf(${jsonEncode(words)})
     if (at < 0) continue
+    const range = doc.createRange()
+    range.setStart(walker.currentNode, at)
+    range.setEnd(walker.currentNode, at + ${words.length})
+    const x = range.getBoundingClientRect().left
+      + doc.defaultView.frameElement.getBoundingClientRect().left
+    // The heading can be the last line of its page.
+    if (x >= innerWidth) return reader.turn('next'), false
+    if (x < 0) return false
     doc.getSelection().setBaseAndExtent(
       walker.currentNode, at, walker.currentNode, at + ${words.length})
     return true
@@ -454,7 +469,11 @@ class _App {
   /// Presses keys as a person would, not through Flutter.
   Future<void> typeInWindows(String keys) => _powershell(
     'Add-Type -AssemblyName System.Windows.Forms; '
-    "[System.Windows.Forms.SendKeys]::SendWait('$keys')",
+    "[System.Windows.Forms.SendKeys]::SendWait('$keys'); "
+    'Add-Type -Namespace W -Name U -MemberDefinition '
+    '\'[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();\'; '
+    r'$h = [W.U]::GetForegroundWindow(); '
+    r'Write-Output "In front: $((Get-Process | Where-Object MainWindowHandle -eq $h).ProcessName)"',
   );
 
   static Future<void> _powershell(String command) async {
@@ -464,5 +483,6 @@ class _App {
       command,
     ]);
     if (result.exitCode != 0) debugPrint('${result.stderr}');
+    if ('${result.stdout}'.isNotEmpty) debugPrint('${result.stdout}');
   }
 }

@@ -85,6 +85,9 @@ class EbookReaderEngine implements ReaderEngine {
   Map<String, Object?>? _look;
   Timer? _patience;
   bool _isOpen = false;
+
+  /// Asked for before the book was open.
+  (Annotation, bool)? _firstMark;
   bool _isHeld = false;
   bool _isDisposed = false;
 
@@ -229,6 +232,10 @@ class EbookReaderEngine implements ReaderEngine {
         _page
           ..call('setLook', [_look])
           ..call('showMarks', [_markList()]);
+        if (_firstMark case (final mark, final isPressed)) {
+          _firstMark = null;
+          goToMark(mark, isPressed: isPressed);
+        }
       case 'failed':
         // Once it is open, something small went wrong, not the book.
         if (!_isOpen) _onFailed();
@@ -584,7 +591,9 @@ class EbookReaderEngine implements ReaderEngine {
 
   @override
   void goToMark(Annotation mark, {bool isPressed = true}) {
-    if (_isOpen) _page.call('goToMark', [mark.id, isPressed]);
+    if (_isOpen) return _page.call('goToMark', [mark.id, isPressed]);
+    // The page can say where it is just before it says that it is ready.
+    _firstMark = (mark, isPressed);
   }
 
   // Ink needs a page that keeps its shape.

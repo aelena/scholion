@@ -143,6 +143,22 @@ void main() {
     expect(reader.annotations.all.single.note, 'Weigh and consider');
   }, variant: onWindows);
 
+  testWidgets('it opens at a highlight, however early that is asked', (
+    tester,
+  ) async {
+    reader = EbookRobot(tester);
+    await reader.open(waits: false, markedCfi: EbookRobot.phraseCfi);
+    reader.page.say('ready', {});
+    reader.move(page: 1, cfi: 'epubcfi(/6/2!/4/2)', offset: 0);
+    await reader.rest();
+    expect(reader.page.callsOf('goToMark'), isEmpty);
+    reader.page.say('opened', {'isFixed': false});
+    expect(reader.page.callsOf('goToMark'), [
+      [reader.annotations.all.single.id, true],
+    ]);
+    await reader.close();
+  }, variant: onWindows);
+
   testWidgets('a pressed highlight can go', (tester) async {
     reader = EbookRobot(tester);
     await reader.open();

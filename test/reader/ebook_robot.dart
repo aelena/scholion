@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_repository.dart';
@@ -80,6 +81,7 @@ class EbookRobot {
     Brightness brightness = Brightness.light,
     double pixelRatio = 1,
     bool waits = true,
+    String? markedCfi,
   }) async {
     tester.view
       ..devicePixelRatio = pixelRatio
@@ -94,6 +96,11 @@ class EbookRobot {
       _book.id,
       onCited: notes.refresh,
     );
+    final marked = markedCfi == null
+        ? null
+        : annotations.highlight([
+            (text: 'Studies', anchor: EpubAnchor(cfi: markedCfi)),
+          ], HighlightColor.ochre).single;
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
@@ -105,6 +112,7 @@ class EbookRobot {
               file: File('unused'),
               annotations: annotations,
               notes: notes,
+              annotationId: marked?.id,
               start: start,
               text: text,
               onText: keptText.add,
