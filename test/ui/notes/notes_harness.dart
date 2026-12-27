@@ -128,7 +128,7 @@ class NotesRobot {
           notes: notes,
           openId: openId,
           query: query,
-          onOpenPassage: (passage) async {
+          onOpenPassage: (passage, _) async {
             openedPassages.add(passage);
             return true;
           },

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -438,6 +440,11 @@ abstract final class NoteMetrics {
   static double get suggestionTarget =>
       Targets._isTouch ? Targets._touch : suggestionRow;
   static const double chooserHeight = 320;
+
+  /// A note beside its book: half of the window, or less when that is more
+  /// than the column needs.
+  static double besideWidth(double window, double side) =>
+      math.min(window / 2, columnWidth + side + Space.xl);
 }
 
 /// Heights of anything that can be pressed.

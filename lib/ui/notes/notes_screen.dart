@@ -28,8 +28,10 @@ class NotesScreen extends StatefulWidget {
 
   final NotesController notes;
 
-  /// Opens the book a passage is in. False when it is not on this device.
-  final Future<bool> Function(CitedPassage passage) onOpenPassage;
+  /// Opens the book a passage is in, for the note that cites it. False when
+  /// the book is not on this device.
+  final Future<bool> Function(CitedPassage passage, String noteId)
+  onOpenPassage;
   final ValueChanged<Uri> onOpenAddress;
 
   /// The note to start with. Null for the list.
@@ -109,7 +111,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> _openPassage(CitedPassage passage) async {
-    final isOpen = await widget.onOpenPassage(passage);
+    final isOpen = await widget.onOpenPassage(passage, _path.last.id!);
     if (isOpen || !mounted) return;
     setState(() => _message = 'This book cannot be opened on this device yet.');
   }

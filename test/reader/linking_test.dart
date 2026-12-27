@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -7,6 +8,9 @@ import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/reading_position.dart';
 
 import '../ui/library_harness.dart' show onAndroid, onWindows, phone;
+
+import 'package:scholion/ui/notes/note_beside.dart';
+
 import 'reader_harness.dart';
 import 'sample_pdf.dart';
 
@@ -35,7 +39,22 @@ void main() {
     await it.press('link');
     await it.press('new note');
     final mark = it.annotations.all.single;
-    final id = it.openedNotes.single;
+    // It opens beside the page, and waits for words.
+    final id = it.notes.all.single.id;
+    expect(find.byType(NoteBeside), findsOneWidget);
+    // Letters that would colour or delete a highlight are only letters here.
+    await it.pressPage(7, 80, 156);
+    await tester.tap(find.byType(TextField).last);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('close'), findsNothing);
+    expect(it.annotations.all, hasLength(1));
+    await tester.enterText(find.byType(TextField).last, 'Weigh');
+    await it.press('close note');
+    expect(find.byType(NoteBeside), findsNothing);
+    expect(it.notes.byId(id)!.body, 'Weigh');
     expect(it.notes.cited(id).single.annotationId, mark.id);
     expect(it.notes.entry(id)!.title, isNotEmpty);
     await it.close();
@@ -56,6 +75,22 @@ void main() {
     await it.settle();
     expect(find.text('Linked to “On studies”.'), findsOneWidget);
     expect(it.notes.cited(note.id), hasLength(1));
+    await it.press('notes');
+    await it.press('On studies');
+    expect(find.byType(NoteBeside), findsOneWidget);
+
+    // Its passage leads back to the page from anywhere in the book.
+    unawaited(it.controller.goToPage(pageNumber: 18));
+    await tester.pump(const Duration(milliseconds: 400));
+    await it.settle();
+    await tester.tap(find.text('Bacon, 7'));
+    await it.settle();
+    await it.wake();
+    expect(find.text('7 / 21'), findsOneWidget);
+
+    // In a narrow window the note opens by itself.
+    await it.close();
+    await it.open(start: start, size: const Size(900, 900));
     await it.press('notes');
     await it.press('On studies');
     expect(it.openedNotes, [note.id]);
@@ -98,6 +133,31 @@ void main() {
     expect(it.openedNotes, hasLength(1));
     await it.close();
   }, variant: onAndroid);
+
+  testWidgets('a note deleted beside its book can come back', (tester) async {
+    final it = ReaderRobot(tester, book);
+    await it.open(start: start);
+    final other = it.notes.add(title: 'Other')!;
+    final note = it.notes.add(
+      title: 'On studies',
+      body: 'See [[${other.id}|Other]]',
+    )!;
+    await it.close();
+    await it.open(start: start, noteId: note.id);
+    await tester.tap(find.text('Other').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('linked from'), findsOneWidget);
+    await it.press('back');
+    await it.press('delete');
+    expect(find.text('Note deleted.'), findsOneWidget);
+    await it.press('undo');
+    expect(find.text('linked notes'), findsOneWidget);
+    await it.press('delete');
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    expect(find.byType(NoteBeside), findsNothing);
+    await it.close();
+  }, variant: onWindows);
 
   testWidgets('a book can open at a highlight', (tester) async {
     final it = ReaderRobot(tester, book);

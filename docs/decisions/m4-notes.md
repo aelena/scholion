@@ -23,6 +23,8 @@ Points the spec and the design leave open. Each is easy to reverse. The fields o
 - **A note is read without its markup** and written with it. Pressing the text starts writing at that place. Everything is kept as it is typed.
 - **HTML in a note is shown as text, and pictures as their description**, so a note never fetches anything.
 - **`link`** beside a selection or a highlight, or the key `L`, puts it into a note that is there or a new one. The notes that cite a highlight stand below it in the reader.
+- **A note stands beside its book** on the left, as in the approved screen, in windows at least 1,000 wide. In narrower ones it fills the screen. It takes the place of the contents, and of the list of notes unless all three fit. Letters typed in it never act on the page.
+- **A passage from another book** closes this book and opens the other one, with the same note beside it.
 - **Search** finds notes by title first, then by text and tags, then by the words of the highlights they cite. A search in the library says how many notes it also found.
 - **Tags** are edited behind the word `tags`. A theme in the coming graph of ideas is a note tagged `theme`.
 - **Keys**: `Ctrl+N` for a new note, `Ctrl+F` to search, `Alt+Left` to go back, `Esc` to stop writing.

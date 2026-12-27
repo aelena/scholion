@@ -53,7 +53,12 @@ class _NotePageState extends State<NotePage> {
   late final _titleKeeper = Keeper(_title, _keepTitle);
   final _titleFocus = FocusNode();
   final _textFocus = FocusNode();
-  late bool _isWriting = _note == null;
+
+  /// A note that was just made, by itself or from a highlight, waits for words.
+  late bool _isWriting = switch (_note) {
+    null => true,
+    final note => note.isAutoCreated && note.body.isEmpty,
+  };
   LinkNames? _names;
   int? _caret;
 
@@ -67,7 +72,7 @@ class _NotePageState extends State<NotePage> {
   void initState() {
     super.initState();
     _titleKeeper;
-    if (_note == null) _titleFocus.requestFocus();
+    if (_isWriting) (_note == null ? _titleFocus : _textFocus).requestFocus();
     _notes.addListener(_onChanged);
   }
 

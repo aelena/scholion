@@ -63,6 +63,32 @@ void main() {
       await reader.close();
     }, variant: onWindows);
 
+    testWidgets('a linked note beside its book, $theme', (tester) async {
+      final reader = ReaderRobot(tester, book);
+      await reader.open(
+        start: const ReadingPosition(pageIndex: 6, y: 0.4),
+        brightness: brightness,
+        pixelRatio: 2,
+      );
+      await mark(reader);
+      final notes = reader.notes;
+      final other = notes.add(title: 'Attention is a choice')!;
+      final note = notes.addFrom(
+        reader.annotations.all.first,
+        title: 'Reading without a verdict',
+      )!;
+      notes.edit(
+        note.id,
+        body:
+            'Bacon asks the reader to weigh before agreeing or objecting.\n\n'
+            'See [[${other.id}|Attention is a choice]].',
+      );
+      await reader.press('notes');
+      await reader.press('Reading without a verdict');
+      await matches('reader_note_$theme');
+      await reader.close();
+    }, variant: onWindows);
+
     testWidgets('marked, phone, $theme', (tester) async {
       final reader = ReaderRobot(tester, book);
       await reader.open(

@@ -62,6 +62,7 @@ class ReaderRobot {
     double pixelRatio = 1,
     bool waits = true,
     String? annotationId,
+    String? noteId,
   }) async {
     tester.view
       ..devicePixelRatio = pixelRatio
@@ -88,6 +89,7 @@ class ReaderRobot {
             start: start,
             onMoved: kept.add,
           ),
+          noteId: noteId,
           onOpenAddress: opened.add,
           onOpenNote: (id) async {
             openedNotes.add(id);

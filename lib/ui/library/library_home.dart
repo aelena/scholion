@@ -123,30 +123,34 @@ class _LibraryHomeState extends State<LibraryHome> {
   Future<bool> _openBook(
     Book book, {
     String? annotationId,
+    String? noteId,
     String backWord = 'library',
   }) async {
     final library = _library!;
     final session = library.read(book, annotationId: annotationId);
     if (session == null) return false;
     final next = await Navigator.of(context).push(
-      fadeRoute<CitedPassage>(
+      fadeRoute<PassageInBook>(
         context,
         (_) => ReaderScreen(
           session: session,
+          noteId: noteId,
           backWord: backWord,
           onOpenNote: _openNoteFromBook,
+          canOpen: (passage) => _bookOf(passage) != null,
         ),
       ),
     );
     library.refresh(book.id);
     if (next != null && mounted) {
-      await _openPassage(next, backWord: backWord);
+      await _openPassage(next.passage, next.noteId, backWord: backWord);
     }
     return true;
   }
 
   Future<bool> _openPassage(
-    CitedPassage passage, {
+    CitedPassage passage,
+    String noteId, {
     String backWord = 'back to note',
   }) async {
     final book = _bookOf(passage);
@@ -154,6 +158,7 @@ class _LibraryHomeState extends State<LibraryHome> {
         await _openBook(
           book,
           annotationId: passage.annotationId,
+          noteId: noteId,
           backWord: backWord,
         );
   }
@@ -176,7 +181,7 @@ class _LibraryHomeState extends State<LibraryHome> {
   );
 
   /// A note over an open book. Returns the passage the user went to from there.
-  Future<CitedPassage?> _openNoteFromBook(String id) {
+  Future<PassageInBook?> _openNoteFromBook(String id) {
     final navigator = Navigator.of(context);
     return navigator.push(
       fadeRoute(
@@ -185,9 +190,9 @@ class _LibraryHomeState extends State<LibraryHome> {
           notes: _library!.notes,
           openId: id,
           backWord: 'book',
-          onOpenPassage: (passage) async {
+          onOpenPassage: (passage, noteId) async {
             if (_bookOf(passage) == null) return false;
-            navigator.pop(passage);
+            navigator.pop((passage: passage, noteId: noteId));
             return true;
           },
           onOpenAddress: openInBrowser,
