@@ -1,4 +1,6 @@
 import '../../data/book.dart';
+import '../../data/note_text.dart';
+import '../../data/zettel.dart';
 import 'sort_key.dart';
 
 /// One choice in the column of words beside the library.
@@ -27,6 +29,29 @@ enum ShelfFilter implements LibraryFilter {
     unread => book.isUnread,
     onThisDevice => book.isOnDevice,
   };
+}
+
+/// The books of one project.
+class ProjectFilter extends LibraryFilter {
+  ProjectFilter(Project project)
+    : id = project.id,
+      label = project.title.isEmpty ? untitled : project.title,
+      _books = project.books.toSet();
+
+  final String id;
+
+  @override
+  final String label;
+  final Set<String> _books;
+
+  @override
+  bool matches(Book book) => _books.contains(book.id);
+
+  @override
+  bool operator ==(Object other) => other is ProjectFilter && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// The kinds of detail a book can be filtered by, in the order shown.
