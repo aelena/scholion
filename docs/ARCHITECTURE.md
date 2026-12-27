@@ -33,10 +33,10 @@ The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Me
 | Read PDFs, resume where you left off | Built | Milestone 1 |
 | Highlights and notes in a PDF, undo | Built | Milestone 2 |
 | Linked notes, backlinks, Markdown export, `scholion://` links | Built | Milestone 4 |
+| Graph of ideas: themes, named links, offline suggestions | Built | Milestone 4b |
 | Pen ink on PDFs | Built | Milestone 2 |
 | PDF copy with annotations, notes of a book as Markdown, deleting books | Built | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
-| Graph of ideas | Planned | Milestone 4b. The [design](decisions/graph-of-ideas.md) is approved |
 | Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
 | AI help | Planned | Milestone 6 |
 
@@ -211,7 +211,7 @@ flowchart TB
   storage -- "HTTPS" --> onedrive
   llmprov -- "HTTPS" --> ai
 
-  class graphview,llm,sync,storage,llmprov,onedrive,ai planned
+  class llm,sync,storage,llmprov,onedrive,ai planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff
@@ -228,7 +228,7 @@ Dependencies point one way: a layer uses only those below it.
 flowchart TB
   subgraph ui["ui/"]
     screens["library · reader · notes<br/>built"]
-    graphui["graph of ideas<br/>planned"]
+    graphui["graph of ideas"]
     design["design/<br/>colours, type, spacing<br/>built"]
   end
   subgraph features["features/"]
@@ -274,7 +274,7 @@ flowchart LR
     note["Linked note<br/>one idea, in the reader's words<br/>built"]
     theme["Theme<br/>a note tagged theme<br/>planned"]
     edges[("edges<br/>derived from the notes<br/>built")]
-    graphview["Graph of ideas<br/>planned"]
+    graphview["Graph of ideas"]
   end
   subgraph out["Taken elsewhere"]
     md["Markdown files<br/>with links back to the passages<br/>built"]

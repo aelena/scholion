@@ -1,6 +1,6 @@
 # Graph of ideas
 
-**Status: approved by the owner, 2026-12-27.** To be built after Milestone 4. The synced file format is unchanged.
+**Status: approved by the owner, 2026-12-27.** Built in Milestone 4b. The synced file format is unchanged.
 
 **Question.** How can quotes from different books be linked by theme and explored as a network, where a quote at the edge of one theme leads to another?
 
@@ -34,3 +34,17 @@
 **Rejected.** A list of themes on each annotation. It changes the synced format, and renaming a theme would rewrite every annotation in it.
 
 **Screens.** `docs/design/graph-all-themes.png`, `graph-one-theme.png` and `graph-phone.png`. The notes and AI suggestions in them are sample data.
+
+## As built
+
+Points the design left open. Each is easy to reverse.
+
+- **Words in the header.** The list of notes has `graph`. In the graph, `list` and `graph` switch between the two forms, `notes` goes back, and `new theme` stands where `new note` was, because an unlinked note would not show there.
+- **Which notes are drawn.** Those linked with a theme or citing one of its quotes, up to four for each theme. The list has all of them.
+- **More than 12 themes.** Each draws its 5 best-connected quotes, and joining quotes are dots without words. Written out they would be too small to read, and their lines would cover the names. One open theme always draws 12.
+- **The places** come from the ids. Themes stand on a loose grid, those that share most next to each other. Adding a theme or a quote can move others.
+- **Removing a link** that the text mentions keeps the words there as plain words. Removing a link or a quote can be undone for ten seconds.
+- **A new theme from a highlight** does not open its note, so reading goes on. It stays when the highlight is deleted.
+- **Suggestions** look for words of four letters or more that at most 30 highlights have. Words such as "which" are left out for English only. In other languages they are ignored once they are common in the library.
+- **`dismissed_suggestions`** is a new table on this device only.
+- **`ask`** is not shown before Milestone 6.

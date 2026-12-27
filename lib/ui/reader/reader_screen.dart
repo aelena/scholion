@@ -433,7 +433,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (chosen == null || !mounted) return _engine.focus();
     final id = _linkTo(chosen, _marksOf(target));
     if (id == null) return;
-    if (chosen.id == null && _canOpenNotes) return _openNote(id);
+    // A new theme needs no words yet, so the user stays in the book.
+    if (chosen.id == null && !chosen.isTheme && _canOpenNotes) {
+      return _openNote(id);
+    }
     _engine.focus();
     setState(
       () => _linked = (id: id, name: _notes.entry(id)?.name ?? chosen.title),
@@ -463,7 +466,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       if (id != null) {
         _notes.cite(id, mark);
       } else {
-        id = _notes.addFrom(mark, title: note.title)?.id;
+        id = _notes.addFrom(mark, title: note.title, isTheme: note.isTheme)?.id;
         if (id == null) return null;
       }
     }
@@ -475,7 +478,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final marks = pressed == null ? _marksOf(_engine.target.value) : [pressed];
     if (marks.isEmpty) return;
     final id =
-        _notes.notepadOf(marks.first) ?? _linkTo((id: null, title: ''), marks);
+        _notes.notepadOf(marks.first) ??
+        _linkTo((id: null, title: '', isTheme: false), marks);
     if (id != null) _openNote(id, startsWriting: true);
   }
 
