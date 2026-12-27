@@ -1,0 +1,240 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import 'report.dart';
+import 'test_pdf.dart';
+
+class PdfCheckPage extends StatefulWidget {
+  const PdfCheckPage({super.key});
+
+  @override
+  State<PdfCheckPage> createState() => PdfCheckPageState();
+}
+
+class PdfCheckPageState extends State<PdfCheckPage> {
+  File? _file;
+  String _name = '';
+  String _status = 'Pick a document';
+  bool _overlays = true;
+  late PdfViewerController _controller;
+  final _opening = Stopwatch();
+  int _memoryBefore = 0;
+  Completer<void> _ready = Completer();
+
+  Future<void> open(String name, Future<File> Function(Directory) make) async {
+    setState(() => _status = 'Writing $name...');
+    final file = await make(await getTemporaryDirectory());
+    if (!mounted) return;
+    setState(() {
+      _file = null;
+      _name = name;
+    });
+    await SchedulerBinding.instance.endOfFrame;
+    _controller = PdfViewerController();
+    _memoryBefore = ProcessInfo.currentRss;
+    _ready = Completer();
+    _opening
+      ..reset()
+      ..start();
+    setState(() {
+      _file = file;
+      _status = '$name, ${(file.lengthSync() / 1e6).toStringAsFixed(1)} MB';
+    });
+    await _ready.future;
+  }
+
+  Future<void> openText() => open('1,000-page text PDF', (dir) => writeTextPdf(File('${dir.path}/text.pdf')));
+
+  Future<void> openScanned() => open('300-page scanned PDF', (dir) async {
+    final scans = [for (var i = 0; i < 6; i++) (await rootBundle.load('assets/scans/scan$i.jpg')).buffer.asUint8List()];
+    return writeScannedPdf(File('${dir.path}/scanned.pdf'), scans);
+  });
+
+  Future<void> _openOwn() async {
+    final picked = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'PDF',
+          extensions: ['pdf'],
+          mimeTypes: ['application/pdf'],
+          uniformTypeIdentifiers: ['com.adobe.pdf'],
+        ),
+      ],
+    );
+    if (picked != null) await open('own PDF', (_) async => File(picked.path));
+  }
+
+  /// Scrolls, zooms and jumps on its own while recording frames and memory.
+  Future<Report> measure() async {
+    final report = Report('PDF: $_name');
+    final controller = _controller;
+    await _sharp(controller);
+    final firstPage = _opening.elapsedMilliseconds;
+    var peak = ProcessInfo.currentRss;
+    final memory = Timer.periodic(const Duration(milliseconds: 100), (_) => peak = max(peak, ProcessInfo.currentRss));
+    final frames = <FrameTiming>[];
+    void record(List<FrameTiming> timings) => frames.addAll(timings);
+    SchedulerBinding.instance.addTimingsCallback(record);
+
+    Future<List<FrameTiming>> phase(Future<void> Function() action) async {
+      await Future<void>.delayed(const Duration(milliseconds: 1200)); // timings arrive in batches
+      frames.clear();
+      await action();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      return [...frames];
+    }
+
+    final pages = controller.pageCount;
+    final scroll = await phase(() async {
+      for (final page in [1, pages ~/ 2]) {
+        await controller.goToPage(pageNumber: page, duration: Duration.zero);
+        await controller.goToPage(pageNumber: page + 12, duration: const Duration(seconds: 5));
+      }
+    });
+    final zoom = await phase(() async {
+      for (final page in [1, pages ~/ 2, pages]) {
+        await controller.goToPage(pageNumber: page, duration: Duration.zero);
+        for (final scale in [4.0, 1.0]) {
+          await controller.setZoom(controller.centerPosition, scale, duration: const Duration(seconds: 1));
+        }
+      }
+    });
+    final jumps = <double>[];
+    final rng = Random(7);
+    for (var i = 0; i < 15; i++) {
+      final watch = Stopwatch()..start();
+      await controller.goToPage(pageNumber: 1 + rng.nextInt(pages), duration: Duration.zero);
+      await _sharp(controller);
+      jumps.add(watch.elapsedMicroseconds / 1000);
+    }
+    SchedulerBinding.instance.removeTimingsCallback(record);
+    memory.cancel();
+
+    report
+      ..add('pages', pages)
+      ..add('overlays', _overlays ? '40 highlights and 30 ink strokes per page' : 'off')
+      ..add(
+        'screen',
+        '${controller.viewSize.width.round()}x${controller.viewSize.height.round()} at '
+            '${ui.PlatformDispatcher.instance.views.first.devicePixelRatio}x, '
+            '${ui.PlatformDispatcher.instance.views.first.display.refreshRate.round()} Hz',
+      )
+      ..add('open to sharp first page', '$firstPage ms')
+      ..add('scroll', _frames(scroll))
+      ..add('zoom', _frames(zoom))
+      ..add('jump to sharp page', 'median ${percentile(jumps, 50).round()} ms, worst ${jumps.reduce(max).round()} ms')
+      ..add('memory', '${(_memoryBefore / 1e6).round()} MB before opening, ${(peak / 1e6).round()} MB at peak');
+    return report;
+  }
+
+  static String _frames(List<FrameTiming> frames) {
+    double ms(Duration d) => d.inMicroseconds / 1000;
+    final build = [for (final f in frames) ms(f.buildDuration)];
+    final raster = [for (final f in frames) ms(f.rasterDuration)];
+    final late60 = frames.where((f) => max(ms(f.buildDuration), ms(f.rasterDuration)) > 16.7).length;
+    return '${frames.length} frames, $late60 over 16.7 ms, '
+        'build p50/p99 ${percentile(build, 50).toStringAsFixed(1)}/${percentile(build, 99).toStringAsFixed(1)} ms, '
+        'raster p50/p99 ${percentile(raster, 50).toStringAsFixed(1)}/${percentile(raster, 99).toStringAsFixed(1)} ms';
+  }
+
+  static Future<void> _sharp(PdfViewerController controller) async {
+    // The state is only re-evaluated once the new position has been painted.
+    await SchedulerBinding.instance.endOfFrame;
+    final deadline = Stopwatch()..start();
+    while (controller.visibleRenderState.value != PdfVisibleRenderState.ready) {
+      if (deadline.elapsed > const Duration(seconds: 30)) throw TimeoutException('page never became sharp');
+      await Future<void>.delayed(const Duration(milliseconds: 4));
+    }
+  }
+
+  void _paintOverlays(Canvas canvas, Rect rect, PdfPage page) {
+    if (!_overlays) return;
+    final highlight = Paint()
+      ..color = const Color(0x55D9A441)
+      ..blendMode = BlendMode.multiply;
+    final ink = Paint()
+      ..color = const Color(0xFF274C77)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    Offset at(double x, double y) => rect.topLeft + Offset(x * rect.width, y * rect.height);
+    for (var i = 0; i < 40; i++) {
+      final y = 0.08 + i * 0.021;
+      canvas.drawRect(Rect.fromPoints(at(0.1, y), at(0.5 + (i % 5) * 0.08, y + 0.012)), highlight);
+    }
+    final rng = Random(page.pageNumber);
+    for (var stroke = 0; stroke < 30; stroke++) {
+      var x = 0.1 + rng.nextDouble() * 0.7, y = 0.1 + rng.nextDouble() * 0.8;
+      for (var i = 0; i < 60; i++) {
+        final nextX = x + 0.002, nextY = y + sin(i / 4) * 0.003;
+        ink.strokeWidth = rect.width * (0.001 + 0.002 * (i / 60));
+        canvas.drawLine(at(x, y), at(nextX, nextY), ink);
+        x = nextX;
+        y = nextY;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final file = _file;
+    return Scaffold(
+      appBar: AppBar(title: const Text('2. Large PDFs')),
+      body: Column(
+        children: [
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton(onPressed: openText, child: const Text('Text, 1,000 pages')),
+              TextButton(onPressed: openScanned, child: const Text('Scanned, 300 pages')),
+              TextButton(onPressed: _openOwn, child: const Text('My own PDF')),
+              TextButton(
+                onPressed: () => setState(() => _overlays = !_overlays),
+                child: Text(_overlays ? 'Overlays on' : 'Overlays off'),
+              ),
+              FilledButton(
+                onPressed: file == null
+                    ? null
+                    : () async {
+                        Object result;
+                        try {
+                          result = await measure();
+                        } catch (error) {
+                          result = 'Measuring failed: $error';
+                        }
+                        if (context.mounted) showReport(context, result);
+                      },
+                child: const Text('Measure (30 s, hands off)'),
+              ),
+              Text(_status),
+            ],
+          ),
+          Expanded(
+            child: file == null
+                ? const SizedBox()
+                : PdfViewer.file(
+                    file.path,
+                    key: ObjectKey(_controller),
+                    controller: _controller,
+                    params: PdfViewerParams(
+                      pagePaintCallbacks: [_paintOverlays],
+                      onViewerReady: (_, _) {
+                        if (!_ready.isCompleted) _ready.complete();
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

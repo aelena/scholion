@@ -1,0 +1,97 @@
+# Builds and tries the throwaway Milestone 0 risk checks. Delete together with spikes/.
+name: Risk checks
+
+on:
+  pull_request:
+    paths: [spikes/**, .github/workflows/spikes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+defaults:
+  run:
+    shell: bash
+    working-directory: spikes/risk_checks
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - &flutter
+        name: Install Flutter
+        working-directory: .
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$RUNNER_TEMP/flutter/bin"; else echo "$RUNNER_TEMP/flutter/bin"; fi >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test test
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - *flutter
+      - run: flutter build windows --release
+      - name: Add the Visual C++ runtime
+        run: cp /c/Windows/System32/{msvcp140,vcruntime140,vcruntime140_1}.dll build/windows/x64/runner/Release/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: risk-checks-windows
+          path: spikes/risk_checks/build/windows/x64/runner/Release
+      - run: flutter test integration_test -d windows
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
+    steps:
+      - uses: actions/checkout@v7
+      - *flutter
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: risk-checks-android
+          path: spikes/risk_checks/build/app/outputs/flutter-apk/app-release.apk
+      - name: Allow hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_tablet
+          working-directory: spikes/risk_checks
+          script: flutter test integration_test -d emulator-5554
+
+  ipad:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - *flutter
+      - run: flutter build ios --release --no-codesign
+      - name: Pack the unsigned .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry risk-checks.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: risk-checks-ipad
+          path: spikes/risk_checks/build/ipa/risk-checks.ipa
+      - name: Try it in an iPad simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')
+          xcrun simctl boot "$DEVICE"
+          flutter test integration_test -d "$DEVICE"
