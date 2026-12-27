@@ -119,15 +119,13 @@ void main() {
 
   test('search finds a book by its highlights and notes', () {
     add(_book('bk_1', 'Ethica'));
-    database.db
-      ..execute(
-        'INSERT INTO annotations (id, book_id, kind, anchor_json, created_at, '
-        "updated_hlc) VALUES ('ann_1', 'bk_1', 'note', '{}', '', '')",
-      )
-      ..execute(
-        'INSERT INTO search_fts (entity_type, entity_id, title, body) '
-        "VALUES ('annotation', 'ann_1', '', 'Deus sive Natura')",
-      );
+    database.index(
+      entityType: 'annotation',
+      entityId: 'ann_1',
+      bookId: 'bk_1',
+      title: '',
+      body: 'Deus sive Natura',
+    );
     expect(books.search('natura'), {'bk_1'});
   });
 

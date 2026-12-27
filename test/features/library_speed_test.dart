@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scholion/data/book_files.dart';
@@ -24,7 +25,12 @@ void main() {
     expect(library.books, hasLength(5000));
 
     var slowest = (0, '');
-    for (final query in ['w', 'wo', 'word12', 'word7 word8', 'author 42']) {
+    for (final query in [
+      // Every step of typing a common word, then two words together.
+      for (var i = 1; i <= _word(0).length; i++) _word(0).substring(0, i),
+      '${_word(1)} ${_word(2)}',
+      'author 42',
+    ]) {
       watch.reset();
       final found = library.search(query)!;
       if (watch.elapsedMilliseconds > slowest.$1) {
@@ -54,37 +60,52 @@ void main() {
   });
 }
 
+/// One of 5,000 invented words. Like real ones they begin in many ways.
+String _word(int number) {
+  const starts = 'bcdfghjklmnprstvwz';
+  const vowels = 'aeiou';
+  final out = StringBuffer();
+  for (var left = number * 7919 + 90; left > 0; left ~/= 90) {
+    out
+      ..write(starts[left % 90 ~/ 5])
+      ..write(vowels[left % 5]);
+  }
+  return '$out';
+}
+
 void _fill(LibraryDatabase database) {
-  String words(int seed) =>
-      [for (var i = 0; i < 25; i++) 'word${(seed * 31 + i * i * 7) % 3000}']
-          .join(' ');
+  final random = Random(1);
+  // Low numbers come up far more often, as common words do.
+  String words() => [
+    for (var i = 0; i < 25; i++)
+      _word((5000 * pow(random.nextDouble(), 4)).toInt()),
+  ].join(' ');
   database.write((hlc) {
-    final db = database.db;
-    final book = db.prepare(
+    final book = database.db.prepare(
       'INSERT INTO books (book_id, sha256, format, title, authors_json, '
       "topics_json, updated_hlc) VALUES (?1, ?1, 'pdf', ?2, ?3, ?4, '')",
     );
-    final note = db.prepare(
-      'INSERT INTO annotations (id, book_id, kind, text, anchor_json, '
-      "created_at, updated_hlc) VALUES (?, ?, 'highlight', ?, '{}', '', '')",
-    );
-    final index = db.prepare(
-      'INSERT INTO search_fts (entity_type, entity_id, title, body) '
-      'VALUES (?, ?, ?, ?)',
-    );
     for (var i = 0; i < 5000; i++) {
-      final (id, title, author) = ('bk_$i', 'Title ${words(i)}', 'Author $i');
+      final (id, title, author) = ('bk_$i', words(), 'Author $i');
       book.execute([id, title, '["$author"]', '["topic ${i % 40}"]']);
-      index.execute(['book', id, title, author]);
+      database.index(
+        entityType: 'book',
+        entityId: id,
+        bookId: id,
+        title: title,
+        body: author,
+      );
       for (var j = 0; j < 10; j++) {
-        final text = words(i * 10 + j);
-        note.execute(['ann_$i-$j', id, text]);
-        index.execute(['annotation', 'ann_$i-$j', '', text]);
+        database.index(
+          entityType: 'annotation',
+          entityId: 'ann_$i-$j',
+          bookId: id,
+          title: '',
+          body: words(),
+        );
       }
     }
-    for (final statement in [book, note, index]) {
-      statement.close();
-    }
+    book.close();
   });
   database.close();
 }

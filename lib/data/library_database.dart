@@ -104,5 +104,37 @@ class LibraryDatabase {
       [logicalPath, hlc],
     );
 
+  /// Makes the words of a book, annotation or zettel searchable, replacing what
+  /// was indexed for it before. Call it inside [write].
+  void index({
+    required String entityType,
+    required String entityId,
+    required String? bookId,
+    required String title,
+    required String body,
+  }) {
+    final known = db.select(
+      'SELECT id FROM search_entries WHERE entity_type = ? AND entity_id = ?',
+      [entityType, entityId],
+    );
+    final int id;
+    if (known.isEmpty) {
+      db.execute(
+        'INSERT INTO search_entries (entity_type, entity_id, book_id) '
+        'VALUES (?, ?, ?)',
+        [entityType, entityId, bookId],
+      );
+      id = db.lastInsertRowId;
+    } else {
+      id = known.first['id'] as int;
+      db.execute('DELETE FROM search_fts WHERE rowid = ?', [id]);
+    }
+    db.execute('INSERT INTO search_fts (rowid, title, body) VALUES (?, ?, ?)', [
+      id,
+      title,
+      body,
+    ]);
+  }
+
   void close() => db.close();
 }

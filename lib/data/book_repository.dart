@@ -68,37 +68,35 @@ class BookRepository {
 
   /// Saves the details the user can edit.
   void saveDetails(Book book) => _database.write((hlc) {
-    _db
-      ..execute(
-        'UPDATE books SET title = ?, authors_json = ?, year = ?, series = ?, '
-        'tags_json = ?, topics_json = ?, updated_hlc = ? WHERE book_id = ?',
-        [
-          book.title,
-          jsonEncode(book.authors),
-          book.year,
-          book.series,
-          jsonEncode(book.tags),
-          jsonEncode(book.topics),
-          hlc,
-          book.id,
-        ],
-      )
-      ..execute(
-        "DELETE FROM search_fts WHERE entity_type = 'book' AND entity_id = ?",
-        [book.id],
-      );
+    _db.execute(
+      'UPDATE books SET title = ?, authors_json = ?, year = ?, series = ?, '
+      'tags_json = ?, topics_json = ?, updated_hlc = ? WHERE book_id = ?',
+      [
+        book.title,
+        jsonEncode(book.authors),
+        book.year,
+        book.series,
+        jsonEncode(book.tags),
+        jsonEncode(book.topics),
+        hlc,
+        book.id,
+      ],
+    );
     _index(book);
     _database.queueUpload('books/${book.id}/meta.json', hlc);
   });
 
-  void _index(Book book) => _db.execute(
-    'INSERT INTO search_fts (entity_type, entity_id, title, body) '
-    "VALUES ('book', ?, ?, ?)",
-    [
-      book.id,
-      book.title,
-      [...book.authors, ?book.series, ...book.tags, ...book.topics].join('\n'),
-    ],
+  void _index(Book book) => _database.index(
+    entityType: 'book',
+    entityId: book.id,
+    bookId: book.id,
+    title: book.title,
+    body: [
+      ...book.authors,
+      ?book.series,
+      ...book.tags,
+      ...book.topics,
+    ].join('\n'),
   );
 
   /// The books whose details, highlights or notes hold a word starting with
@@ -112,9 +110,9 @@ class BookRepository {
     ].join(' AND ');
     if (match.isEmpty) return null;
     final rows = _db.select(
-      'SELECT DISTINCT coalesce(a.book_id, f.entity_id) AS book_id '
-      'FROM search_fts f LEFT JOIN annotations a ON a.id = f.entity_id '
-      "WHERE search_fts MATCH ? AND f.entity_type IN ('book', 'annotation')",
+      'SELECT DISTINCT e.book_id FROM search_fts f '
+      'JOIN search_entries e ON e.id = f.rowid '
+      'WHERE search_fts MATCH ? AND e.book_id IS NOT NULL',
       [match],
     );
     return {for (final row in rows) row['book_id'] as String};
