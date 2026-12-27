@@ -19,13 +19,13 @@ A quiet, local-first app for reading PDFs and EPUBs, annotating them by hand or 
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights and notes in them, and links notes of your own, which can be exported as Markdown; pen ink, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDFs for reading and keeps highlights and notes in them, and links notes of your own, which can be exported as Markdown, and shows them as a graph of ideas; pen ink, other formats and sync are not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Planned features
 
 - **Read** PDF first, then EPUB, MOBI and AZW3.
 - **Annotate** with highlights, Markdown notes and, on PDFs, pen ink. Your original book files are never modified.
-- **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them.
+- **Connect ideas** in a built-in Zettelkasten, with links and backlinks between notes and the passages behind them, and a graph of the themes that join your books.
 - **Work offline.** Everything works without a network connection, and there is no Scholion server.
 - **Sync** between devices through your own OneDrive.
 - **Ask an AI, if you want to**, with your own key or a local Ollama model. Nothing is sent unless you ask.
@@ -88,7 +88,7 @@ flowchart TB
   db ~~~ onedrive
   db ~~~ llm
 
-  class graphui,epubui,sync,ai,onedrive,llm planned
+  class epubui,sync,ai,onedrive,llm planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff
