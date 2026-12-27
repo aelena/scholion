@@ -79,7 +79,19 @@ jobs:
       # On its own: drawing pages would slow the import that is timed above.
       - run: flutter test test/reader/reader_screen_test.dart
       # The running app: import a PDF, read it, leave and come back.
-      - run: flutter test integration_test -d windows
+      - run: flutter test integration_test/reader_test.dart -d windows
+      # E-books in the real web view, hostile ones too.
+      - name: Read e-books in the running app
+        shell: bash
+        run: |
+          mkdir -p shots
+          flutter test integration_test/ebook_test.dart -d windows --dart-define=SHOTS="$(cygpath -m "$PWD/shots")"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ebook-pictures
+          path: shots/
+          if-no-files-found: ignore
       - run: flutter build windows --release
       - name: Add the Visual C++ runtime, which a PC may lack
         shell: bash

@@ -15,8 +15,19 @@ Every dependency supports Windows, Android and iOS and is compatible with GPL-3.
 | `markdown` 7.4 | BSD-3-Clause | Reading the Markdown of notes. Pure Dart, so it runs everywhere; the app draws the result itself. By the Dart team |
 | `pdfium_dart` 0.4, `ffi` | MIT; BSD-3-Clause | Writing highlights and ink into a copy of a PDF, which `pdfrx` cannot do. Both were already in the app as parts of `pdfrx`, so nothing is added to it |
 | `url_launcher` 6.3 | BSD-3-Clause | Opening a web address from a book in the system browser. By the Flutter team |
+| `flutter_inappwebview` 6.2.0-beta.3 | Apache-2.0, which GPL-3.0 allows | The web view that shows e-books: WebView2, Android WebView and WKWebView. The beta that was tested in Milestone 0 |
 | `integration_test` (development only) | BSD-3-Clause | Driving the running app in CI. Part of Flutter |
 | `flutter_lints` (development only) | BSD-3-Clause | Analyzer rules |
+
+## Bundled JavaScript
+Shows EPUB, MOBI and AZW3 books inside the web view. In `assets/reader/foliate-js/`, unmodified, with the licences beside it and in the app's licence list.
+
+| Part | Licence | Taken from |
+|---|---|---|
+| foliate-js | MIT | `johnfactotum/foliate-js`, commit `78914aef4466eb960965702401634c2cb348e9b1` of 2026-05-01. Only the files the app uses |
+| zip.js and fflate | BSD-3-Clause and MIT | `vendor/` of the same commit |
+
+To update: copy the same files from a newer commit, change the commit here, and see that `integration_test/ebook_test.dart` passes on Windows, Android and iPad.
 
 ## Bundled fonts
 SIL Open Font License 1.1, with the licence text beside each font and in the app's licence list. Taken unmodified from the `@expo-google-fonts` packages on npm, which repackage Google Fonts.

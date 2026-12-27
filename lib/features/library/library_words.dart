@@ -28,8 +28,8 @@ extension BookWords on Book {
     if (pageCount != null) '$pageCount pages',
   ].join(' · ');
 
-  /// Other formats wait for Milestone 5, and downloading for Milestone 3.
-  bool get canRead => isOnDevice && format == BookFormat.pdf;
+  /// Downloading waits for Milestone 3.
+  bool get canRead => isOnDevice;
 
   /// Its file was removed before it was ever uploaded.
   bool get needsImport => !isOnDevice && !isUploaded;

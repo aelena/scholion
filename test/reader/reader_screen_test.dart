@@ -118,7 +118,7 @@ void main() {
     });
 
     test('follows the reading', (reader) async {
-      await reader.open(start: const ReadingPosition(pageIndex: 18, y: 0.5));
+      await reader.open(start: const PdfPosition(pageIndex: 18, y: 0.5));
       await reader.press('contents');
       TextDecoration? line(String title) =>
           reader.tester.widget<Text>(inContents(title)).style!.decoration;
@@ -205,27 +205,27 @@ void main() {
       final mouse = await reader.grabScrollBar(300);
       await mouse.up();
       await reader.tester.pump(const Duration(seconds: 2));
-      final kept = reader.kept.last;
+      final kept = reader.kept.last as PdfPosition;
       await reader.close();
 
       await reader.open(start: kept, size: const Size(1100, 700));
       final now = reader.kept;
       await reader.close();
-      expect(now.last.pageIndex, kept.pageIndex);
-      expect(now.last.y, closeTo(kept.y, 0.01));
+      expect((now.last as PdfPosition).pageIndex, kept.pageIndex);
+      expect((now.last as PdfPosition).y, closeTo(kept.y, 0.01));
     });
 
     test('includes the zoom', (reader) async {
       await reader.open();
       await reader.press('larger');
       await reader.close();
-      expect(reader.kept.last.zoom, closeTo(1.2, 0.001));
+      expect((reader.kept.last as PdfPosition).zoom, closeTo(1.2, 0.001));
       await reader.open(start: reader.kept.last);
       expect(reader.controller.currentZoom, closeTo(1.2, 0.001));
     });
 
     test('beyond the end of the file opens the last page', (reader) async {
-      await reader.open(start: const ReadingPosition(pageIndex: 900, y: 1));
+      await reader.open(start: const PdfPosition(pageIndex: 900, y: 1));
       expect(find.text('21 / 21'), findsOneWidget);
     });
   });
@@ -279,7 +279,7 @@ void main() {
   });
 
   test('finds words from the current page on', (reader) async {
-    await reader.open(start: const ReadingPosition(pageIndex: 9, y: 0.5));
+    await reader.open(start: const PdfPosition(pageIndex: 9, y: 0.5));
     await reader.press('find');
     await reader.tester.enterText(find.byType(TextField), 'Of Gardens');
     await reader.tester.pump(const Duration(seconds: 1));

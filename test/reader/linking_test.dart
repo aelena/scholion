@@ -24,7 +24,7 @@ void main() {
   });
   tearDownAll(() => folder.deleteSync(recursive: true));
 
-  const start = ReadingPosition(pageIndex: 6, y: 0.4);
+  const start = PdfPosition(pageIndex: 6, y: 0.4);
   Future<void> select(ReaderRobot it) =>
       it.select(7, const Offset(56, 156), const Offset(200, 176));
   Future<Annotation> highlight(ReaderRobot it) async =>
@@ -225,7 +225,7 @@ void main() {
     final mark = await highlight(it);
     await it.close();
     await it.open(
-      start: const ReadingPosition(pageIndex: 18, y: 0.5),
+      start: const PdfPosition(pageIndex: 18, y: 0.5),
       annotationId: mark.id,
     );
     await it.settle();

@@ -217,7 +217,7 @@ class _BookMenuState extends State<_BookMenu> {
   List<Widget> _choices(AppColors colors) => [
     for (final (word, hint, onPressed) in [
       if (_book.markCount > 0) ...[
-        if (_book.canRead)
+        if (_book.canRead && _book.format == BookFormat.pdf)
           (
             'export pdf',
             'A copy with your highlights, notes and pen notes in it.',

@@ -138,7 +138,7 @@ class AnnotationRepository {
       note: row['note_md'] as String?,
       colorName: row['color'] as String?,
       anchorJson: anchor,
-      anchor: PdfAnchor.tryParse(anchor),
+      anchor: Anchor.tryParse(anchor),
       inkRef: row['ink_ref'] as String?,
       ink: row['payload'] as Uint8List?,
       enrichmentJson: row['llm_enrichment_json'] as String?,

@@ -37,7 +37,7 @@ The C4 views (sections 1 to 4) use C4 notation on Mermaid flowcharts, because Me
 | Pen ink on PDFs | Built | Milestone 2 |
 | PDF copy with annotations, notes of a book as Markdown, deleting books | Built | Milestone 2 |
 | Sync through OneDrive | Planned | Milestone 3. The queue of changes to upload is already kept |
-| Read EPUB, MOBI and AZW3 | Planned | Milestone 5. They can be imported already |
+| Read EPUB, MOBI and AZW3, with highlights and notes | Built | Milestone 5 |
 | AI help | Planned | Milestone 6 |
 
 **Keeping this page true.** A pull request that builds a planned part moves it in this table and takes it out of the `planned` line of each diagram, here and in the README.
@@ -87,7 +87,7 @@ flowchart TB
     direction TB
     app["App<br/>[Container: Flutter, Dart]<br/><i>Screens, features, repositories</i>"]:::container
     pdfium["PDF engine<br/>[Container: pdfrx, PDFium]<br/><i>Draws pages, finds words</i>"]:::container
-    web["EPUB reader<br/>[Container: foliate-js in a WebView]<br/><i>No book scripts, no network</i>"]:::container
+    web["E-book reader<br/>[Container: foliate-js in a WebView]<br/><i>No book scripts, no network</i>"]:::container
     db[("Library database<br/>[Container: SQLite, FTS5]<br/><i>Books, highlights, notes,<br/>search, upload queue</i>")]:::container
     books[("Book folder<br/>[Container: files]<br/><i>The app's own copies</i>")]:::container
     keys[("Secure storage<br/>[Container: platform keychain]<br/><i>Sign-in tokens, AI keys</i>")]:::container
@@ -106,7 +106,7 @@ flowchart TB
   app -- "syncs" --> onedrive
   app -- "asks" --> ai
 
-  class web,keys,onedrive,ai planned
+  class keys,onedrive,ai planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff
@@ -115,11 +115,11 @@ flowchart TB
   classDef planned stroke-dasharray:5 4,stroke-width:2px
 ```
 
-Built: the app, the PDF engine, the database and the book folder.
+Built: the app, the PDF engine, the e-book reader, the database and the book folder.
 
 ## 3. Components: library and reading (C4 level 3)
 
-Names are classes in `lib/`. `ReaderScreen` knows only the `ReaderEngine` interface, so a second engine for EPUB needs no second screen.
+Names are classes in `lib/`. `ReaderScreen` knows only the `ReaderEngine` interface, so PDFs and e-books share one screen. How e-books are shown safely is in [m5-e-books.md](decisions/m5-e-books.md).
 
 ```mermaid
 flowchart TB
@@ -130,7 +130,8 @@ flowchart TB
     readscreen["ReaderScreen<br/>[Component: ui/reader]<br/><i>page, contents, find, footer</i>"]:::component
     engine["ReaderEngine<br/>[Component: interface, ui/reader]<br/><i>what a screen needs from any book</i>"]:::component
     pdf["PdfReaderEngine<br/>[Component: ui/reader/pdf]<br/><i>PDF</i>"]:::component
-    epub["EPUB engine<br/>[Component: foliate-js]<br/><i>EPUB, MOBI, AZW3</i>"]:::component
+    epub["EbookReaderEngine<br/>[Component: ui/reader/ebook]<br/><i>EPUB, MOBI, AZW3</i>"]:::component
+    bookserver["BookServer<br/>[Component: features/reading]<br/><i>hands one e-book to the web view,<br/>on this device only</i>"]:::component
     libctl["LibraryController<br/>[Component: features/library]<br/><i>books, import, search</i>"]:::component
     session["ReadingSession<br/>[Component: features/reading]<br/><i>one opened book</i>"]:::component
     bookrepo["BookRepository<br/>[Component: data]<br/><i>details, position, search</i>"]:::component
@@ -139,6 +140,7 @@ flowchart TB
   end
 
   pdfium["PDF engine<br/>[Container]"]:::container
+  web["E-book reader<br/>[Container]"]:::container
   db[("Library database<br/>[Container]")]:::container
   books[("Book folder<br/>[Container]")]:::container
 
@@ -154,10 +156,11 @@ flowchart TB
   libctl --> bookfiles
   bookrepo --> database
   pdf --> pdfium
+  epub --> bookserver
+  bookserver --> web
   database -- "SQL" --> db
   bookfiles -- "copies" --> books
 
-  class epub planned
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef system fill:#1168bd,stroke:#0b4884,color:#fff
   classDef container fill:#438dd5,stroke:#2e6295,color:#fff

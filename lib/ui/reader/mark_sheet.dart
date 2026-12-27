@@ -22,6 +22,7 @@ class MarkSheet extends StatefulWidget {
     required this.onLink,
     this.citing = const [],
     required this.onOpenNote,
+    this.pages = const {},
     required this.onOpenAddress,
   });
 
@@ -41,6 +42,9 @@ class MarkSheet extends StatefulWidget {
   final List<({String id, String title})> citing;
   final ValueChanged<String> onOpenNote;
   final ValueChanged<Uri> onOpenAddress;
+
+  /// Where the marks of an e-book are.
+  final Map<String, int?> pages;
 
   @override
   State<MarkSheet> createState() => _MarkSheetState();
@@ -79,7 +83,7 @@ class _MarkSheetState extends State<MarkSheet> {
           spacing: ReaderMetrics.sheetGap,
           children: [
             Text(
-              placeLabel(mark),
+              placeLabel(mark, widget.pages),
               style: AppType.hint.copyWith(color: colors.inkFaint),
             ),
             if (widget.isEditing)

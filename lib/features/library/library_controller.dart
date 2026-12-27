@@ -121,6 +121,10 @@ class LibraryController extends ChangeNotifier {
         if (!_isDisposed) _database.keepSetting('pen', pen.toJson());
       },
       start: _repository.position(book.id),
+      text: _repository.text,
+      onText: (text) {
+        if (!_isDisposed) _repository.saveText(text);
+      },
       onMoved: (position) {
         // The window can close while a book is open.
         if (_isDisposed) return;

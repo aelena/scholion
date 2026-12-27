@@ -79,6 +79,20 @@ See **this**
 ''');
   });
 
+  test('the marks of an e-book follow its words, without pages', () {
+    Annotation mark(String cfi, String text) => Annotation.highlight(
+      bookId: 'bk_1',
+      passage: (text: text, anchor: EpubAnchor(cfi: cfi)),
+      color: HighlightColor.sage,
+      now: DateTime.utc(2026),
+    );
+    final text = notesAsMarkdown(_book('The Essays'), [
+      mark('epubcfi(/6/10!/4/2,/1:0,/1:9)', 'Last'),
+      mark('epubcfi(/6/4!/4/2,/1:0,/1:9)', 'First').withNote('Mine'),
+    ]);
+    expect(text, endsWith('1625\n\n> First\n\nMine\n\n> Last\n'));
+  });
+
   test('file names suit every system', () {
     for (final (title, name) in [
       ('The Essays', 'The Essays'),

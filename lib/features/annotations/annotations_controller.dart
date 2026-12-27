@@ -145,7 +145,7 @@ class AnnotationsController extends ChangeNotifier {
   /// Leaves only [strokes] of a piece of ink, or nothing of it.
   bool keepStrokes(String id, List<InkStroke> strokes) {
     final before = _byId[id];
-    final pageIndex = before?.anchor?.pageIndex;
+    final pageIndex = before?.pdfAnchor?.pageIndex;
     if (before == null || pageIndex == null) return false;
     if (strokes.isEmpty) return delete(id);
     return _do(
@@ -274,6 +274,8 @@ class AnnotationsController extends ChangeNotifier {
   /// never left out.
   void _sort() {
     (int, int, double) place(Annotation it) => switch (it.anchor) {
+      // Those of an e-book are compared by their CFI below.
+      EpubAnchor() => (0, 0, 0),
       null => (1 << 40, 0, 0),
       PdfAnchor(:final pageIndex, :final charStart?) => (
         pageIndex,
@@ -293,6 +295,13 @@ class AnnotationsController extends ChangeNotifier {
           a.$1.$2.compareTo(b.$1.$2),
           a.$1.$3.compareTo(b.$1.$3),
         ]) {
+          if (order != 0) return order;
+        }
+        if ((a.$2.anchor, b.$2.anchor) case (
+          EpubAnchor(cfi: final first),
+          EpubAnchor(cfi: final second),
+        )) {
+          final order = EpubAnchor.compare(first, second);
           if (order != 0) return order;
         }
         return a.$2.id.compareTo(b.$2.id);

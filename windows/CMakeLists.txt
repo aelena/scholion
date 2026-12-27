@@ -6,6 +6,10 @@ project(scholion LANGUAGES CXX)
 # the on-disk name of your application.
 set(BINARY_NAME "scholion")
 
+# The web view plugin still uses the coroutines from before C++20, which newer
+# compilers refuse without this.
+add_definitions(-D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
