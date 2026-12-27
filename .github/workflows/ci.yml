@@ -70,7 +70,24 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # File names, locks and SQLite behave differently here than on Linux.
+      - run: flutter test test/data test/features
       - run: flutter build windows --release
+      - name: Add the Visual C++ runtime, which a PC may lack
+        shell: bash
+        run: cp /c/Windows/System32/{msvcp140,vcruntime140,vcruntime140_1}.dll build/windows/x64/runner/Release/
+      - name: Start the app and see that it opens its library
+        shell: pwsh
+        run: |
+          $folder = "build/windows/x64/runner/Release"
+          Get-ChildItem $folder -Name
+          $app = Start-Process (Get-Item "$folder/*.exe").FullName -PassThru
+          $library = "$env:LOCALAPPDATA/io.github.aelena.scholion/library/library.db"
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $library); $i++) { Start-Sleep 1 }
+          Start-Sleep 3
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
+          if (-not (Test-Path $library)) { throw "The app did not create its library" }
+          $app | Stop-Process
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scholion-windows
