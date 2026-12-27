@@ -67,7 +67,7 @@ Not in `main` yet.
 
 **Added**
 
-- Counts and pages in long lists of notes, and a search in a book's own highlights and notes
+- Counts and pages in long lists of notes, and a search in a book's own highlights and notes ([#30](https://github.com/aelena/scholion/pull/30))
 
 ### 27 December 2026
 
