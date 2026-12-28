@@ -63,6 +63,12 @@ Not in `main` yet.
 
 - **Planned:** sync through OneDrive, then AI help
 
+### 28 December 2026
+
+**Added**
+
+- A website for the app, ready to be published, with a privacy page and a contact link ([#29](https://github.com/aelena/scholion/pull/29))
+
 ### 27 December 2026
 
 **Added**
