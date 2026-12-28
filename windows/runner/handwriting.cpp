@@ -39,6 +39,14 @@ void Languages(Result result) {
   }
 }
 
+// Kept for as long as the app runs, and never released. Windows still uses the
+// recogniser for a moment after it has handed over the words, and crashes when
+// it is gone by then.
+const InkRecognizerContainer& Recognizers() {
+  static const auto* const recognizers = new InkRecognizerContainer();
+  return *recognizers;
+}
+
 // The words in the strokes, each as its best guess.
 winrt::Windows::Foundation::IAsyncOperation<winrt::hstring> Recognize(
     std::vector<std::vector<double>> strokes) {
@@ -65,10 +73,12 @@ winrt::Windows::Foundation::IAsyncOperation<winrt::hstring> Recognize(
   }
 
   std::wstring text;
-  InkRecognizerContainer recognizers;
+  const InkRecognizerContainer& recognizers = Recognizers();
   if (page.GetStrokes().Size() > 0 && recognizers.GetRecognizers().Size() > 0) {
     const auto words =
         co_await recognizers.RecognizeAsync(page, InkRecognitionTarget::All);
+    // Lets Windows finish the call that brought the words.
+    co_await winrt::resume_background();
     for (const InkRecognitionResult& word : words) {
       const auto candidates = word.GetTextCandidates();
       if (candidates.Size() == 0) {
