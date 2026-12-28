@@ -43,8 +43,11 @@ void Languages(Result result) {
 // recogniser for a moment after it has handed over the words, and crashes when
 // it is gone by then.
 const InkRecognizerContainer& Recognizers() {
-  static const auto* const recognizers = new InkRecognizerContainer();
-  return *recognizers;
+  struct Kept {
+    InkRecognizerContainer recognizers;
+  };
+  static const Kept* const kept = new Kept();
+  return kept->recognizers;
 }
 
 // The words in the strokes, each as its best guess.
