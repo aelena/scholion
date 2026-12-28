@@ -67,7 +67,7 @@ Not in `main` yet.
 
 **Added**
 
-- A website for the app, ready to be published ([#29](https://github.com/aelena/scholion/pull/29))
+- A website for the app, ready to be published, with a privacy page and a contact link ([#29](https://github.com/aelena/scholion/pull/29))
 - Browsing notes by theme, by book and in sequence, and `continue` for the next note in a line of thought ([#24](https://github.com/aelena/scholion/pull/24))
 - Exporting a book's highlights and notes as JSON, with the linked notes that cite the book in that and the Markdown file ([#25](https://github.com/aelena/scholion/pull/25))
 - Projects, which group books and have a page of their own ([#23](https://github.com/aelena/scholion/pull/23))
