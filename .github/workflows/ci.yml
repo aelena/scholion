@@ -91,6 +91,13 @@ jobs:
       - run: flutter test integration_test/reader_test.dart -d windows
       - run: flutter test integration_test/handwriting_test.dart -d windows
         timeout-minutes: 8
+      - name: Show crashes that Windows recorded
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=1,2} -MaxEvents 10 -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, ProviderName, Message
+          exit 0
       # E-books in the real web view, hostile ones too.
       - name: Read e-books in the running app
         shell: bash
