@@ -39,51 +39,60 @@ void Languages(Result result) {
   }
 }
 
-// Starts and ends on the window's own thread, and does not block it.
-winrt::fire_and_forget Read(std::vector<std::vector<double>> strokes,
-                            Result result) {
-  try {
-    InkStrokeBuilder builder;
-    InkStrokeContainer page;
-    for (const std::vector<double>& stroke : strokes) {
-      std::vector<InkPoint> points;
-      for (size_t i = 0; i + 2 < stroke.size(); i += 3) {
-        points.emplace_back(
-            winrt::Windows::Foundation::Point(static_cast<float>(stroke[i]),
-                                              static_cast<float>(stroke[i + 1])),
-            std::clamp(static_cast<float>(stroke[i + 2]), 0.0f, 1.0f));
-      }
-      if (points.empty()) {
-        continue;
-      }
-      page.AddStroke(builder.CreateStrokeFromInkPoints(
-          winrt::single_threaded_vector<InkPoint>(std::move(points)),
-          winrt::Windows::Foundation::Numerics::float3x2::identity()));
-    }
+// The words in the strokes, each as its best guess.
+winrt::Windows::Foundation::IAsyncOperation<winrt::hstring> Recognize(
+    std::vector<std::vector<double>> strokes) {
+  // On the window's own thread the recogniser blocks for good, and the app
+  // with it.
+  co_await winrt::resume_background();
 
-    InkRecognizerContainer recognizers;
-    if (page.GetStrokes().Size() == 0 ||
-        recognizers.GetRecognizers().Size() == 0) {
-      result->Success();
-      co_return;
+  InkStrokeBuilder builder;
+  InkStrokeContainer page;
+  for (const std::vector<double>& stroke : strokes) {
+    std::vector<InkPoint> points;
+    for (size_t i = 0; i + 2 < stroke.size(); i += 3) {
+      points.emplace_back(
+          winrt::Windows::Foundation::Point(static_cast<float>(stroke[i]),
+                                            static_cast<float>(stroke[i + 1])),
+          std::clamp(static_cast<float>(stroke[i + 2]), 0.0f, 1.0f));
     }
+    if (points.empty()) {
+      continue;
+    }
+    page.AddStroke(builder.CreateStrokeFromInkPoints(
+        winrt::multi_threaded_vector<InkPoint>(std::move(points)),
+        winrt::Windows::Foundation::Numerics::float3x2::identity()));
+  }
+
+  std::wstring text;
+  InkRecognizerContainer recognizers;
+  if (page.GetStrokes().Size() > 0 && recognizers.GetRecognizers().Size() > 0) {
     const auto words =
         co_await recognizers.RecognizeAsync(page, InkRecognitionTarget::All);
-    std::string text;
     for (const InkRecognitionResult& word : words) {
       const auto candidates = word.GetTextCandidates();
       if (candidates.Size() == 0) {
         continue;
       }
       if (!text.empty()) {
-        text += ' ';
+        text += L' ';
       }
-      text += winrt::to_string(candidates.GetAt(0));
+      text += candidates.GetAt(0);
     }
+  }
+  co_return winrt::hstring(text);
+}
+
+// Answers on the window's own thread, where it is called, and does not block
+// it.
+winrt::fire_and_forget Read(std::vector<std::vector<double>> strokes,
+                            Result result) {
+  try {
+    const winrt::hstring text = co_await Recognize(std::move(strokes));
     if (text.empty()) {
       result->Success();
     } else {
-      result->Success(EncodableValue(text));
+      result->Success(EncodableValue(winrt::to_string(text)));
     }
   } catch (const winrt::hresult_error& error) {
     Fail(result, error);
