@@ -108,6 +108,31 @@ class NotesRobot {
     notes = NotesController(repository);
   }
 
+  /// Adds so many notes that no list shows them all: under a theme, and each
+  /// behind the one before.
+  void crowd() {
+    final theme = notes.addTheme('Practice')!.id;
+    final ids = [theme];
+    String? last;
+    for (var i = 1; i <= 60; i++) {
+      final title = 'Exercise $i';
+      last = last == null
+          ? notes.add(title: title)!.id
+          : notes.continueWith(last, title: title);
+      notes.link(theme, last!, LinkRelation.related);
+      ids.add(last);
+    }
+    // The pictures show the day, which must not be today's.
+    for (final (index, id) in ids.indexed) {
+      final part = '$index'.padLeft(3, '0');
+      database.db.execute('UPDATE zettels SET updated_hlc = ? WHERE id = ?', [
+        '2026-12-27T13:00:00.${part}Z-0000-devA',
+        id,
+      ]);
+    }
+    notes.refresh();
+  }
+
   /// Adds a theme and a line of thought to the notes of [fill].
   void shelve() {
     final theme = notes.addTheme('Judgment')!.id;
