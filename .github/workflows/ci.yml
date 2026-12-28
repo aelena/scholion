@@ -89,14 +89,37 @@ jobs:
           Add-WindowsCapability -Online -Name "Language.Handwriting~~~en-US~0.0.1.0"
       # The running app: import a PDF, read it, leave and come back.
       - run: flutter test integration_test/reader_test.dart -d windows
+      # TEMPORARY, to find a crash. Goes before this is merged.
+      - name: Run the app under a debugger from here on
+        shell: pwsh
+        run: |
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if (-not (Test-Path $cdb)) {
+            Get-ChildItem 'C:\ProgramData\Package Cache' -Recurse -Filter winsdksetup.exe -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime | Select-Object -Last 1 |
+              ForEach-Object { Start-Process $_.FullName -ArgumentList '/features OptionId.WindowsDesktopDebuggers /q /norestart' -Wait }
+          }
+          "cdb: $(Test-Path $cdb)"
+          New-Item -ItemType Directory -Force C:\dbg | Out-Null
+          $show = '.echo STOPPED; .lastevent; .exr -1; .ecxr; kn 60; .echo ALL; ~*kn 40; q'
+          $lines = @('av', 'c0000409', 'c000027b', 'c0000374', 'c0000602', 'c00000fd', '80000003', '40000015') |
+            ForEach-Object { "sxe -c `"$show`" -c2 `"$show`" $_" }
+          $lines += 'sxe -c ".echo EXITING; ~*kn 40; q" epr'
+          $lines += 'g'
+          $lines | Set-Content C:\dbg\start.txt
+          if (Test-Path $cdb) {
+            $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\scholion.exe'
+            New-Item -Force $key | Out-Null
+            Set-ItemProperty $key Debugger "`"$cdb`" -G -y srv*C:\sym*https://msdl.microsoft.com/download/symbols -logo C:\dbg\log.txt -cf C:\dbg\start.txt"
+          }
       - run: flutter test integration_test/handwriting_test.dart -d windows
         timeout-minutes: 8
-      - name: Show crashes that Windows recorded
+      # TEMPORARY, to find a crash. Goes before this is merged.
+      - name: Show the debugger's log
         if: failure()
         shell: pwsh
         run: |
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=1,2} -MaxEvents 10 -ErrorAction SilentlyContinue |
-            Format-List TimeCreated, ProviderName, Message
+          if (Test-Path C:\dbg\log.txt) { Get-Content C:\dbg\log.txt | Where-Object { $_ -notmatch 'ModLoad' } | Select-Object -Last 600 }
           exit 0
       # E-books in the real web view, hostile ones too.
       - name: Read e-books in the running app
