@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/note_shelves.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
+import '../../features/library/library_words.dart';
+import '../widgets/list_pages.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 
@@ -45,11 +49,32 @@ class ShelvesList extends StatefulWidget {
 }
 
 class _ShelvesListState extends State<ShelvesList> {
-  /// The shelves that show all of their notes.
-  final _open = <Shelf>{};
+  /// How many notes are shown of each shelf or sequence the user opened.
+  final _shown = <String, int>{};
 
   /// Where to begin with a theme, as in the index of a box of cards.
-  static const _starting = 2;
+  static const _startOfTheme = 2;
+
+  /// The others show a little more, because their order says less about them.
+  static const _start = 5;
+
+  /// How many of [count] to show of the shelf or sequence [id]. One more is
+  /// shown instead of the word that would ask for it.
+  int _lengthOf(String id, int count, {int start = _start}) {
+    final shown = _shown[id] ?? (widget.found == null ? start : ListPage.size);
+    return count <= shown + 1 ? count : shown;
+  }
+
+  Widget _more(String id, int shown, int count) => _indented(
+    1,
+    WordButton(
+      '${math.min(ListPage.size, count - shown)} more',
+      onPressed: () => setState(() => _shown[id] = shown + ListPage.size),
+      minHeight: Targets.listWord,
+      style: AppType.hint,
+      color: AppColors.of(context).inkSoft,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -101,34 +126,23 @@ class _ShelvesListState extends State<ShelvesList> {
                 if (found.contains(it.note.id)) it,
             ];
       if (notes.isEmpty && !isNamed) continue;
-      // An index gives a few places to start, not everything.
-      final isCut =
-          shelf.themeId != null &&
-          found == null &&
-          notes.length > _starting + 1 &&
-          !_open.contains(shelf);
-      rows.add(
-        ({required isFirst}) => _heading(context, shelf, isFirst: isFirst),
+      final length = _lengthOf(
+        shelf.id,
+        notes.length,
+        start: shelf.themeId == null ? _start : _startOfTheme,
       );
-      for (final (:note, :page) in isCut ? notes.take(_starting) : notes) {
+      rows.add(
+        ({required isFirst}) =>
+            _heading(context, shelf, notes.length, isFirst: isFirst),
+      );
+      for (final (:note, :page) in notes.take(length)) {
         rows.add(
           ({required isFirst}) =>
               _note(context, note, detail: page == null ? null : 'p. $page'),
         );
       }
-      if (isCut) {
-        rows.add(
-          ({required isFirst}) => _indented(
-            1,
-            WordButton(
-              'all ${notes.length} notes',
-              onPressed: () => setState(() => _open.add(shelf)),
-              minHeight: Targets.listWord,
-              style: AppType.hint,
-              color: AppColors.of(context).inkSoft,
-            ),
-          ),
-        );
+      if (length < notes.length) {
+        rows.add(({required isFirst}) => _more(shelf.id, length, notes.length));
       }
     }
     return rows;
@@ -136,28 +150,55 @@ class _ShelvesListState extends State<ShelvesList> {
 
   List<Widget Function({required bool isFirst})> _sequences(
     BuildContext context,
-  ) => [
-    for (final (:note, :number, :depth) in widget.shelves.sequences)
-      if (widget.found?.contains(note.id) ?? true)
-        ({required isFirst}) => Padding(
-          padding: EdgeInsets.only(top: depth == 0 && !isFirst ? Space.l : 0),
-          child: _note(
-            context,
-            note,
-            number: number,
-            // A search leaves gaps, and a long line of thought would leave no
-            // room for its titles.
-            depth: depth.clamp(0, NoteMetrics.deepestIndent),
-          ),
-        ),
-  ];
+  ) {
+    final sequences = <List<SequencedNote>>[];
+    for (final row in widget.shelves.sequences) {
+      if (row.depth == 0) sequences.add([]);
+      if (widget.found?.contains(row.note.id) ?? true) sequences.last.add(row);
+    }
+    sequences.removeWhere((sequence) => sequence.isEmpty);
+    return [
+      for (final sequence in sequences)
+        ...() {
+          final id = sequence.first.note.id;
+          final length = _lengthOf(id, sequence.length);
+          return [
+            for (final (index, (:note, :number, :depth))
+                in sequence.take(length).indexed)
+              ({required bool isFirst}) => Padding(
+                padding: EdgeInsets.only(
+                  top: index == 0 && !isFirst ? Space.l : 0,
+                ),
+                child: _note(
+                  context,
+                  note,
+                  number: number,
+                  detail: index == 0 && length < sequence.length
+                      ? countOf(sequence.length, 'note')
+                      : null,
+                  // A search leaves gaps, and a long line of thought would
+                  // leave no room for its titles.
+                  depth: depth.clamp(0, NoteMetrics.deepestIndent),
+                ),
+              ),
+            if (length < sequence.length)
+              ({required bool isFirst}) => _more(id, length, sequence.length),
+          ];
+        }(),
+    ];
+  }
 
   Widget _indented(int depth, Widget child) => Padding(
     padding: EdgeInsets.only(left: depth * NoteMetrics.indent),
     child: child,
   );
 
-  Widget _heading(BuildContext context, Shelf shelf, {required bool isFirst}) {
+  Widget _heading(
+    BuildContext context,
+    Shelf shelf,
+    int count, {
+    required bool isFirst,
+  }) {
     final colors = AppColors.of(context);
     final name =
         shelf.name ??
@@ -201,6 +242,10 @@ class _ShelvesListState extends State<ShelvesList> {
                   style: AppType.author.copyWith(color: colors.inkSoft),
                 ),
               ),
+            Text(
+              countOf(count, 'note'),
+              style: AppType.hint.copyWith(color: colors.inkFaint),
+            ),
           ],
         ),
       ),

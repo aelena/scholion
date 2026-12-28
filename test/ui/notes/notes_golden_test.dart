@@ -29,6 +29,16 @@ void main() {
       await matches('note_writing_$theme');
     }, variant: onWindows);
 
+    testWidgets('many notes, $theme', (tester) async {
+      final it = NotesRobot(tester);
+      await it.fill();
+      it.crowd();
+      await it.show(brightness: brightness, pixelRatio: 2);
+      await matches('notes_many_$theme');
+      await it.press('in sequence');
+      await matches('notes_many_in_sequence_$theme');
+    }, variant: onWindows);
+
     testWidgets('Markdown while it is written, $theme', (tester) async {
       final it = NotesRobot(tester);
       await it.fill();
