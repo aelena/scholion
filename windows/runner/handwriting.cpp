@@ -7,6 +7,7 @@
 #include <winrt/Windows.UI.Input.Inking.h>
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <utility>
 #include <variant>
@@ -39,16 +40,19 @@ void Languages(Result result) {
   }
 }
 
-// Kept for as long as the app runs, and never released. Windows still uses the
-// recogniser for a moment after it has handed over the words, and crashes when
-// it is gone by then.
-const InkRecognizerContainer& Recognizers() {
-  struct Kept {
-    InkRecognizerContainer recognizers;
-  };
-  static const Kept* const kept = new Kept();
-  return kept->recognizers;
+// Holds on to a recogniser for a while.
+winrt::fire_and_forget ReleaseLater(InkRecognizerContainer recognizers) {
+  co_await winrt::resume_after(std::chrono::seconds(5));
 }
+
+// The recogniser of one reading, released a while after its end. Windows still uses it for a
+// moment after it has handed over the words, and crashes when it is gone by
+// then. For the same reason every reading has its own: a second one would get
+// into the way of the first being finished.
+struct OneReading {
+  InkRecognizerContainer recognizers;
+  ~OneReading() { ReleaseLater(recognizers); }
+};
 
 // The words in the strokes, each as its best guess.
 winrt::Windows::Foundation::IAsyncOperation<winrt::hstring> Recognize(
@@ -76,10 +80,11 @@ winrt::Windows::Foundation::IAsyncOperation<winrt::hstring> Recognize(
   }
 
   std::wstring text;
-  const InkRecognizerContainer& recognizers = Recognizers();
-  if (page.GetStrokes().Size() > 0 && recognizers.GetRecognizers().Size() > 0) {
-    const auto words =
-        co_await recognizers.RecognizeAsync(page, InkRecognitionTarget::All);
+  const OneReading own;
+  if (page.GetStrokes().Size() > 0 &&
+      own.recognizers.GetRecognizers().Size() > 0) {
+    const auto words = co_await own.recognizers.RecognizeAsync(
+        page, InkRecognitionTarget::All);
     // Lets Windows finish the call that brought the words.
     co_await winrt::resume_background();
     for (const InkRecognitionResult& word : words) {

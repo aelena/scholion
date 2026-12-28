@@ -10,6 +10,6 @@ The user asked for handwriting to be recognised, if possible. The spec does not 
 Two traps in the recogniser, both found by the test in the running Windows app:
 
 - On the thread of the window, reading never returned and froze the app. It runs on a background thread.
-- Windows still uses the recogniser just after it has handed over the words, and crashed the app when it had been released. One is kept for as long as the app runs.
+- Windows still uses the recogniser just after it has handed over the words. It crashed the app when it had been released, and lost the next reading when that shared it. Every reading has its own, which is released some seconds after the answer.
 
 To check on a real PC: that it works without a network connection, and how well it reads the user's own hand.

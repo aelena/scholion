@@ -62,13 +62,15 @@ void main() {
     debugPrint('Handwriting languages: $languages (${watch.elapsed})');
     final read = await Handwriting.read(write('THE'), aspect: 2, quarters: 0);
     debugPrint('Handwriting read: $read (${watch.elapsed})');
-    // Windows once crashed the app just after an answer.
+    // Right after an answer Windows once crashed the app, and once lost the
+    // next reading.
     final again = [
-      for (var i = 0; i < 10; i++)
+      for (var i = 0; i < 100; i++)
         await Handwriting.read(write('HE'), aspect: 2, quarters: 0),
     ];
     debugPrint('Handwriting read again: $again (${watch.elapsed})');
-    await tester.pump(const Duration(seconds: 2));
+    // Longer than the recognisers are held in windows/runner/handwriting.cpp.
+    await tester.pump(const Duration(seconds: 8));
     if (languages.isEmpty) return expect(read, isNull);
     expect(read?.toLowerCase(), 'the');
     expect(again.map((words) => words?.toLowerCase()), everyElement('he'));
