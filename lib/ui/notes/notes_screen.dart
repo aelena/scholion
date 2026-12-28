@@ -48,9 +48,9 @@ class NotesScreen extends StatefulWidget {
   /// The book with an id, or null when it is not known here.
   final Book? Function(String id)? bookWith;
 
-  /// Opens a book of a project, with the project's page beside it. False when
-  /// the book is not on this device.
-  final Future<bool> Function(Book book, String noteId)? onOpenBook;
+  /// Opens a book, and with a note the note's page beside it. False when the
+  /// book is not on this device.
+  final Future<bool> Function(Book book, String? noteId)? onOpenBook;
 
   /// Asks which books the project with this id holds.
   final ValueChanged<String>? onChooseBooks;
@@ -194,7 +194,7 @@ class _NotesScreenState extends State<NotesScreen> {
     _tellOpened(await widget.onOpenPassage(passage, noteId));
   }
 
-  Future<void> _openBook(Book book, String noteId) async =>
+  Future<void> _openBook(Book book, String? noteId) async =>
       _tellOpened(await widget.onOpenBook!(book, noteId));
 
   void _tellOpened(bool isOpen) {
@@ -307,6 +307,7 @@ class _NotesScreenState extends State<NotesScreen> {
                           onOpenPassage: (passage) =>
                               _openPassage(passage, open.id!),
                           onOpenAddress: widget.onOpenAddress,
+                          passageWord: 'open in book',
                           bookWith: widget.bookWith,
                           onOpenBook: widget.onOpenBook == null
                               ? null
@@ -447,6 +448,15 @@ class _NotesScreenState extends State<NotesScreen> {
                 ? {for (final note in _notes.search(query)) note.id}
                 : null,
             onOpen: _open,
+            onOpenPassage: _openPassage,
+            canOpenBook: (id) => widget.bookWith?.call(id)?.canRead ?? false,
+            onOpenBook: widget.onOpenBook == null
+                ? null
+                : (id) {
+                    final book = widget.bookWith?.call(id);
+                    if (book != null) _openBook(book, null);
+                  },
+            isNarrow: isNarrow,
           ),
         ),
         if (!NotesController.isAsking(query))

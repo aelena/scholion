@@ -78,6 +78,9 @@ void main() {
       await it.fill();
       await it.show(size: phone, brightness: brightness, pixelRatio: 2);
       await matches('notes_phone_$theme');
+      await it.press('by book');
+      await matches('notes_by_book_phone_$theme');
+      await it.press('latest');
       await it.press('Reading without a verdict');
       await matches('note_phone_$theme');
     }, variant: onAndroid);
