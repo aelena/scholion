@@ -61,6 +61,7 @@ The main changes, newest first. They are listed by the day they reached `main`.
 
 Not in `main` yet.
 
+- **In progress:** the app in the Microsoft Store
 - **Planned:** sync through OneDrive, then AI help
 
 ### 30 December 2026
@@ -189,7 +190,7 @@ Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/wo
 
 ### Keep a backup
 
-There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
+There is no sync and no automatic backup yet. On Windows, close the app and copy the `library` folder, which holds your notes and the app's copies of your books. It is in `%LOCALAPPDATA%\io.github.aelena.scholion`, or in `%USERPROFILE%\Scholion` if you started with the app from the Microsoft Store. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
 
 ## Build from source
 
