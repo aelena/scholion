@@ -19,7 +19,7 @@ What works today on the `main` branch:
 - **A reader for EPUB, MOBI and AZW3** with contents, links and find, your own text size, letters and spacing, and dark pages. Scripts in a book never run, and nothing in it reaches the network.
 - **A PDF reader** with contents, links, find, zoom and dark pages. It opens each book where you left it.
 - **Highlights and notes** in four colours, with undo and a list of everything you marked, which you can search.
-- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser.
+- **Pen ink** on PDF pages, with pressure, five colours, a slider for the width and an eraser. On Windows, its words can be copied as text.
 - **Linked notes.** Press `link a note` or type `[[` to link notes, see what links back, and cite passages that open in the book.
 - **Browsing like a box of cards.** Go through your notes by theme, by book or in sequence, and continue a line of thought from note to note.
 - **A graph of ideas.** Gather quotes from different books into themes, follow a shared quote from one theme to the next, and see how your notes support or contradict each other.
@@ -67,10 +67,12 @@ Not in `main` yet.
 
 **Released**
 
-- The first alpha, [0.1.0-alpha.1](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), as a Windows download, with everything below ([#28](https://github.com/aelena/scholion/pull/28))
+- The first alpha, [0.1.0-alpha.1](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), as a Windows download ([#28](https://github.com/aelena/scholion/pull/28))
 
 **Added**
 
+- On the website, leaving an email address to hear when the app is ready ([#33](https://github.com/aelena/scholion/pull/33))
+- On Windows, copying the words of handwriting ([#27](https://github.com/aelena/scholion/pull/27))
 - Opening a book from the notes on it, at the page of a highlight ([#31](https://github.com/aelena/scholion/pull/31))
 
 ### 28 December 2026

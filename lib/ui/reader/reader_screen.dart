@@ -15,6 +15,7 @@ import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/annotations/annotations_controller.dart';
 import '../../features/reading/contents_entry.dart';
+import '../../features/reading/handwriting.dart';
 import '../../features/reading/reading_session.dart';
 import '../../features/zettels/notes_controller.dart';
 import '../notes/note_beside.dart';
@@ -128,6 +129,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _isNoteLarge = false;
   bool _isInNote = false;
 
+  /// Whether this device reads handwriting.
+  bool _canReadInk = false;
+
+  /// What handwriting was read as, while a line says so. No words at all are
+  /// null.
+  ({String? words})? _inkRead;
+
   /// A passage was pressed whose book is not on this device.
   bool _isMissing = false;
 
@@ -157,6 +165,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // The window may be closed from here, without this screen being told.
     _lifecycle = AppLifecycleListener(onInactive: _save, onHide: _save);
     _wake();
+    _askHandwriting();
   }
 
   AnnotationsController get _marks => widget.session.annotations;
@@ -258,6 +267,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return false;
   }
 
+  Future<void> _askHandwriting() async {
+    final languages = await Handwriting.languages();
+    if (mounted) setState(() => _canReadInk = languages.isNotEmpty);
+  }
+
   void _tryAgain() {
     final failed = _engine;
     setState(() => _openBook(widget.session.start));
@@ -333,6 +347,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _deleted = null;
       _leftOver = const [];
       _linked = null;
+      _inkRead = null;
       if (_marks.byId(_editing) == null) _editing = null;
     });
   }
@@ -475,6 +490,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _deleted = null;
         _leftOver = const [];
         _linked = null;
+        _inkRead = null;
         _isMissing = false;
       });
     });
@@ -593,6 +609,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  /// Copies the words of handwriting, and shows what they were taken for.
+  Future<void> _copyInk(Annotation mark) async {
+    final page = _engine.inkPageAt(mark.pdfAnchor?.pageIndex ?? 0);
+    final strokes = mark.ink == null ? null : decodeInk(mark.ink!);
+    if (page == null || strokes == null) return;
+    final words = await Handwriting.read(
+      strokes,
+      aspect: page.aspect,
+      quarters: page.quarters,
+    );
+    if (words != null) await Clipboard.setData(ClipboardData(text: words));
+    if (!mounted) return;
+    _engine.clearTarget();
+    setState(() {
+      _deleted = null;
+      _leftOver = const [];
+      _inkRead = (words: words);
+    });
+    _restNotice();
+  }
+
   Future<void> _copyMark(Annotation mark) async {
     await Clipboard.setData(ClipboardData(text: mark.text ?? ''));
     _engine.clearTarget();
@@ -635,6 +672,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
             (word: 'link', onPressed: _link),
             if (mark.text != null && _engine.canCopy)
               (word: 'copy', onPressed: () => _copyMark(mark)),
+            if (mark.kind == AnnotationKind.ink && _canReadInk)
+              (word: 'copy text', onPressed: () => _copyInk(mark)),
             if (hasNoteOnIt(mark))
               (word: 'delete note', onPressed: () => _deleteNote(mark)),
             (word: deleteWord(mark), onPressed: () => _delete(mark)),
@@ -1104,7 +1143,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final deleted = _deleted;
     final linked = _linked;
     final hasFailed = _marks.hasFailed || _notes.hasFailed;
-    if (deleted == null && linked == null && !hasFailed && !_isMissing) {
+    final inkRead = _inkRead;
+    if (deleted == null &&
+        linked == null &&
+        inkRead == null &&
+        !hasFailed &&
+        !_isMissing) {
       return null;
     }
     final colors = AppColors.of(context);
@@ -1128,6 +1172,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ? 'This could not be saved. The disk may be full.'
                   : _isMissing
                   ? 'This book cannot be opened on this device yet.'
+                  : inkRead != null
+                  ? switch (inkRead.words) {
+                      final words? => 'Copied “$words”.',
+                      null => 'No words could be read.',
+                    }
                   : deleted == null
                   ? 'Linked to “${linked!.name}”.'
                   : _isOnlyNoteDeleted

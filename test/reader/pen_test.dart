@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scholion/features/reading/handwriting.dart';
 import 'package:scholion/data/annotation.dart';
 import 'package:scholion/data/ink.dart';
 import 'package:scholion/data/reading_position.dart';
@@ -342,6 +344,44 @@ void main() {
     expect(colors(), ['ink', 'ink']);
   });
 
+  testWidgets('handwriting is copied as words where it can be read', (
+    tester,
+  ) async {
+    final recogniser = FakeRecogniser('weigh and consider');
+    Handwriting.recogniser = recogniser;
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+    addTearDown(() {
+      Handwriting.recogniser = null;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    final reader = ReaderRobot(tester, book);
+    await reader.open(start: const PdfPosition(pageIndex: 6, y: 0.4));
+    await reader.press('pen');
+    await draw(reader, line);
+    await reader.press('pen');
+    await reader.pressPage(7, 150, 303);
+    await reader.press('copy text');
+    expect(copied, recogniser.words);
+    expect(find.text('Copied “${recogniser.words}”.'), findsOneWidget);
+    // Upright, in 96ths of an inch on a sheet of A4.
+    final stroke = recogniser.sent!.single;
+    expect(stroke[0], closeTo(100 / SamplePdf.width * 794, 0.1));
+    expect(stroke[1], closeTo(300 / SamplePdf.width * 794, 0.1));
+
+    recogniser.words = null;
+    await reader.pressPage(7, 150, 303);
+    await reader.press('copy text');
+    expect(find.text('No words could be read.'), findsOneWidget);
+    await reader.close();
+  }, variant: onWindows);
+
   test('leaving in the middle of a stroke keeps it', (reader) async {
     final pen = TestPointer(9, PointerDeviceKind.stylus);
     reader.tester.binding
@@ -473,5 +513,21 @@ void main() {
       );
       await reader.close();
     }, variant: onWindows);
+  }
+}
+
+class FakeRecogniser implements HandwritingRecogniser {
+  FakeRecogniser(this.words);
+
+  String? words;
+  List<Float64List>? sent;
+
+  @override
+  Future<List<String>> languages() async => ['English'];
+
+  @override
+  Future<String?> read(List<Float64List> strokes) async {
+    sent = strokes;
+    return words;
   }
 }
