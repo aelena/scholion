@@ -69,7 +69,7 @@ void main() {
         await Handwriting.read(write('HE'), aspect: 2, quarters: 0),
     ];
     debugPrint('Handwriting read again: $again (${watch.elapsed})');
-    // Longer than the recognisers are held in windows/runner/handwriting.cpp.
+    // Longer than the recognisers are held in windows/handwriting/handwriting.cpp.
     await tester.pump(const Duration(seconds: 8));
     if (languages.isEmpty) return expect(read, isNull);
     expect(read?.toLowerCase(), 'the');
