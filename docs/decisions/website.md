@@ -16,6 +16,6 @@
 
 **Contact.** Every contact link is a `mailto:` whose subject starts with `[Scholion]`, so that the owner can filter the messages.
 
-**At a release.** Under "An early version", change the version in the links to the ZIP, its `.sha256` file and the release notes. Merge that only once the release is published, because the links of a draft fail for everyone. GitHub's `releases/latest` address leaves out pre-releases, so it does not work for an alpha.
+**At a release.** Update the text under "An early version" and link to the release's files.
 
 **Date.** 2026-12-27
