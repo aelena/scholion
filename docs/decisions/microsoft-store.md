@@ -12,6 +12,7 @@
 | A new library in `%LOCALAPPDATA%` | Windows keeps it in a hidden folder of the package, and **deletes it with the app** |
 | `scholion://` links | Go to the open window. The package declares them, so the app does not write them to the registry |
 | E-books in WebView2, and reading handwriting | The same tests as for the ZIP version, inside the package |
+| Microsoft's App Certification Kit | Passes. Two checks that the kit calls optional fail, about programs that could start others and a compressed list of licences, both parts of Flutter and its plugins |
 
 **Where the library is.** To lose nobody's notes, the Store app starts a new library in `%USERPROFILE%\Scholion`, which Windows leaves alone. Both versions look there first and then in `%LOCALAPPDATA%\io.github.aelena.scholion`, so each finds the other's library. The ZIP version still starts a new one in `%LOCALAPPDATA%`. The first alpha does not know the new place.
 

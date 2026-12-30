@@ -43,7 +43,7 @@ if ($TestPackage) {
   Close-App
   Remove-App
   if (-not $isDone) { throw "The tests did not finish" }
-  $lines = Get-Content $Report
+  $lines = @(Get-Content $Report)
   $lines
   if ($lines -match "^FAILED") { throw "Tests failed in the package" }
   # Seven with e-books and one with handwriting, or something was left out.
