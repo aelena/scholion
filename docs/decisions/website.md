@@ -14,6 +14,8 @@
 
 **Email me when it's ready.** The form at the top of the page is a plain HTML form, so the page still needs no scripts. It sends the address to a small service of the owner's, which keeps it with the name of the website and the time, and sends no messages. `site/privacy.html` says so, and has to change if the service does. To stop taking addresses, give the form the attribute `hidden`. The service accepts only a form sent from the site's own address, so the page must not have a `no-referrer` policy, a local copy cannot be used to test it, and a new domain has to be set there too. The workflow refuses to publish a form that is shown without an address. `site/signup/` has the pages that people are sent to afterwards, for a signup that worked and for one that did not.
 
+**Languages.** English in `site/`, Spanish in `site/es/`, with the same pages under the same names and a toggle of two links on each. The site opens in English for everyone, because it has no scripts to look at the browser's language. `test/site/site_languages_test.dart` fails when a part, a link or a picture is in one language and not in the other; it cannot see that words have changed. The Spanish form also sends `lang=es`, which only decides the language of the page shown afterwards.
+
 **Contact.** Every contact link is a `mailto:` whose subject starts with `[Scholion]`, so that the owner can filter the messages.
 
 **At a release.** Update the text under "An early version" and link to the release's files.

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scholion Reader</title>
+  <meta name="description" content="Scholion Reader es una aplicación tranquila para leer PDF y libros electrónicos, escribir en sus márgenes y convertir los subrayados en notas enlazadas. Primero para Windows; Android vendrá después.">
+  <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1917" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Scholion Reader">
+  <meta property="og:description" content="Scholion Reader es una aplicación tranquila para leer PDF y libros electrónicos, escribir en sus márgenes y convertir los subrayados en notas enlazadas. Primero para Windows; Android vendrá después.">
+  <meta property="og:url" content="https://aelena.github.io/scholion/es/">
+  <meta property="og:image" content="https://aelena.github.io/scholion/social-card.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Scholion. Lee despacio y escribe en el margen. (Texto de la imagen en inglés.)">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://aelena.github.io/scholion/es/">
+  <link rel="alternate" hreflang="en" href="https://aelena.github.io/scholion/">
+  <link rel="alternate" hreflang="es" href="https://aelena.github.io/scholion/es/">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header>
+    <div class="name">Scholion</div>
+    <nav class="words" aria-label="Página">
+      <a href="#features">funciones</a>
+      <a href="#download">descarga</a>
+      <a href="https://github.com/aelena/scholion">código</a>
+    </nav>
+    <nav class="words tongues" aria-label="Idioma">
+      <a href="../" lang="en" hreflang="en" aria-label="English">en</a>
+      <a href="./" lang="es" hreflang="es" aria-label="Español" aria-current="true">es</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="opening">
+      <h1>Lee despacio y <mark>escribe en el margen</mark></h1>
+      <p>Scholion es un lector tranquilo para PDF y libros electrónicos. Subraya un pasaje, escribe al lado a mano o con el teclado y enlaza lo que has anotado con todo lo demás que has leído.</p>
+      <form id="signup" class="signup" method="post" action="https://scholion-funnel-emfedwdzdkatcbgf.westeurope-01.azurewebsites.net/api/signup">
+        <input type="hidden" name="source" value="scholion">
+        <input type="hidden" name="lang" value="es">
+        <div class="trap" aria-hidden="true"><label>Deja esto vacío <input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="line">
+          <input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="tu correo" aria-label="Tu correo electrónico" aria-describedby="signup-note">
+          <button>avísame cuando esté lista</button>
+        </div>
+        <p id="signup-note" class="quiet">Solo lo usamos para darte noticias de Scholion. Puedes pedir que lo borremos cuando quieras. <a href="privacy.html">Privacidad</a></p>
+      </form>
+      <div class="words">
+        <a class="main" href="#download">descarga</a>
+        <a href="#features">mira lo que hace</a>
+      </div>
+      <p class="quiet">Una versión temprana, aún en construcción. Primero para Windows; Android vendrá después. La aplicación está, por ahora, en inglés.</p>
+    </div>
+
+    <div>
+      <picture>
+        <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../pictures/phone_library_dark.png" width="780" height="1688">
+        <source media="(max-width: 600px)" srcset="../pictures/phone_library_light.png" width="780" height="1688">
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/library_dark.png">
+        <img src="../pictures/library_light.png" width="2400" height="1560" alt="La biblioteca: filtros y proyectos a la izquierda, la lista de libros en el centro y, a la derecha, los datos y subrayados de The Essays, de Francis Bacon">
+      </picture>
+    </div>
+
+    <div id="features">
+    <div class="feature">
+      <div>
+        <h2>Solo la página</h2>
+        <p>PDF, EPUB, MOBI y AZW3, abiertos siempre por donde los dejaste. Los controles son unas pocas palabras que se desvanecen mientras lees.</p>
+        <p>Elige el tamaño, la letra y el espaciado de un libro electrónico, o lee sobre páginas oscuras. Subraya en cuatro colores y encuentra todas tus notas en una lista junto al texto.</p>
+      </div>
+      <div class="crop" style="--part: 0%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/reader_dark.png">
+        <img src="../pictures/reader_light.png" width="2400" height="1560" loading="lazy" alt="Una página de The Essays con tres subrayados de distinto color y, al lado, la lista de todos ellos">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>Escribe a mano</h2>
+        <p>Usa un lápiz sobre las páginas de un PDF, con presión, cinco colores y el grosor que quieras. Borra y deshaz a tu gusto.</p>
+        <p>El archivo del libro no se modifica nunca. Exporta una copia cuando quieras llevarte lo que has escrito en él.</p>
+      </div>
+      <div class="crop" style="--part: 62%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/pen_dark.png">
+        <img src="../pictures/pen_light.png" width="2400" height="1560" loading="lazy" alt="La misma página con una línea trazada a lápiz bajo unas palabras, y una llave y un signo de interrogación en el margen">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>Del subrayado a la idea</h2>
+        <p>Convierte un pasaje en una nota propia y tenla abierta junto al libro. Escribe <code>[[</code> para enlazarla con otra nota y mira cuáles enlazan con ella.</p>
+        <p>De un pasaje citado a su página hay un solo toque. Recorre tus notas por tema, por libro o en secuencia.</p>
+      </div>
+      <div class="crop" style="--part: 0%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/note_dark.png">
+        <img src="../pictures/note_light.png" width="2400" height="1560" loading="lazy" alt="Una nota titulada Reading without a verdict, con el pasaje que cita y una nota enlazada, abierta junto al libro">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>Mira cómo se cruzan las ideas</h2>
+        <p>Reúne bajo un tema citas de libros distintos. El grafo muestra qué citas comparten tus temas y dónde tus notas se apoyan o se contradicen.</p>
+      </div>
+      <div class="crop" style="--part: 4%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/theme_dark.png">
+        <img src="../pictures/theme_light.png" width="2400" height="1560" loading="lazy" alt="El tema attention en el grafo de ideas, unido con líneas a citas de James, Wattles y Bacon y a una nota">
+      </picture>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <h2>También en el móvil</h2>
+        <p>La misma biblioteca, el mismo lector y las mismas notas, dispuestos para una pantalla pequeña y para los dedos.</p>
+      </div>
+      <div class="plain">
+      <div class="phones">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/phone_library_dark.png">
+        <img src="../pictures/phone_library_light.png" width="780" height="1688" loading="lazy" alt="La biblioteca en un móvil">
+      </picture>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../pictures/phone_reader_dark.png">
+        <img src="../pictures/phone_reader_light.png" width="780" height="1688" loading="lazy" alt="Una página subrayada en un móvil">
+      </picture>
+      </div>
+      </div>
+    </div>
+
+      <div class="yours">
+        <div>
+          <h2>Funciona sin conexión</h2>
+          <p>Para leer, escribir y buscar no hacen falta ni conexión ni cuenta. No existe ningún servidor de Scholion.</p>
+        </div>
+        <div>
+          <h2>Los libros no ejecutan nada</h2>
+          <p>Los scripts de un libro electrónico nunca se ejecutan, y nada de lo que contiene puede acceder a la red.</p>
+        </div>
+        <div>
+          <h2>Tus notas pueden salir</h2>
+          <p>Exporta tus notas en Markdown, los subrayados de un libro en Markdown o JSON, o un PDF con todo dibujado en él.</p>
+        </div>
+      </div>
+    </div>
+
+    <section id="download" class="early" style="margin-top: 88px">
+      <div>
+        <h2>Una versión temprana</h2>
+        <!-- When a release is out, say so here and link straight to its files. -->
+        <p>La primera alfa está en preparación y aparecerá en la página de versiones. Tendrá asperezas: guarda copias de tus libros y de las notas que no quieras perder. Las notas de la versión, en inglés, explican cómo.</p>
+        <div class="words">
+          <a class="main" href="https://github.com/aelena/scholion/releases">versiones</a>
+          <a href="https://github.com/aelena/scholion/issues">informar de un problema</a>
+        </div>
+      </div>
+      <ul>
+        <li>La primera alfa es para Windows 10 y 11 de 64 bits. Existen versiones para Android y iPad, pero aún no se han probado lo suficiente a mano como para ofrecerlas.</li>
+        <li>Todavía no está: la sincronización entre tus dispositivos, prevista a través de tu propio OneDrive.</li>
+        <li>Los libros con protección anticopia no se pueden abrir.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p class="quiet">Un <i>escolio</i> es una nota escrita en el margen de un texto.</p>
+    <nav class="words" aria-label="Proyecto">
+      <a href="mailto:antonioelena@gmail.com?subject=%5BScholion%5D%20">contacto</a>
+      <a href="privacy.html">privacidad</a>
+      <a href="https://github.com/aelena/scholion">código</a>
+      <a href="https://github.com/aelena/scholion/blob/main/LICENSE">licencia: GPL-3.0-or-later</a>
+    </nav>
+  </footer>
+</body>
+</html>
