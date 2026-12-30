@@ -9,8 +9,8 @@ $certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUs
   -CertStoreLocation "Cert:/CurrentUser/My" -NotAfter (Get-Date).AddDays(2) `
   -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
 $file = Join-Path ([IO.Path]::GetTempPath()) "scholion-test.cer"
-Export-Certificate $certificate -FilePath $file | Out-Null
-Import-Certificate $file -CertStoreLocation "Cert:/LocalMachine/TrustedPeople" | Out-Null
+Export-Certificate -Cert $certificate -FilePath $file | Out-Null
+Import-Certificate -FilePath $file -CertStoreLocation "Cert:/LocalMachine/TrustedPeople" | Out-Null
 
 $signed = Join-Path ([IO.Path]::GetTempPath()) "scholion-signed.msix"
 Copy-Item $Package $signed -Force
