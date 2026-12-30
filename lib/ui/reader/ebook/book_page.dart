@@ -50,6 +50,8 @@ class WebBookPage implements BookPage {
     return WebViewEnvironment.create(
       settings: WebViewEnvironmentSettings(
         userDataFolder: p.join(folder.path, 'webview'),
+        // A crash report can hold what was on the page. It stays on the PC.
+        isCustomCrashReportingEnabled: true,
       ),
     );
   }
@@ -88,6 +90,9 @@ class WebBookPage implements BookPage {
       isInspectable: kDebugMode,
       // Nothing of a book stays behind.
       incognito: true,
+      // SmartScreen would ask Microsoft about addresses. Only the app's own page
+      // is ever shown, and links open in the system browser.
+      reputationCheckingRequired: false,
       cacheEnabled: false,
       javaScriptCanOpenWindowsAutomatically: false,
       javaScriptBridgeForMainFrameOnly: true,

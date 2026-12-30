@@ -133,6 +133,15 @@ jobs:
         run: |
           cp LICENSE build/windows/x64/runner/Release/LICENSE.txt
           cp "windows/READ ME FIRST.txt" build/windows/x64/runner/Release/
+      - name: See that the app's own files carry its name and version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value.Trim()
+          foreach ($file in "scholion.exe", "scholion_handwriting.dll") {
+            $info = (Get-Item "build/windows/x64/runner/Release/$file").VersionInfo
+            "${file}: $($info.ProductName) $($info.ProductVersion)"
+            if ($info.ProductName -ne "Scholion Reader" -or $info.ProductVersion -ne $version) { throw "$file should say Scholion Reader $version" }
+          }
       - name: Start the app and see that it opens its library
         shell: pwsh
         run: |

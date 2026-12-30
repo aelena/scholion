@@ -128,6 +128,32 @@ void main() {
     });
   }
 
+  // SmartScreen is off in the web view, which is safe only as long as this holds.
+  testWidgets('no web page opens inside the app', (tester) async {
+    final asked = await _Trap.set();
+    final app = _App(tester, folder, BookFormat.epub);
+    await app.open(SampleEpub.build());
+    final settings = await app.page.web?.getSettings();
+    expect(settings?.reputationCheckingRequired, isFalse);
+    for (final (name, way) in [
+      ('chapter', '_frame().defaultView.location.href = url'),
+      ('window', 'window.open(url)'),
+      ('page', 'window.location.href = url'),
+    ]) {
+      final url = jsonEncode(
+        '$trapAddress'.replaceFirst(RegExp(r'/*$'), '/$name'),
+      );
+      await app.page.web?.evaluateJavascript(
+        source:
+            "(() => { const _frame = () => document.querySelector('foliate-view')"
+            '.renderer.getContents()[0].doc; const url = $url; $way })()',
+      );
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(asked, isEmpty, reason: name);
+    }
+    await app.close();
+  }, skip: !Platform.isWindows);
+
   // Or the silence above would prove nothing.
   testWidgets('the same book without protection does a lot', (tester) async {
     final asked = await _Trap.set();
