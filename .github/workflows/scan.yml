@@ -25,7 +25,7 @@ jobs:
             name=${pair%%:*}; id=${pair##*:}
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
             echo "$name $(sha256sum "$name.zip" | cut -c1-64) wanted $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --jq .digest)"
-            mkdir "$name"; unzip -q "$name.zip" -d "$name"
+            mkdir "$name"; /c/Windows/System32/tar.exe -xf "$name.zip" -C "$name"
           done
       - name: Compare the files
         shell: bash
