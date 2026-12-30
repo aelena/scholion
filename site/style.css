@@ -131,3 +131,6 @@ header .name { margin-right: auto; }
   header .words { gap: 0 18px; }
   header .tongues { gap: 0 14px; margin-left: auto; }
 }
+.early .files { margin-top: 24px; }
+.early .files a { overflow-wrap: anywhere; }
+.early .files .quiet { display: block; }
