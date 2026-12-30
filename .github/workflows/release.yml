@@ -42,7 +42,7 @@ jobs:
           name="Scholion-Reader-$VERSION-windows-x64"
           mkdir -p dist
           gh run download "$RUN" --name scholion-windows --dir "dist/$name"
-          for file in scholion.exe LICENSE.txt 'READ ME FIRST.txt'; do test -f "dist/$name/$file"; done
+          for file in scholion.exe scholion_handwriting.dll LICENSE.txt 'READ ME FIRST.txt'; do test -f "dist/$name/$file"; done
           cd dist
           zip -qr "$name.zip" "$name"
           sha256sum "$name.zip" > "$name.zip.sha256"
