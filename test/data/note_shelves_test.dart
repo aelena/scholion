@@ -60,7 +60,9 @@ void main() {
 
   List<String> show(List<Shelf> shelves) => [
     for (final shelf in shelves)
-      '${shelf.name}: ${[for (final (:note, :page) in shelf.notes) page == null ? note.name : '${note.name} $page'].join(', ')}',
+      '${shelf.name}: ${[
+        for (final (:note, :passage) in shelf.notes) [note.name, ?passage?.page].join(' '),
+      ].join(', ')}',
   ];
 
   test('a theme begins with the notes it links to itself', () {

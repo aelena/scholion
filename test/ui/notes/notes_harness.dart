@@ -22,6 +22,7 @@ class NotesRobot {
   late final ZettelRepository repository;
   late final NotesController notes;
   final openedPassages = <CitedPassage>[];
+  final openedBooks = <String>[];
   final openedAddresses = <Uri>[];
 
   /// The notes of the approved screen.
@@ -177,6 +178,15 @@ class NotesRobot {
             return true;
           },
           onOpenAddress: openedAddresses.add,
+          bookWith: (id) =>
+              BookRepository(database)
+                  .all()
+                  .where((book) => book.id == id)
+                  .firstOrNull,
+          onOpenBook: (book, _) async {
+            openedBooks.add(book.id);
+            return true;
+          },
           onExport: () async => null,
         ),
       ),

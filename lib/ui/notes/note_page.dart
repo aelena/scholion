@@ -34,6 +34,7 @@ class NotePage extends StatefulWidget {
     this.onChooseBooks,
     this.isNarrow = false,
     this.startsWriting = false,
+    this.passageWord,
   });
 
   final NotesController notes;
@@ -59,6 +60,9 @@ class NotePage extends StatefulWidget {
 
   /// Goes on writing at the end of the text at once.
   final bool startsWriting;
+
+  /// Says beside a passage what pressing it does. Null beside the open book.
+  final String? passageWord;
 
   @override
   State<NotePage> createState() => _NotePageState();
@@ -415,9 +419,21 @@ class _NotePageState extends State<NotePage> {
                 ),
               ),
             ),
-            Text(
-              passage.placeLabel,
-              style: AppType.mono.copyWith(color: colors.inkFaint),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  passage.placeLabel,
+                  style: AppType.mono.copyWith(color: colors.inkFaint),
+                ),
+                if (widget.passageWord case final word?)
+                  Text(
+                    word,
+                    style: AppType.action.copyWith(
+                      color: isHovered ? colors.accent : colors.inkSoft,
+                    ),
+                  ),
+              ],
             ),
           ],
         ),

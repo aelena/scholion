@@ -84,6 +84,24 @@ void main() {
     expect(find.text('No note matches.'), findsOneWidget);
   }, variant: onWindows);
 
+  testWidgets('a book is opened from the notes on it', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show();
+    await it.press('by book');
+    await it.press('open book');
+    await it.press('The Essays');
+    expect(it.openedBooks, hasLength(2));
+    // The page beside a note leads to the passage itself.
+    await it.press('p. 204');
+    expect(it.openedPassages.single.page, 204);
+
+    await tester.tap(find.textContaining('Reading without a verdict').first);
+    await tester.pumpAndSettle();
+    await it.press('open in book');
+    expect(it.openedPassages, hasLength(2));
+  }, variant: onWindows);
+
   testWidgets('long lists show a part at a time', (tester) async {
     final it = NotesRobot(tester);
     await it.fill();

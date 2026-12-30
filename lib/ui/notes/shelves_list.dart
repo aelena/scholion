@@ -31,6 +31,10 @@ class ShelvesList extends StatefulWidget {
     required this.query,
     required this.found,
     required this.onOpen,
+    required this.onOpenPassage,
+    this.canOpenBook,
+    this.onOpenBook,
+    this.isNarrow = false,
   });
 
   final NoteShelves shelves;
@@ -43,6 +47,18 @@ class ShelvesList extends StatefulWidget {
   /// The notes that match it. Null when it asks for nothing.
   final Set<String>? found;
   final ValueChanged<String> onOpen;
+
+  /// Opens the book at a passage, for the note that cites it.
+  final void Function(CitedPassage passage, String noteId) onOpenPassage;
+
+  /// Whether the book with this id can be opened here.
+  final bool Function(String bookId)? canOpenBook;
+
+  /// Opens a book where the user left it.
+  final ValueChanged<String>? onOpenBook;
+
+  /// Leaves the authors out.
+  final bool isNarrow;
 
   @override
   State<ShelvesList> createState() => _ShelvesListState();
@@ -135,10 +151,11 @@ class _ShelvesListState extends State<ShelvesList> {
         ({required isFirst}) =>
             _heading(context, shelf, notes.length, isFirst: isFirst),
       );
-      for (final (:note, :page) in notes.take(length)) {
+      for (final (:note, :passage) in notes.take(length)) {
         rows.add(
-          ({required isFirst}) =>
-              _note(context, note, detail: page == null ? null : 'p. $page'),
+          ({required isFirst}) => passage == null
+              ? _note(context, note)
+              : _noteOnBook(context, note, passage),
         );
       }
       if (length < notes.length) {
@@ -203,6 +220,14 @@ class _ShelvesListState extends State<ShelvesList> {
     final name =
         shelf.name ??
         (widget.order == NotesOrder.books ? 'no book' : 'no theme');
+    final onPressed = switch (widget.onOpenBook) {
+      _ when shelf.themeId != null => () => widget.onOpen(shelf.themeId!),
+      final onOpenBook?
+          when shelf.name != null &&
+              (widget.canOpenBook?.call(shelf.id) ?? true) =>
+        () => onOpenBook(shelf.id),
+      _ => null,
+    };
     Widget text(Color color) => Text(
       name,
       style: (shelf.name == null ? AppType.bodyItalic : AppType.bookTitle)
@@ -224,15 +249,15 @@ class _ShelvesListState extends State<ShelvesList> {
           spacing: Space.l,
           children: [
             Expanded(
-              child: shelf.themeId == null
+              child: onPressed == null
                   ? text(shelf.name == null ? colors.inkSoft : colors.ink)
                   : Pressable(
-                      onPressed: () => widget.onOpen(shelf.themeId!),
+                      onPressed: onPressed,
                       builder: (context, isHovered) =>
                           text(isHovered ? colors.accent : colors.ink),
                     ),
             ),
-            if (shelf.authors.isNotEmpty)
+            if (shelf.authors.isNotEmpty && !widget.isNarrow)
               Expanded(
                 child: Text(
                   shelf.authors.join(', '),
@@ -246,11 +271,43 @@ class _ShelvesListState extends State<ShelvesList> {
               countOf(count, 'note'),
               style: AppType.hint.copyWith(color: colors.inkFaint),
             ),
+            if (shelf.themeId == null && onPressed != null)
+              WordButton(
+                'open book',
+                onPressed: onPressed,
+                minHeight: Targets.listWord,
+                color: colors.inkSoft,
+              ),
           ],
         ),
       ),
     );
   }
+
+  /// The page beside it opens the book there. An e-book has no page to name.
+  Widget _noteOnBook(
+    BuildContext context,
+    ZettelEntry note,
+    CitedPassage passage,
+  ) => Row(
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    spacing: Space.l,
+    children: [
+      Expanded(child: _note(context, note)),
+      Semantics(
+        hint: 'Open the book there',
+        child: WordButton(
+          passage.page == null ? 'in the book' : 'p. ${passage.page}',
+          onPressed: () => widget.onOpenPassage(passage, note.id),
+          minHeight: Targets.listWord,
+          style: passage.page == null ? AppType.hint : AppType.mono,
+          color: AppColors.of(context).inkSoft,
+          isUnderlined: true,
+        ),
+      ),
+    ],
+  );
 
   Widget _note(
     BuildContext context,
