@@ -68,6 +68,7 @@ Not in `main` yet.
 
 **Added**
 
+- The website in Spanish, with a toggle between the two languages ([#34](https://github.com/aelena/scholion/pull/34))
 - On the website, leaving an email address to hear when the app is ready ([#33](https://github.com/aelena/scholion/pull/33))
 - On Windows, copying the words of handwriting ([#27](https://github.com/aelena/scholion/pull/27))
 - Opening a book from the notes on it, at the page of a highlight ([#31](https://github.com/aelena/scholion/pull/31))
