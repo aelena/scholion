@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/aelena/scholion/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aelena/scholion/actions/workflows/ci.yml?query=branch%3Amain)
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
-[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](#status)
+[![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#status)
 [![Flutter 3.50.4](https://img.shields.io/badge/Flutter-3.50.4-02569B?logo=flutter)](https://flutter.dev)
 [![Platforms: Windows, Android, iPad preview](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%20%7C%20iPad%20preview-lightgrey)](#try-a-development-build)
 
@@ -37,7 +37,7 @@ Still to come: sync through your own OneDrive, and optional AI help. See [what i
 
 ## Status
 
-Scholion is in early development and is not ready for everyday use. There are no releases yet. The `main` branch imports, edits and searches books, opens PDF, EPUB, MOBI and AZW3 books for reading, keeps highlights and notes in them and pen ink in PDFs, exports them as PDF and Markdown, and links notes of your own, which it shows as a graph of ideas; sync is not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
+Scholion is in early development and is not ready for everyday use. The first alpha, [0.1.0-alpha.1](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), is out for Windows. The `main` branch imports, edits and searches books, opens PDF, EPUB, MOBI and AZW3 books for reading, keeps highlights and notes in them and pen ink in PDFs, exports them as PDF and Markdown, and links notes of your own, which it shows as a graph of ideas; sync is not built yet. The build order is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 ## Goals for the first version
 
@@ -55,16 +55,19 @@ The full scope, including what is left out of the first version, is in the [spec
 
 ## Changelog
 
-The main changes, newest first. There are no releases yet, so they are listed by the day they reached `main`.
+The main changes, newest first. They are listed by the day they reached `main`.
 
 ### Coming next
 
 Not in `main` yet.
 
-- **In progress:** the first alpha, a Windows download
 - **Planned:** sync through OneDrive, then AI help
 
 ### 30 December 2026
+
+**Released**
+
+- The first alpha, [0.1.0-alpha.1](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), as a Windows download, with everything below ([#28](https://github.com/aelena/scholion/pull/28))
 
 **Added**
 
@@ -174,6 +177,14 @@ flowchart TB
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view with the data model, and the main operations step by step.
 
+## Try the alpha
+
+For 64-bit Windows 10 and 11. Download the ZIP from [the release page](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), unzip the whole folder and open `scholion.exe`. The app is not signed, so Windows may warn about it: the release notes say what to expect.
+
+### Keep a backup
+
+There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
+
 ## Try a development build
 
 Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/workflows/ci.yml?query=branch%3Amain) keeps its builds under **Artifacts** for a limited time. You need to be signed in to GitHub to download them.
@@ -183,10 +194,6 @@ Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/wo
 | Windows 10 or 11 | `scholion-windows` | Unzip and run the `.exe` |
 | Android | `scholion-android-debug` | A debug APK to sideload |
 | iPad | `scholion-ipad-unsigned` | Unsigned; see [installing on the iPad](docs/RUNNING.md#installing-on-the-ipad-for-free) |
-
-### Keep a backup
-
-There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
 
 ## Build from source
 
