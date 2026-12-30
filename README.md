@@ -176,6 +176,14 @@ flowchart TB
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the detailed diagrams: context, containers, components, the logical view with the data model, and the main operations step by step.
 
+## Try the alpha
+
+For 64-bit Windows 10 and 11. Download the ZIP from [the release page](https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1), unzip the whole folder and open `scholion.exe`. The app is not signed, so Windows may warn about it: the release notes say what to expect.
+
+### Keep a backup
+
+There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
+
 ## Try a development build
 
 Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/workflows/ci.yml?query=branch%3Amain) keeps its builds under **Artifacts** for a limited time. You need to be signed in to GitHub to download them.
@@ -185,10 +193,6 @@ Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/wo
 | Windows 10 or 11 | `scholion-windows` | Unzip and run the `.exe` |
 | Android | `scholion-android-debug` | A debug APK to sideload |
 | iPad | `scholion-ipad-unsigned` | Unsigned; see [installing on the iPad](docs/RUNNING.md#installing-on-the-ipad-for-free) |
-
-### Keep a backup
-
-There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
 
 ## Build from source
 
