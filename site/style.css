@@ -121,3 +121,16 @@ code { font: inherit; }
 .letter h2 { margin-top: 48px; font-size: 28px; font-weight: 500; }
 .letter p { margin-top: 12px; }
 .letter h1 + p { margin-top: 24px; }
+.tongues { gap: 0 16px; }
+.tongues a { color: var(--ink-soft); }
+.tongues a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; }
+header .name { margin-right: auto; }
+@media (max-width: 600px) {
+  header { gap: 0 20px; }
+  header .name { width: 100%; }
+  header .words { gap: 0 18px; }
+  header .tongues { gap: 0 14px; margin-left: auto; }
+}
+.early .files { margin-top: 24px; }
+.early .files a { overflow-wrap: anywhere; }
+.early .files .quiet { display: block; }

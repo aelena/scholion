@@ -10,13 +10,15 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Scholion Reader">
   <meta property="og:description" content="Scholion Reader is a quiet, local-first app for reading PDFs and e-books, writing in their margins, and turning highlights into linked notes. For Windows first, with Android to follow.">
-  <meta property="og:url" content="https://aelena.github.io/scholion/">
-  <meta property="og:image" content="https://aelena.github.io/scholion/social-card.png">
+  <meta property="og:url" content="https://aelena.com/scholion/">
+  <meta property="og:image" content="https://aelena.com/scholion/social-card.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="Scholion. Read slowly, and write in the margin.">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://aelena.github.io/scholion/">
+  <link rel="canonical" href="https://aelena.com/scholion/">
+  <link rel="alternate" hreflang="en" href="https://aelena.com/scholion/">
+  <link rel="alternate" hreflang="es" href="https://aelena.com/scholion/es/">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -27,6 +29,10 @@
       <a href="#features">features</a>
       <a href="#download">download</a>
       <a href="https://github.com/aelena/scholion">source</a>
+    </nav>
+    <nav class="words tongues" aria-label="Language">
+      <a href="./" lang="en" hreflang="en" aria-label="English" aria-current="true">en</a>
+      <a href="es/" lang="es" hreflang="es" aria-label="Español">es</a>
     </nav>
   </header>
 
@@ -153,10 +159,13 @@
     <section id="download" class="early" style="margin-top: 88px">
       <div>
         <h2>An early version</h2>
-        <!-- When a release is out, say so here and link straight to its files. -->
-        <p>The first alpha is being prepared and will appear on the releases page. Expect rough edges, and keep your own copies of your books and of any notes you would miss; the release notes say how.</p>
+        <!-- At each release, change the version in both links and in the text: see docs/decisions/website.md. -->
+        <p>The first alpha is for trying out. Expect rough edges, and keep your own copies of your books and of any notes you would miss; the <a href="https://github.com/aelena/scholion/releases/tag/v0.1.0-alpha.1">release notes</a> say how, and what Windows may ask when you first open the app.</p>
+        <ul class="files">
+          <li><a href="https://github.com/aelena/scholion/releases/download/v0.1.0-alpha.1/Scholion-Reader-0.1.0-alpha.1-windows-x64.zip">Scholion-Reader-0.1.0-alpha.1-windows-x64.zip</a> <span class="quiet">the app, 20 MB</span></li>
+          <li><a href="https://github.com/aelena/scholion/releases/download/v0.1.0-alpha.1/Scholion-Reader-0.1.0-alpha.1-windows-x64.zip.sha256">Scholion-Reader-0.1.0-alpha.1-windows-x64.zip.sha256</a> <span class="quiet">to check the download</span></li>
+        </ul>
         <div class="words">
-          <a class="main" href="https://github.com/aelena/scholion/releases">releases</a>
           <a href="https://github.com/aelena/scholion/issues">report a problem</a>
         </div>
       </div>
