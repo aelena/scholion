@@ -121,3 +121,6 @@ code { font: inherit; }
 .letter h2 { margin-top: 48px; font-size: 28px; font-weight: 500; }
 .letter p { margin-top: 12px; }
 .letter h1 + p { margin-top: 24px; }
+.early .files { margin-top: 24px; }
+.early .files a { overflow-wrap: anywhere; }
+.early .files .quiet { display: block; }
