@@ -4,48 +4,49 @@ on:
     branches: [claude/project-thread-zhhve2]
 permissions:
   contents: read
-  actions: read
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 52796789142 --name scholion-windows --dir zip
-          ./windows/store/pack.ps1 -Build zip -Package scholion.msix
-          ./windows/store/install.ps1 -Package scholion.msix
-          $p = Get-AppxPackage -Name io.github.aelena.scholion
-          $p | Format-List Name, Version, PackageFamilyName, InstallLocation, Status
-          $real = "$env:LOCALAPPDATA\io.github.aelena.scholion"
-          $private = "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)\LocalCache"
-          function Show($what) { "== $what"; "real:"; Get-ChildItem $real -Recurse -File -ea 0 | % { "  $($_.FullName.Substring($real.Length)) $($_.Length) $($_.LastWriteTime.ToString('HH:mm:ss'))" }; "private:"; Get-ChildItem $private -Recurse -File -ea 0 | % { "  $($_.FullName.Substring($private.Length)) $($_.Length) $($_.LastWriteTime.ToString('HH:mm:ss'))" } | Select-Object -First 40 }
-          function Launch { explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!Scholion"; Start-Sleep 12; $r = @(Get-Process scholion -ea 0); "running: $($r.Count) $($r.Path)"; $r | Stop-Process; Start-Sleep 2 }
-          function Inside($cmd) { Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId Scholion -Command "cmd.exe" -Args "/c $cmd"; Start-Sleep 3 }
-          Launch
-          Show "fresh Store install"
-          Remove-AppxPackage $p.PackageFullName; Start-Sleep 3
-          Show "after removal"
-          $z = Start-Process zip/scholion.exe -PassThru; Start-Sleep 10; $z | Stop-Process; Start-Sleep 2
-          New-Item "$real\library\books" -ItemType Directory -Force | Out-Null
-          "zip" | Set-Content "$real\library\books\old.txt"
-          Show "after the ZIP version"
-          Add-AppxPackage "$env:TEMP\scholion-signed.msix"
-          Launch
-          Show "Store version on the ZIP library"
-          Inside "echo new> `"$real\library\books\new.txt`" & echo more>> `"$real\library\books\old.txt`" & mkdir `"$real\library\made`" & echo x> `"$real\library\made\inner.txt`" & echo y> `"$env:USERPROFILE\outside.txt`" & move `"$real\library\books\old.txt`" `"$real\library\books\moved.txt`""
-          Show "files made from inside the package"
-          "outside AppData: $(Test-Path "$env:USERPROFILE\outside.txt")"
-          Start-Process "scholion://open?book=bk_aaaaaaaaaaaaaaaaaaaaaaaaaa"; Start-Sleep 8
-          Get-CimInstance Win32_Process -Filter "Name='scholion.exe'" | Format-List ExecutablePath, CommandLine
-          Get-Process scholion -ea 0 | Stop-Process; Start-Sleep 2
-          Remove-AppxPackage $p.PackageFullName; Start-Sleep 3
-          Show "after removing it again"
-          Get-WinEvent -LogName Application -MaxEvents 30 | ? LevelDisplayName -eq Error | Format-List TimeCreated, Message
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          name: probe-msix
-          path: scholion.msix
+          flutter-version: 3.50.4
+          cache: true
+      - run: flutter build windows --release
+      - shell: bash
+        run: |
+          cp /c/Windows/System32/{msvcp140,vcruntime140,vcruntime140_1}.dll build/windows/x64/runner/Release/
+          cp -r build/windows/x64/runner/Release app
+      - shell: pwsh
+        run: |
+          ./windows/store/pack.ps1 -Build app -Package scholion.msix
+          ./windows/store/test.ps1 -Build app -Package scholion.msix
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        continue-on-error: true
+        run: Add-WindowsCapability -Online -Name "Language.Handwriting~~~en-US~0.0.1.0"
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $report = "$($PWD.Path)/report.txt".Replace("\", "/")
+          mkdir shots
+          flutter build windows --release -t integration_test/store_package.dart "--dart-define=REPORT=$report" "--dart-define=SHOTS=$($PWD.Path.Replace('\','/'))/shots"
+          ./windows/store/pack.ps1 -Build build/windows/x64/runner/Release -Package test.msix
+          ./windows/store/test.ps1 -TestPackage test.msix -Report $report
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          Test-Path $kit
+          & $kit reset
+          & $kit test -appxpackagepath "$env:TEMP\scholion-signed.msix" -reportoutputpath "$($PWD.Path)\shots\wack.xml"
+          ([xml](Get-Content shots\wack.xml)).REPORT.REQUIREMENTS.REQUIREMENT.TEST | % { "$($_.RESULT.InnerText) $($_.NAME) $($_.MESSAGES.MESSAGE.TEXT)" }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe
+          path: shots/

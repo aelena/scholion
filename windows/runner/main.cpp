@@ -2,6 +2,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <appmodel.h>
+
 #include <string>
 
 #include "app_links/app_links_plugin_c_api.h"
@@ -26,7 +28,13 @@ void SetRegistryText(const std::wstring& key, const wchar_t* name,
 
 // Lets scholion:// links open this program, for this user only. Written at
 // every start, because the program has no installer and its folder may move.
+// The package for the Microsoft Store declares the links itself.
 void RegisterLinks() {
+  UINT32 name_length = 0;
+  if (::GetCurrentPackageFullName(&name_length, nullptr) !=
+      APPMODEL_ERROR_NO_PACKAGE) {
+    return;
+  }
   wchar_t path[32768];
   const DWORD length = ::GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
   if (length == 0 || length == ARRAYSIZE(path)) {
