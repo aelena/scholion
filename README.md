@@ -61,6 +61,7 @@ The main changes, newest first. There are no releases yet, so they are listed by
 
 Not in `main` yet.
 
+- **In progress:** the first alpha, a Windows download
 - **Planned:** sync through OneDrive, then AI help
 
 ### 30 December 2026
@@ -68,12 +69,12 @@ Not in `main` yet.
 **Added**
 
 - On Windows, copying the words of handwriting ([#27](https://github.com/aelena/scholion/pull/27))
+- Opening a book from the notes on it, at the page of a highlight ([#31](https://github.com/aelena/scholion/pull/31))
 
 ### 28 December 2026
 
 **Added**
 
-- Opening a book from the notes on it, at the page of a highlight ([#31](https://github.com/aelena/scholion/pull/31))
 - Counts and pages in long lists of notes, and a search in a book's own highlights and notes ([#30](https://github.com/aelena/scholion/pull/30))
 - A website for the app, ready to be published, with a privacy page and a contact link ([#29](https://github.com/aelena/scholion/pull/29))
 
@@ -183,6 +184,10 @@ Each successful [CI run on `main`](https://github.com/aelena/scholion/actions/wo
 | Windows 10 or 11 | `scholion-windows` | Unzip and run the `.exe` |
 | Android | `scholion-android-debug` | A debug APK to sideload |
 | iPad | `scholion-ipad-unsigned` | Unsigned; see [installing on the iPad](docs/RUNNING.md#installing-on-the-ipad-for-free) |
+
+### Keep a backup
+
+There is no sync and no automatic backup yet. On Windows, close the app and copy the folder `%LOCALAPPDATA%\io.github.aelena.scholion\library`, which holds your notes and the app's copies of your books. A new version finds the same library, wherever you unzip it. An older one may refuse to open a library that a newer one has used.
 
 ## Build from source
 

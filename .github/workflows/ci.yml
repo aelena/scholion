@@ -107,6 +107,11 @@ jobs:
       - name: Add the Visual C++ runtime, which a PC may lack
         shell: bash
         run: cp /c/Windows/System32/{msvcp140,vcruntime140,vcruntime140_1}.dll build/windows/x64/runner/Release/
+      - name: Add the licence and what to read first
+        shell: bash
+        run: |
+          cp LICENSE build/windows/x64/runner/Release/LICENSE.txt
+          cp "windows/READ ME FIRST.txt" build/windows/x64/runner/Release/
       - name: Start the app and see that it opens its library
         shell: pwsh
         run: |
