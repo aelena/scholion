@@ -62,7 +62,8 @@ void main() {
     // An index gives two places to start, and the rest when asked.
     expect(find.text('Judgment'), findsOneWidget);
     expect(find.textContaining('A critic must'), findsOneWidget);
-    expect(find.text('all three notes'), findsNothing);
+    expect(find.text('three notes'), findsOneWidget);
+    expect(find.textContaining(' more'), findsNothing);
     await it.press('by book');
     expect(find.text('The Essays'), findsOneWidget);
     expect(find.text('p. 204'), findsOneWidget);
@@ -81,6 +82,51 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nowhere');
     await tester.pumpAndSettle();
     expect(find.text('No note matches.'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('a book is opened from the notes on it', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    await it.show();
+    await it.press('by book');
+    await it.press('open book');
+    await it.press('The Essays');
+    expect(it.openedBooks, hasLength(2));
+    // The page beside a note leads to the passage itself.
+    await it.press('p. 204');
+    expect(it.openedPassages.single.page, 204);
+
+    await tester.tap(find.textContaining('Reading without a verdict').first);
+    await tester.pumpAndSettle();
+    await it.press('open in book');
+    expect(it.openedPassages, hasLength(2));
+  }, variant: onWindows);
+
+  testWidgets('long lists show a part at a time', (tester) async {
+    final it = NotesRobot(tester);
+    await it.fill();
+    it.crowd();
+    await it.show();
+    expect(find.text('1 to 50 of 65 notes'), findsOneWidget);
+    await it.press('next');
+    expect(find.text('51 to 65 of 65 notes'), findsOneWidget);
+    expect(find.text('next'), findsNothing);
+    // A search starts at its first page.
+    await tester.enterText(find.byType(TextField), 'exercise');
+    await tester.pumpAndSettle();
+    expect(find.text('1 to 50 of 60 notes'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+
+    await it.press('by theme');
+    expect(find.text('60 notes'), findsOneWidget);
+    expect(find.text('64 notes, one theme'), findsOneWidget);
+    expect(find.textContaining('Exercise'), findsNWidgets(2));
+    await it.press('50 more');
+    expect(find.textContaining('Exercise'), findsAtLeast(10));
+
+    await it.press('in sequence');
+    expect(find.text('60 notes'), findsOneWidget);
+    expect(find.textContaining('Exercise'), findsNWidgets(5));
   }, variant: onWindows);
 
   testWidgets('a note is continued, and read in order', (tester) async {

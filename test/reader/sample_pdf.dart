@@ -39,7 +39,13 @@ class SamplePdf {
 
   final Uint8List bytes;
 
-  static Future<SamplePdf> build({bool hasOutline = true}) async {
+  /// Every essay holds [text], again and again until its pages are full. With
+  /// [hasSection], "Of Expert Men" interrupts "Of Studies".
+  static Future<SamplePdf> build({
+    bool hasOutline = true,
+    String text = _studies,
+    bool hasSection = true,
+  }) async {
     final font = (await rootBundle.load(
       'assets/fonts/eb_garamond/EBGaramond_400Regular.ttf',
     )).buffer.asUint8List();
@@ -161,8 +167,8 @@ class SamplePdf {
     }
 
     for (var page = 1; page <= pageCount; page++) {
-      final text = StringBuffer();
-      void line(String line, double x, double top, double size) => text.write(
+      final drawn = StringBuffer();
+      void line(String line, double x, double top, double size) => drawn.write(
         'BT /F1 $size Tf $x ${height - top} Td '
         '(${line.replaceAll('(', r'\(').replaceAll(')', r'\)')}) Tj ET\n',
       );
@@ -184,10 +190,10 @@ class SamplePdf {
           centred(essays[essay], top, 20);
           top += 40;
         }
-        final hasSection = isFirst && essay == 1;
-        var words = _studies.split(' ');
+        final breaksHere = hasSection && isFirst && essay == 1;
+        var words = text.split(' ');
         while (words.isNotEmpty && top < 540) {
-          if (hasSection && top >= sectionTop - 20 && top < sectionTop) {
+          if (breaksHere && top >= sectionTop - 20 && top < sectionTop) {
             top = sectionTop;
             centred('Of Expert Men', top, 15);
             top += 28;
@@ -199,7 +205,7 @@ class SamplePdf {
           }
           line(words.take(count).join(' '), 55, top, 13);
           words = words.sublist(count);
-          if (words.isEmpty) words = _studies.split(' ');
+          if (words.isEmpty) words = text.split(' ');
           top += 20;
         }
         centred('$page', 565, 11);
@@ -213,7 +219,7 @@ class SamplePdf {
         '/Contents ${pageId(page) + 1} 0 R $annotations '
         '/Resources << /Font << /F1 3 0 R >> >> >>',
       );
-      final content = latin1.encode('$text');
+      final content = latin1.encode('$drawn');
       object(pageId(page) + 1, '<< /Length ${content.length} >>', content);
     }
 

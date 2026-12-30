@@ -5,11 +5,15 @@ import 'zettel_repository.dart';
 /// Notes that belong together, under the name of a theme or a book.
 class Shelf {
   const Shelf({
+    required this.id,
     required this.name,
     required this.notes,
     this.themeId,
     this.authors = const [],
   });
+
+  /// Of the theme or the book. Empty for the notes that belong nowhere.
+  final String id;
 
   /// Null for the notes that belong nowhere.
   final String? name;
@@ -22,8 +26,8 @@ class Shelf {
   final List<ShelvedNote> notes;
 }
 
-/// A note, and with a book the first page it cites.
-typedef ShelvedNote = ({ZettelEntry note, int? page});
+/// A note, and with a book the first passage of it that the note cites.
+typedef ShelvedNote = ({ZettelEntry note, CitedPassage? passage});
 
 /// A note in a sequence, and where it stands: `2a1` continues `2a`.
 typedef SequencedNote = ({ZettelEntry note, String number, int depth});
@@ -40,6 +44,11 @@ class NoteShelves {
 
   final IdeaGraph _graph;
   final Map<String, ZettelEntry> _entries;
+
+  /// Without the themes and projects.
+  late final int noteCount = _entries.values
+      .where((entry) => !entry.isTheme)
+      .length;
 
   /// An index: each theme, and its notes with the best to start from first.
   /// Those are the notes that the theme itself links to, and then those that
@@ -67,9 +76,10 @@ class NoteShelves {
       shelved.addAll(ids);
       shelves.add(
         Shelf(
+          id: theme.id,
           name: entry.name,
           themeId: theme.id,
-          notes: [for (final note in notes) (note: note, page: null)],
+          notes: [for (final note in notes) (note: note, passage: null)],
         ),
       );
     }
@@ -103,12 +113,13 @@ class NoteShelves {
     return [
       for (final book in sorted)
         Shelf(
+          id: book.bookId,
           name: book.bookTitle,
           authors: book.authors,
           notes:
               [
                 for (final note in _notes(firsts[book.bookId]!.keys))
-                  (note: note, page: firsts[book.bookId]![note.id]!.page),
+                  (note: note, passage: firsts[book.bookId]![note.id]),
               ]..sort((a, b) {
                 final first = firsts[book.bookId]!;
                 final byPlace = CitedPassage.inBook(
@@ -219,8 +230,9 @@ class NoteShelves {
       ..sort(_byName);
     if (notes.isEmpty) return null;
     return Shelf(
+      id: '',
       name: null,
-      notes: [for (final note in notes) (note: note, page: null)],
+      notes: [for (final note in notes) (note: note, passage: null)],
     );
   }
 

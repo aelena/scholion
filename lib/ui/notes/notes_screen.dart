@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/book.dart';
+import '../../data/note_shelves.dart';
 import '../../data/zettel_repository.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_words.dart';
@@ -13,6 +14,7 @@ import '../graph/graph_place.dart';
 import '../graph/graph_view.dart';
 import '../library/book_list.dart';
 import '../widgets/line_field.dart';
+import '../widgets/list_pages.dart';
 import '../widgets/pressable.dart';
 import '../widgets/word_button.dart';
 import 'note_chooser.dart';
@@ -46,9 +48,9 @@ class NotesScreen extends StatefulWidget {
   /// The book with an id, or null when it is not known here.
   final Book? Function(String id)? bookWith;
 
-  /// Opens a book of a project, with the project's page beside it. False when
-  /// the book is not on this device.
-  final Future<bool> Function(Book book, String noteId)? onOpenBook;
+  /// Opens a book, and with a note the note's page beside it. False when the
+  /// book is not on this device.
+  final Future<bool> Function(Book book, String? noteId)? onOpenBook;
 
   /// Asks which books the project with this id holds.
   final ValueChanged<String>? onChooseBooks;
@@ -90,6 +92,9 @@ class _NotesScreenState extends State<NotesScreen> {
   bool _isGraph = false;
   final _graph = GraphPlace();
   var _order = NotesOrder.latest;
+
+  /// The page of the latest notes.
+  int _page = 0;
 
   NotesController get _notes => widget.notes;
 
@@ -189,7 +194,7 @@ class _NotesScreenState extends State<NotesScreen> {
     _tellOpened(await widget.onOpenPassage(passage, noteId));
   }
 
-  Future<void> _openBook(Book book, String noteId) async =>
+  Future<void> _openBook(Book book, String? noteId) async =>
       _tellOpened(await widget.onOpenBook!(book, noteId));
 
   void _tellOpened(bool isOpen) {
@@ -302,6 +307,7 @@ class _NotesScreenState extends State<NotesScreen> {
                           onOpenPassage: (passage) =>
                               _openPassage(passage, open.id!),
                           onOpenAddress: widget.onOpenAddress,
+                          passageWord: 'open in book',
                           bookWith: widget.bookWith,
                           onOpenBook: widget.onOpenBook == null
                               ? null
@@ -342,7 +348,7 @@ class _NotesScreenState extends State<NotesScreen> {
       controller: _search,
       focusNode: _searchFocus,
       hint: 'search notes',
-      onChanged: (_) => setState(() {}),
+      onChanged: (_) => setState(() => _page = 0),
     );
     final isGraph = _path.isEmpty && _isGraph;
     final isList = _path.isEmpty && !_isGraph;
@@ -442,14 +448,47 @@ class _NotesScreenState extends State<NotesScreen> {
                 ? {for (final note in _notes.search(query)) note.id}
                 : null,
             onOpen: _open,
+            onOpenPassage: _openPassage,
+            canOpenBook: (id) => widget.bookWith?.call(id)?.canRead ?? false,
+            onOpenBook: widget.onOpenBook == null
+                ? null
+                : (id) {
+                    final book = widget.bookWith?.call(id);
+                    if (book != null) _openBook(book, null);
+                  },
+            isNarrow: isNarrow,
           ),
         ),
+        if (!NotesController.isAsking(query))
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.l),
+            child: Text(
+              _total,
+              style: AppType.hint.copyWith(
+                color: AppColors.of(context).inkFaint,
+              ),
+            ),
+          ),
       ],
     );
   }
 
+  /// What the order goes through, such as `312 notes, 14 themes`.
+  String get _total {
+    final shelves = _notes.shelves;
+    int named(List<Shelf> all) => all.where((it) => it.name != null).length;
+    final notes = countOf(shelves.noteCount, 'note');
+    return switch (_order) {
+      NotesOrder.latest => notes,
+      NotesOrder.themes => '$notes, ${countOf(named(shelves.themes), 'theme')}',
+      NotesOrder.books => '$notes, ${countOf(named(shelves.books), 'book')}',
+      NotesOrder.sequences =>
+        '${countOf(shelves.sequences.length, 'note')}, '
+            '${countOf(shelves.sequences.where((it) => it.depth == 0).length, 'sequence')}',
+    };
+  }
+
   Widget _latest(BuildContext context, {required bool isNarrow}) {
-    final colors = AppColors.of(context);
     if (_notes.all.isEmpty) {
       return EmptyLibrary(
         sentence: 'Nothing here yet.',
@@ -462,9 +501,13 @@ class _NotesScreenState extends State<NotesScreen> {
       return EmptyLibrary(
         sentence: 'No note matches.',
         action: 'show all',
-        onPressed: () => setState(_search.clear),
+        onPressed: () => setState(() {
+          _search.clear();
+          _page = 0;
+        }),
       );
     }
+    final page = ListPage(_page, found.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -475,22 +518,30 @@ class _NotesScreenState extends State<NotesScreen> {
             explicitChildNodes: true,
             label: 'Notes',
             child: ListView.builder(
+              // Another page starts at its top.
+              key: ValueKey(page.index),
               padding: EdgeInsets.only(top: isNarrow ? 0 : Space.s),
-              itemCount: found.length,
-              itemBuilder: (context, index) => _NoteRow(
-                note: found[index],
-                onPressed: () => _open(found[index].id),
-                // On a phone it is in the note, clear of a scrolling thumb.
-                onDelete: isNarrow ? null : () => _delete(found[index].id),
-              ),
+              itemCount: page.length,
+              itemBuilder: (context, index) {
+                final note = found[page.start + index];
+                return _NoteRow(
+                  note: note,
+                  onPressed: () => _open(note.id),
+                  // On a phone it is in the note, clear of a scrolling thumb.
+                  onDelete: isNarrow ? null : () => _delete(note.id),
+                );
+              },
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.l),
-          child: Text(
-            countOf(found.length, 'note'),
-            style: AppType.hint.copyWith(color: colors.inkFaint),
+          padding: EdgeInsets.symmetric(
+            vertical: page.isOnly ? Space.l : Space.s,
+          ),
+          child: PageWords(
+            page: page,
+            singular: 'note',
+            onPage: (page) => setState(() => _page = page),
           ),
         ),
       ],
