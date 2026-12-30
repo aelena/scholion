@@ -18,6 +18,23 @@ env:
   FLUTTER_VERSION: 3.50.4
 
 jobs:
+  # A pull request that changes only the website skips the three app builds.
+  # On main they always run. They also run if this job fails.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.files.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/app-changed.sh "$EVENT" >> "$GITHUB_OUTPUT"
+
   check:
     name: Analyze and test
     runs-on: ubuntu-latest
@@ -41,6 +58,8 @@ jobs:
 
   android:
     name: Android debug APK
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -64,6 +83,8 @@ jobs:
 
   windows:
     name: Windows build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -149,6 +170,8 @@ jobs:
 
   ipad:
     name: iPad unsigned .ipa
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

@@ -16,6 +16,8 @@
 
 **Languages.** English in `site/`, Spanish in `site/es/`, with the same pages under the same names and a toggle of two links on each. The site opens in English for everyone, because it has no scripts to look at the browser's language. `test/site/site_languages_test.dart` fails when a part, a link or a picture is in one language and not in the other; it cannot see that words have changed. The Spanish form also sends `lang=es`, which only decides the language of the page shown afterwards.
 
+**Checks.** A pull request that changes only the website, the README, the decisions or the design files skips the Windows, Android and iPad builds: `scripts/app-changed.sh` holds the list. On `main` they always run, because a release needs them.
+
 **Contact.** Every contact link is a `mailto:` whose subject starts with `[Scholion]`, so that the owner can filter the messages.
 
 **At a release.** Under "An early version", in both languages, change the version in the links to the ZIP, its `.sha256` file and the release notes. Merge that only once the release is published, because the links of a draft fail for everyone. GitHub's `releases/latest` address leaves out pre-releases, so it does not work for an alpha.
