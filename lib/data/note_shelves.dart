@@ -26,8 +26,8 @@ class Shelf {
   final List<ShelvedNote> notes;
 }
 
-/// A note, and with a book the first page it cites.
-typedef ShelvedNote = ({ZettelEntry note, int? page});
+/// A note, and with a book the first passage of it that the note cites.
+typedef ShelvedNote = ({ZettelEntry note, CitedPassage? passage});
 
 /// A note in a sequence, and where it stands: `2a1` continues `2a`.
 typedef SequencedNote = ({ZettelEntry note, String number, int depth});
@@ -79,7 +79,7 @@ class NoteShelves {
           id: theme.id,
           name: entry.name,
           themeId: theme.id,
-          notes: [for (final note in notes) (note: note, page: null)],
+          notes: [for (final note in notes) (note: note, passage: null)],
         ),
       );
     }
@@ -119,7 +119,7 @@ class NoteShelves {
           notes:
               [
                 for (final note in _notes(firsts[book.bookId]!.keys))
-                  (note: note, page: firsts[book.bookId]![note.id]!.page),
+                  (note: note, passage: firsts[book.bookId]![note.id]),
               ]..sort((a, b) {
                 final first = firsts[book.bookId]!;
                 final byPlace = CitedPassage.inBook(
@@ -232,7 +232,7 @@ class NoteShelves {
     return Shelf(
       id: '',
       name: null,
-      notes: [for (final note in notes) (note: note, page: null)],
+      notes: [for (final note in notes) (note: note, passage: null)],
     );
   }
 

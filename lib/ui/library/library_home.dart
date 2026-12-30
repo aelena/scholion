@@ -307,8 +307,11 @@ class _LibraryHomeState extends State<LibraryHome> {
             query: query,
             openId: openId,
             bookWith: _bookWith,
-            onOpenBook: (book, noteId) =>
-                _openBook(book, noteId: noteId, backWord: 'back to note'),
+            onOpenBook: (book, noteId) => _openBook(
+              book,
+              noteId: noteId,
+              backWord: noteId == null ? 'back to notes' : 'back to note',
+            ),
             onChooseBooks: _chooseBooks,
             onExport: _exportNotes,
             onOpenPassage: _openPassage,
