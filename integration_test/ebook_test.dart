@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,6 +127,40 @@ void main() {
       expect(await app.ask(_chapterText), startsWith('Of Gardens'));
       await app.close();
     });
+  }
+
+  // SmartScreen is off in the web view, which is safe only as long as this holds.
+  for (final (name, way) in [
+    ('chapter', '_frame().defaultView.location.href = url'),
+    ('window', 'window.open(url)'),
+    ('page', 'window.location.href = url'),
+  ]) {
+    testWidgets('no web page opens inside the app, by the $name', (
+      tester,
+    ) async {
+      final asked = await _Trap.set();
+      final app = _App(tester, folder, BookFormat.epub);
+      await app.open(SampleEpub.build());
+      final settings = await app.page.web?.getSettings();
+      expect(settings?.reputationCheckingRequired, isFalse);
+      final url = jsonEncode('${trapAddress.resolve('/$name')}');
+      final tried = await app.page.web?.evaluateJavascript(
+        source:
+            "(() => { const _frame = () => document.querySelector('foliate-view')"
+            '.renderer.getContents()[0].doc; const url = $url; $way; '
+            "return 'tried' })()",
+      );
+      expect(tried, 'tried');
+      // The reader may give the book up after this. Nothing may be asked for.
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await tester.pump();
+      debugPrint(
+        'After the $name, the book is '
+        '${find.byType(InAppWebView).evaluate().isEmpty ? 'closed' : 'open'}',
+      );
+      expect(asked, isEmpty);
+      await app.close();
+    }, skip: !Platform.isWindows);
   }
 
   // Or the silence above would prove nothing.

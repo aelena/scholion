@@ -1,9 +1,12 @@
 #pragma code_page(65001)
 #include "winres.h"
 
+// The version of the app, given by CMakeLists.txt.
+#define VERSION_AS_NUMBER FLUTTER_VERSION_MAJOR,FLUTTER_VERSION_MINOR,FLUTTER_VERSION_PATCH,FLUTTER_VERSION_BUILD
+
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION VERSION_AS_NUMBER
+ PRODUCTVERSION VERSION_AS_NUMBER
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0x0L
  FILEOS VOS__WINDOWS32
@@ -16,12 +19,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Scholion" "\0"
             VALUE "FileDescription", "Scholion Reader: reads handwriting" "\0"
-            VALUE "FileVersion", "1.0.0" "\0"
+            VALUE "FileVersion", FLUTTER_VERSION "\0"
             VALUE "InternalName", "scholion_handwriting" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 the Scholion authors. GPL-3.0-or-later." "\0"
             VALUE "OriginalFilename", "scholion_handwriting.dll" "\0"
             VALUE "ProductName", "Scholion Reader" "\0"
-            VALUE "ProductVersion", "1.0.0" "\0"
+            VALUE "ProductVersion", FLUTTER_VERSION "\0"
         END
     END
     BLOCK "VarFileInfo"

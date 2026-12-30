@@ -22,7 +22,7 @@ Builds on [m0-epub.md](m0-epub.md). What the spec leaves open, decided the simpl
 | Links in a book? | Inside the book they lead there, with a way back. `http`, `https` and `mailto` open in the system's browser, and nothing else opens |
 
 ## Platform settings
-- **Windows**: the web view does not give the keyboard back, so the app asks for it through a small channel in `flutter_window.cpp`. Its files are kept in the app's own folder. One compiler switch in `windows/CMakeLists.txt` keeps the plugin building.
+- **Windows**: the web view does not give the keyboard back, so the app asks for it through a small channel in `flutter_window.cpp`. Its files are kept in the app's own folder. One compiler switch in `windows/CMakeLists.txt` keeps the plugin building. SmartScreen and WebView2's crash reports are off, because they send Microsoft information about what is open. SmartScreen protects nothing here: no web page can open inside the app, which a test checks.
 - **Android**: the app now has the `INTERNET` permission, which Android demands even for the device's own address. Unencrypted traffic is allowed to `127.0.0.1` only.
 - **iPad**: `NSAllowsLocalNetworking`.
 
