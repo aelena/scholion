@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scholion/design/theme.dart';
 import 'package:scholion/data/book.dart';
+import 'package:scholion/data/deep_link.dart';
 import 'package:scholion/data/formats/book_inspection.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/import_notice.dart';
@@ -27,6 +28,16 @@ final sampleNotice = ImportNotice(
   ),
   onStop: () {},
   onDismiss: () {},
+);
+
+/// A link to a book that is on the computer and not in the library.
+final sampleOffer = LostNotice(
+  lost: const LostLink(
+    DeepLink(bookId: 'bk_1'),
+    file: '/books/On the Shortness of Life.epub',
+  ),
+  onAdd: () {},
+  onClose: () {},
 );
 
 /// Shows the library in a window of [size] logical pixels.

@@ -124,6 +124,10 @@ class RemovedFile {
 
 const _extensions = {'.pdf', '.epub', '.mobi', '.azw3', '.azw'};
 
+/// Whether the file at [path] is called like a book.
+bool hasBookName(String path) =>
+    _extensions.contains(p.extension(path).toLowerCase());
+
 Future<List<String>> _findIn(String path) async {
   final found = <String>[];
   final pending = [Directory(path)];
@@ -134,10 +138,7 @@ Future<List<String>> _findIn(String path) async {
         // shared drives.
         if (p.basename(entry.path).startsWith('.')) continue;
         if (entry is Directory) pending.add(entry);
-        if (entry is File &&
-            _extensions.contains(p.extension(entry.path).toLowerCase())) {
-          found.add(entry.path);
-        }
+        if (entry is File && hasBookName(entry.path)) found.add(entry.path);
       }
     } on FileSystemException {
       // A folder this user may not read. The others still count.

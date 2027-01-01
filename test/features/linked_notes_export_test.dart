@@ -153,6 +153,52 @@ Weigh it, see https://example.org
       expect((read.bookId, read.annotationId), (_book, _mark));
     });
 
+    test('can name a page, or words to find', () {
+      const page = DeepLink(bookId: _book, page: 12);
+      expect(DeepLink.tryParse(Uri.parse('$page'))!.page, 12);
+      const words = 'qué & cómo: 100% «así» + b=c';
+      const link = DeepLink(bookId: _book, words: words);
+      expect(DeepLink.tryParse(Uri.parse('$link'))!.words, words);
+      for (final odd in [
+        'page=0',
+        'page=-1',
+        'page=1e9',
+        'page=99999999999999999999',
+        'find=%20%0A',
+        'find=${'a' * 201}',
+      ]) {
+        final read = DeepLink.tryParse(
+          Uri.parse('scholion://open?book=$_book&$odd'),
+        )!;
+        expect((read.page, read.words), (null, null), reason: odd);
+      }
+    });
+
+    test('can say where the book is, on this computer only', () {
+      for (final file in [r'C:\Libros\Ética & más\a+b 100%.epub', '/b/a.PDF']) {
+        final link = DeepLink(bookId: _book, file: file);
+        expect(DeepLink.tryParse(Uri.parse('$link'))!.file, file);
+      }
+      for (final odd in [
+        r'\\server\share\a.pdf',
+        '//server/share/a.pdf',
+        r'/\server\share\a.pdf',
+        r'\\?\C:\a.pdf',
+        'file:///b/a.pdf',
+        '../a.pdf',
+        'a.pdf',
+        '/b/a.exe',
+        '/b/a\n.pdf',
+      ]) {
+        final link = DeepLink(bookId: _book, file: odd);
+        expect(
+          DeepLink.tryParse(Uri.parse('$link'))!.file,
+          isNull,
+          reason: odd,
+        );
+      }
+    });
+
     test('is refused when it is anything else', () {
       for (final link in [
         'scholion://open',

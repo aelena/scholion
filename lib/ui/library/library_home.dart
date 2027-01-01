@@ -121,8 +121,8 @@ class _LibraryHomeState extends State<LibraryHome> {
   /// A link that came before the library was open.
   DeepLink? _waiting;
 
-  /// A link led to a book that is not here.
-  bool _isLost = false;
+  /// A link that led to a book that is not here.
+  LostLink? _lost;
 
   @override
   void initState() {
@@ -207,11 +207,18 @@ class _LibraryHomeState extends State<LibraryHome> {
   Future<bool> _openBook(
     Book book, {
     String? annotationId,
+    int? page,
+    String? words,
     String? noteId,
     String backWord = 'library',
   }) async {
     final library = _library!;
-    final session = library.read(book, annotationId: annotationId);
+    final session = library.read(
+      book,
+      annotationId: annotationId,
+      page: page,
+      words: words,
+    );
     if (session == null) return false;
     final next = await Navigator.of(context).push(
       fadeRoute<PassageInBook>(
@@ -244,12 +251,43 @@ class _LibraryHomeState extends State<LibraryHome> {
         .where((book) => book.id == link.bookId && book.canRead)
         .firstOrNull;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() => _isLost = book == null);
-    if (book == null) return;
+    final lost = book == null ? LostLink(link) : null;
+    setState(() => _lost = lost);
+    if (book == null) {
+      final file = link.file;
+      if (file == null || !await FileSystemEntity.isFile(file)) return;
+      if (mounted && _lost == lost) {
+        setState(() => _lost = LostLink(link, file: file));
+      }
+      return;
+    }
     // What was open keeps its text first.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    await _openBook(book, annotationId: link.annotationId);
+    await _openBook(
+      book,
+      annotationId: link.annotationId,
+      page: link.page,
+      words: link.words,
+    );
+  }
+
+  /// Adds the book that a link leads to, and opens it unless the user has gone
+  /// on to something else.
+  Future<void> _addLost() async {
+    final LostLink(:link, :file) = _lost!;
+    final adding = LostLink(link, file: file, isAdding: true);
+    setState(() => _lost = adding);
+    final problem = await _library!.addLinked(link.bookId, file!);
+    if (!mounted || _lost != adding) return;
+    setState(
+      () => _lost = problem == null
+          ? null
+          : LostLink(link, file: file, problem: problem),
+    );
+    if (problem == null && ModalRoute.of(context)!.isCurrent) {
+      await _follow(link);
+    }
   }
 
   Future<String?> _exportNotes() async {
@@ -438,37 +476,22 @@ class _LibraryHomeState extends State<LibraryHome> {
         onOpenProject: (id) => _openNotes('', openId: id),
         onChooseBooks: _chooseBooks,
         onMore: _more,
-        notice: switch (library.import) {
-          null when _isLost => _lost(context),
-          null => null,
-          final report => ImportNotice(
+        notice: switch ((_lost, library.import)) {
+          (final lost?, _) => LostNotice(
+            lost: lost,
+            onAdd: _addLost,
+            onClose: () => setState(() => _lost = null),
+          ),
+          (null, final report?) => ImportNotice(
             report: report,
             onStop: library.stopImport,
             onDismiss: library.dismissImport,
           ),
+          (null, null) => null,
         },
       ),
     );
   }
-
-  Widget _lost(BuildContext context) => Wrap(
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: Space.m,
-    children: [
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          'That link leads to a book that is not in this library.',
-          style: AppType.hint.copyWith(color: AppColors.of(context).inkSoft),
-        ),
-      ),
-      WordButton(
-        'close',
-        onPressed: () => setState(() => _isLost = false),
-        minHeight: Targets.listWord,
-      ),
-    ],
-  );
 
   /// Blank while opening, which takes a moment at most.
   Widget _opening(BuildContext context) => Scaffold(

@@ -66,6 +66,7 @@ class ReaderRobot {
     double pixelRatio = 1,
     bool waits = true,
     String? annotationId,
+    int? page,
     String? noteId,
     Pen pen = const Pen(),
   }) async {
@@ -91,6 +92,7 @@ class ReaderRobot {
             annotations: annotations,
             notes: notes,
             annotationId: annotationId,
+            page: page,
             start: start,
             onMoved: kept.add,
             pen: pen,

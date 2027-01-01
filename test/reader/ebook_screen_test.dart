@@ -197,6 +197,27 @@ void main() {
     await reader.close();
   }, variant: onWindows);
 
+  testWidgets('it opens at words, however early that is asked', (tester) async {
+    reader = EbookRobot(tester);
+    await reader.open(waits: false, words: 'not to contradict');
+    reader.page.say('ready', {});
+    reader.move(page: 1, cfi: 'epubcfi(/6/2!/4/2)', offset: 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(reader.page.callsOf('find'), isEmpty);
+    reader.page.say('opened', {'isFixed': false});
+    await tester.pump(const Duration(seconds: 1));
+    expect(reader.page.callsOf('find'), [
+      ['not to contradict'],
+    ]);
+    reader.page.say('found', {'count': 1, 'current': 1, 'isRunning': false});
+    await reader.rest();
+    expect(find.text('not to contradict'), findsOneWidget);
+    expect(find.text('1 / 1'), findsOneWidget);
+    await reader.press('close');
+    expect(find.byType(TextField), findsNothing);
+    await reader.close();
+  }, variant: onWindows);
+
   testWidgets('a pressed highlight can go', (tester) async {
     reader = EbookRobot(tester);
     await reader.open();

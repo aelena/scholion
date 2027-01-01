@@ -230,6 +230,19 @@ void main() {
     });
   });
 
+  test('a link opens it at a page, with the way back', (reader) async {
+    const start = PdfPosition(pageIndex: 2, y: 0);
+    await reader.open(start: start, page: 9);
+    expect(find.text('9 / 21'), findsOneWidget);
+    await reader.press('back to page 3');
+    expect(find.text('3 / 21'), findsOneWidget);
+  });
+
+  test('a page that is not there opens the last one', (reader) async {
+    await reader.open(page: 900);
+    expect(find.text('21 / 21'), findsOneWidget);
+  });
+
   test('the words fade after a rest and come back', (reader) async {
     await reader.open();
     double opacity() => reader.tester

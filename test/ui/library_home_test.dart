@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -10,11 +11,13 @@ import 'package:scholion/data/annotation_repository.dart';
 import 'package:scholion/data/book.dart';
 import 'package:scholion/data/book_files.dart';
 import 'package:scholion/data/book_repository.dart';
+import 'package:scholion/data/deep_link.dart';
 import 'package:scholion/data/library_database.dart';
 import 'package:scholion/design/theme.dart';
 import 'package:scholion/features/export/linked_notes_export.dart';
 import 'package:scholion/features/library/library_controller.dart';
 import 'package:scholion/ui/library/library_home.dart';
+import 'package:scholion/ui/reader/reader_screen.dart';
 
 import '../reader/placed_pdf.dart';
 import 'library_harness.dart';
@@ -146,6 +149,71 @@ void main() {
     links.add(link);
     await tester.pumpAndSettle();
     expect(find.textContaining('That link leads to'), findsOneWidget);
+  }, variant: onWindows);
+
+  testWidgets('a linked book that is only on the computer can be added', (
+    tester,
+  ) async {
+    final folder = Directory.systemTemp.createTempSync('scholion-test');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    Pdfrx.cacheDirectoryPath = folder.path;
+    final file = File('${folder.path}/The Essays.pdf')
+      ..writeAsBytesSync(const PlacedPdf().build());
+    final broken = File('${folder.path}/broken.pdf')..writeAsStringSync('no');
+    final id = bookIdOf('${sha256.convert(file.readAsBytesSync())}');
+    final database = (await tester.runAsync(() => LibraryDatabase.open(null)))!;
+    final library = LibraryController(
+      database,
+      BookFiles(Directory('${folder.path}/library')),
+    );
+    final links = StreamController<Uri>();
+    addTearDown(links.close);
+    await show(tester, () async => library, links: links.stream);
+
+    Future<void> waitFor(Finder what) async {
+      for (var i = 0; i < 200 && what.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(what, findsOneWidget);
+    }
+
+    Future<void> follow(String id, String path) async {
+      links.add(Uri.parse('${DeepLink(bookId: id, page: 1, file: path)}'));
+      await tester.pump();
+    }
+
+    // Nothing is there, so nothing is offered.
+    await follow(id, '${folder.path}/gone.pdf');
+    await waitFor(find.textContaining('That link leads to'));
+    expect(find.text('add and open'), findsNothing);
+
+    await follow(id, broken.path);
+    await waitFor(find.text('This book is not here yet: broken.pdf'));
+    await tester.tap(find.text('add and open'));
+    await waitFor(
+      find.text('broken.pdf is not a PDF, EPUB, MOBI or AZW3 file.'),
+    );
+
+    // Another book than the link names stays out.
+    await follow('bk_${'a' * 26}', file.path);
+    await waitFor(find.text('add and open'));
+    await tester.tap(find.text('add and open'));
+    await waitFor(
+      find.text('The Essays.pdf is not the book that link leads to.'),
+    );
+    expect(library.books, isEmpty);
+
+    await follow(id, file.path);
+    await waitFor(find.text('add and open'));
+    expect(library.books, isEmpty);
+    await tester.tap(find.text('add and open'));
+    await waitFor(find.byType(ReaderScreen));
+    expect(library.books.single.id, id);
+    expect(file.existsSync(), isTrue);
+    await tester.pumpWidget(const SizedBox());
   }, variant: onWindows);
 
   testWidgets('a library that does not open can be tried again', (
