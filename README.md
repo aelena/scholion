@@ -61,7 +61,7 @@ The main changes, newest first. They are listed by the day they reached `main`.
 
 Not in `main` yet.
 
-- **In review:** links from other programs that open a PDF at a page, or an e-book at a few words ([#39](https://github.com/aelena/scholion/pull/39))
+- **In review:** links from other programs that open a PDF at a page, or an e-book at a few words, and offer to add a book that is only on the computer ([#39](https://github.com/aelena/scholion/pull/39))
 - **Planned:** sync through OneDrive, then AI help
 
 ### 30 December 2026

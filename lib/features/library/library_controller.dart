@@ -282,6 +282,25 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds the file at [path] if it is the book [id], and returns why not when it
+  /// is not added.
+  Future<BookProblem?> addLinked(String id, String path) async {
+    try {
+      final staged = await _files.stage(path);
+      if (_isDisposed || staged.id != id) {
+        _files.discard(staged);
+        return BookProblem.anotherBook;
+      }
+      _keep(staged, path);
+      notifyListeners();
+      return null;
+    } on BookException catch (error) {
+      return error.problem;
+    } on Exception {
+      return BookProblem.notSaved;
+    }
+  }
+
   /// Tells the user that the system could not hand over the chosen files.
   void reportFailedChoice() {
     _import = const ImportReport(

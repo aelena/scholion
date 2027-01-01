@@ -69,6 +69,17 @@ void main() {
       await matches('library_phone_edit_$theme');
     }, variant: onAndroid);
 
+    testWidgets('a linked book to add, $theme', (tester) async {
+      await showLibrary(
+        tester,
+        size: phone,
+        brightness: brightness,
+        pixelRatio: 2,
+        notice: sampleOffer,
+      );
+      await matches('library_phone_offer_$theme');
+    }, variant: onAndroid);
+
     testWidgets('phone, $theme', (tester) async {
       await showLibrary(
         tester,

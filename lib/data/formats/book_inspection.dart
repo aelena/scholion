@@ -12,6 +12,7 @@ enum BookProblem {
   damaged('is damaged and cannot be read'),
   protected('is copy-protected'),
   unreadable('could not be opened'),
+  anotherBook('is not the book that link leads to'),
   notSaved('could not be saved. This device may be full');
 
   const BookProblem(this.words);

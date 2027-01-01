@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
+import '../../data/deep_link.dart';
+import '../../data/formats/book_inspection.dart';
 import '../../design/tokens.dart';
 import '../../features/library/library_controller.dart';
 import '../../features/library/library_words.dart';
@@ -43,6 +46,63 @@ class ImportNotice extends StatelessWidget {
           ),
         WordButton('dismiss', onPressed: onDismiss, minHeight: Targets.action),
       ],
+    ],
+  );
+}
+
+/// A link to a book that is not here, and what became of it.
+class LostLink {
+  const LostLink(this.link, {this.file, this.isAdding = false, this.problem});
+
+  final DeepLink link;
+
+  /// Where the book is on this computer, if it is.
+  final String? file;
+  final bool isAdding;
+
+  /// Why [file] could not be added.
+  final BookProblem? problem;
+
+  bool get canAdd => file != null && !isAdding && problem == null;
+
+  String get label {
+    if (file == null) {
+      return 'That link leads to a book that is not in this library.';
+    }
+    final name = p.basename(file!);
+    if (problem case final problem?) return '$name ${problem.words}.';
+    return isAdding ? 'adding $name' : 'This book is not here yet: $name';
+  }
+}
+
+/// One quiet line about a link, which never blocks the library.
+class LostNotice extends StatelessWidget {
+  const LostNotice({
+    super.key,
+    required this.lost,
+    required this.onAdd,
+    required this.onClose,
+  });
+
+  final LostLink lost;
+  final VoidCallback onAdd;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: Space.m,
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          lost.label,
+          style: AppType.hint.copyWith(color: AppColors.of(context).inkSoft),
+        ),
+      ),
+      if (lost.canAdd)
+        WordButton('add and open', onPressed: onAdd, minHeight: Targets.action),
+      WordButton('close', onPressed: onClose, minHeight: Targets.action),
     ],
   );
 }

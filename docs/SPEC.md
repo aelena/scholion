@@ -171,7 +171,7 @@ A zettel with the tag `project` holds books. Each is a link whose `to` is a `boo
 
 **Annotating.** Select text, then one tap or key to highlight. Add a Markdown note. Draw with a pen; a finger scrolls while a pen draws. Undo and redo. A side list shows a book's annotations and jumps to each. Export a PDF copy with highlights and ink drawn in, and export notes as Markdown.
 
-**Zettelkasten.** Built into the app. Create a note from a highlight, link notes with `[[`, see backlinks, read and write side by side on wide screens. Export as Markdown with YAML front matter. Deep link: `scholion://open?book={book_id}&ann={annotation_id}`, or `&page={number}` for a page of a PDF and `&find={words}` for a place in an e-book.
+**Zettelkasten.** Built into the app. Create a note from a highlight, link notes with `[[`, see backlinks, read and write side by side on wide screens. Export as Markdown with YAML front matter. Deep link: `scholion://open?book={book_id}&ann={annotation_id}`, or `&page={number}` for a page of a PDF and `&find={words}` for a place in an e-book. With `&file={path}` the app offers to add a book that it does not have.
 
 **AI help, with the user's own key.** OpenAI-compatible, Anthropic, Gemini or local Ollama.
 - Look up a term: sends the selection, the surrounding paragraph, and the book's title and authors.

@@ -174,6 +174,31 @@ Weigh it, see https://example.org
       }
     });
 
+    test('can say where the book is, on this computer only', () {
+      for (final file in [r'C:\Libros\Ética & más\a+b 100%.epub', '/b/a.PDF']) {
+        final link = DeepLink(bookId: _book, file: file);
+        expect(DeepLink.tryParse(Uri.parse('$link'))!.file, file);
+      }
+      for (final odd in [
+        r'\\server\share\a.pdf',
+        '//server/share/a.pdf',
+        r'/\server\share\a.pdf',
+        r'\\?\C:\a.pdf',
+        'file:///b/a.pdf',
+        '../a.pdf',
+        'a.pdf',
+        '/b/a.exe',
+        '/b/a\n.pdf',
+      ]) {
+        final link = DeepLink(bookId: _book, file: odd);
+        expect(
+          DeepLink.tryParse(Uri.parse('$link'))!.file,
+          isNull,
+          reason: odd,
+        );
+      }
+    });
+
     test('is refused when it is anything else', () {
       for (final link in [
         'scholion://open',
