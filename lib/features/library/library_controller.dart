@@ -98,9 +98,14 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Opens [book] for reading, where the user left it. Null when its file is
-  /// not on this device. [annotationId] is a highlight to open it at. Call
-  /// [refresh] once the reader is closed.
-  ReadingSession? read(Book book, {String? annotationId}) {
+  /// not on this device. [annotationId] is a highlight to open it at, or
+  /// else [page] in a PDF or [words] in an e-book. Call [refresh] once the reader is closed.
+  ReadingSession? read(
+    Book book, {
+    String? annotationId,
+    int? page,
+    String? words,
+  }) {
     final path = _repository.localPath(book.id);
     if (path == null) return null;
     final openedAt = DateTime.now();
@@ -117,6 +122,8 @@ class LibraryController extends ChangeNotifier {
       annotations: annotations,
       notes: notes,
       annotationId: annotationId,
+      page: page,
+      words: words,
       pen: Pen.parse(_database.setting('pen')),
       onPen: (pen) {
         if (!_isDisposed) _database.keepSetting('pen', pen.toJson());

@@ -20,6 +20,8 @@ class ReadingSession {
     required this.notes,
     required this.onMoved,
     this.annotationId,
+    this.page,
+    this.words,
     this.text = const BookText(),
     this.onText,
     this.pen = const Pen(),
@@ -37,6 +39,12 @@ class ReadingSession {
 
   /// The highlight to show first, instead of [start].
   final String? annotationId;
+
+  /// The page of a PDF to show first, from 1, when there is no such highlight.
+  final int? page;
+
+  /// Words of an e-book to look for first, when there is no such highlight.
+  final String? words;
 
   /// The pen as it was left, and where to keep what changes about it.
   final Pen pen;

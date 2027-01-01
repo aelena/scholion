@@ -171,15 +171,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
   AnnotationsController get _marks => widget.session.annotations;
   NotesController get _notes => widget.session.notes;
 
-  /// Shows the highlight the book was opened for, once its pages are there.
+  /// Shows what the book was opened for, once its pages are there.
   void _goToFirst() {
-    final mark = _marks.byId(widget.session.annotationId);
-    if (mark == null) return;
+    final session = widget.session;
     final engine = _engine;
+    final mark = _marks.byId(session.annotationId);
+    final isPdf = session.book.format == BookFormat.pdf;
+    final page = isPdf ? session.page : null;
+    final words = isPdf ? null : session.words;
+    if (mark == null && page == null && words == null) return;
+    if (mark == null && words != null) {
+      // As if the user had looked for them, so that it is clear what is shown.
+      _find.text = words;
+      _isFinding = true;
+    }
     void go() {
       if (engine.place.value == null) return;
       engine.place.removeListener(go);
-      engine.goToMark(mark);
+      if (mark != null) {
+        engine.goToMark(mark);
+      } else if (page != null) {
+        engine.goToPage(page);
+      } else {
+        engine.find(words!);
+      }
     }
 
     engine.place.addListener(go);

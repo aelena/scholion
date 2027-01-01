@@ -207,11 +207,18 @@ class _LibraryHomeState extends State<LibraryHome> {
   Future<bool> _openBook(
     Book book, {
     String? annotationId,
+    int? page,
+    String? words,
     String? noteId,
     String backWord = 'library',
   }) async {
     final library = _library!;
-    final session = library.read(book, annotationId: annotationId);
+    final session = library.read(
+      book,
+      annotationId: annotationId,
+      page: page,
+      words: words,
+    );
     if (session == null) return false;
     final next = await Navigator.of(context).push(
       fadeRoute<PassageInBook>(
@@ -249,7 +256,12 @@ class _LibraryHomeState extends State<LibraryHome> {
     // What was open keeps its text first.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    await _openBook(book, annotationId: link.annotationId);
+    await _openBook(
+      book,
+      annotationId: link.annotationId,
+      page: link.page,
+      words: link.words,
+    );
   }
 
   Future<String?> _exportNotes() async {

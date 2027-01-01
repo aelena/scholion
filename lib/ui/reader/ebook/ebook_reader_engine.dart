@@ -89,6 +89,7 @@ class EbookReaderEngine implements ReaderEngine {
 
   /// Asked for before the book was open.
   (Annotation, bool)? _firstMark;
+  String? _firstWords;
   bool _isHeld = false;
   bool _isDisposed = false;
 
@@ -236,6 +237,10 @@ class EbookReaderEngine implements ReaderEngine {
         if (_firstMark case (final mark, final isPressed)) {
           _firstMark = null;
           goToMark(mark, isPressed: isPressed);
+        }
+        if (_firstWords case final words?) {
+          _firstWords = null;
+          find(words);
         }
       case 'failed':
         // Once it is open, something small went wrong, not the book.
@@ -506,7 +511,10 @@ class EbookReaderEngine implements ReaderEngine {
 
   @override
   void find(String text) {
-    if (!_isOpen) return;
+    if (!_isOpen) {
+      _firstWords = text;
+      return;
+    }
     final words = text.trim();
     // One way back, however many words are tried.
     if (words.isNotEmpty && !_isFinding) _remember();

@@ -82,6 +82,7 @@ class EbookRobot {
     double pixelRatio = 1,
     bool waits = true,
     String? markedCfi,
+    String? words,
   }) async {
     tester.view
       ..devicePixelRatio = pixelRatio
@@ -113,6 +114,7 @@ class EbookRobot {
               annotations: annotations,
               notes: notes,
               annotationId: marked?.id,
+              words: words,
               start: start,
               text: text,
               onText: keptText.add,
